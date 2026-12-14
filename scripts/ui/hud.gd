@@ -28,8 +28,10 @@ const COLOR_RED := Color(1.0, 0.52, 0.56, 1.0)
 
 var _toast_tween: Tween
 var _score_pulse_tween: Tween
-var _preview_tween: Tween
 var _last_score: int = -1
+var _last_formula_text := "СОБЕРИ 3+ ФИШКИ РЯДОМ"
+var _last_formula_color: Color = Color(0.58, 0.86, 1.0, 1.0)
+var _preview_active := false
 var _run_panel: PanelContainer
 var _gold_label: Label
 var _floor_label: Label
@@ -45,8 +47,6 @@ var _card_rows: Dictionary = {}
 var _card_pulse_tweens: Dictionary = {}
 var _undo_button: Button
 var _tutorial_button: Button
-var _preview_panel: PanelContainer
-var _preview_label: Label
 
 
 func _ready() -> void:
@@ -58,6 +58,14 @@ func _ready() -> void:
 	toast_style.bg_color = Color(0.075, 0.03, 0.16, 0.97)
 	_toast.add_theme_stylebox_override("normal", toast_style)
 	_build_extra_panels()
+	_fit_run_panel.call_deferred()
+
+
+func _fit_run_panel() -> void:
+	await get_tree().process_frame
+	if _run_panel == null:
+		return
+	_run_panel.offset_bottom = _run_panel.offset_top + ceilf(_run_panel.get_combined_minimum_size().y)
 
 
 func update_gravity(
@@ -154,19 +162,21 @@ func show_formula(chips: int, mult: int, score: int, card_count: int = 0) -> voi
 	if _formula_label == null:
 		return
 	if score <= 0:
-		_formula_label.text = "НЕТ ОЧКОВ ЗА МАТЧ"
+		_last_formula_text = "НЕТ ОЧКОВ ЗА МАТЧ"
 	else:
 		var card_note := ""
 		if card_count > 0:
 			card_note = "  |  КАРТ: %d" % card_count
-		_formula_label.text = "ХОД: %d ЧИПОВ x %d МНОЖ = %d%s" % [chips, mult, score, card_note]
-	_formula_label.add_theme_color_override("font_color", COLOR_CYAN)
-	if _formula_tween_active():
-		pass
-
-
-func _formula_tween_active() -> bool:
-	return false
+		_last_formula_text = "ХОД: %d ЧИПОВ x %d МНОЖ = %d%s" % [chips, mult, score, card_note]
+	_last_formula_color = COLOR_CYAN
+	if not _preview_active:
+		_formula_label.text = _last_formula_text
+		_formula_label.add_theme_color_override("font_color", _last_formula_color)
+		_formula_label.modulate = Color(1.3, 1.25, 1.0, 1.0)
+		var tween := create_tween()
+		tween.tween_property(_formula_label, "modulate", Color.WHITE, 0.25) \
+			.set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_OUT)
 
 
 func show_score_preview(
@@ -176,27 +186,30 @@ func show_score_preview(
 	card_count: int = 0,
 	match_count: int = 1
 ) -> void:
-	if _preview_panel == null:
+	if _formula_label == null:
 		return
 	var card_note := ""
 	if card_count > 0:
-		card_note = "  КАРТ: %d" % card_count
+		card_note = "  |  КАРТ: %d" % card_count
 	if match_count > 1:
-		_preview_label.text = "ПРЕДПРОСМОТР: +%d ОЧКОВ  (%d МАТЧА)%s" % [score, match_count, card_note]
+		_formula_label.text = "ПРЕДПРОСМОТР: +%d ОЧКОВ (%d МАТЧА)%s" % [score, match_count, card_note]
 	else:
-		_preview_label.text = "ПРЕДПРОСМОТР: %d x %d = %d%s" % [chips, mult, score, card_note]
-	_preview_label.add_theme_color_override("font_color", COLOR_GREEN if score > 0 else COLOR_RED)
-	_preview_panel.visible = true
-	if _preview_tween != null and _preview_tween.is_valid():
-		_preview_tween.kill()
-	_preview_panel.modulate = Color(1.15, 1.1, 1.0, 1.0)
-	_preview_tween = create_tween()
-	_preview_tween.tween_property(_preview_panel, "modulate", Color.WHITE, 0.18)
+		_formula_label.text = "ПРЕДПРОСМОТР: %d ЧИПОВ x %d МНОЖ = %d%s" % [chips, mult, score, card_note]
+	_formula_label.add_theme_color_override("font_color", COLOR_GREEN if score > 0 else COLOR_RED)
+	_preview_active = true
+	_formula_label.modulate = Color(1.2, 1.15, 1.0, 1.0)
+	var tween := create_tween()
+	tween.tween_property(_formula_label, "modulate", Color.WHITE, 0.16)
 
 
 func hide_score_preview() -> void:
-	if _preview_panel != null:
-		_preview_panel.visible = false
+	if not _preview_active:
+		return
+	_preview_active = false
+	if _formula_label != null:
+		_formula_label.text = _last_formula_text
+		_formula_label.add_theme_color_override("font_color", _last_formula_color)
+		_formula_label.modulate = Color.WHITE
 
 
 func update_floor_rules(
@@ -336,9 +349,9 @@ func _build_extra_panels() -> void:
 	_run_panel.anchor_right = 0.5
 	_run_panel.offset_left = -286.0
 	_run_panel.offset_right = 286.0
-	_run_panel.offset_top = 6.0
-	_run_panel.offset_bottom = 116.0
-	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 10))
+	_run_panel.offset_top = 4.0
+	_run_panel.offset_bottom = 94.0
+	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 8))
 	add_child(_run_panel)
 	var run_box := VBoxContainer.new()
 	run_box.add_theme_constant_override("separation", 0)
@@ -421,24 +434,6 @@ func _build_extra_panels() -> void:
 	_undo_button.disabled = true
 	side_box.add_child(_undo_button)
 
-	_preview_panel = PanelContainer.new()
-	_preview_panel.name = "PreviewPanel"
-	_preview_panel.anchor_left = 0.5
-	_preview_panel.anchor_right = 0.5
-	_preview_panel.anchor_top = 1.0
-	_preview_panel.anchor_bottom = 1.0
-	_preview_panel.offset_left = -250.0
-	_preview_panel.offset_right = 250.0
-	_preview_panel.offset_top = -172.0
-	_preview_panel.offset_bottom = -122.0
-	_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_preview_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_GREEN, 12, 8))
-	_preview_panel.visible = false
-	add_child(_preview_panel)
-	_preview_label = _make_label("", 19, COLOR_GREEN)
-	_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_preview_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_preview_panel.add_child(_preview_label)
 
 
 func _build_card_row(card: CardResource, count: int) -> PanelContainer:

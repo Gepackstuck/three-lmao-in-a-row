@@ -107,11 +107,10 @@ func _run() -> void:
 		var preview_target := BoardVisual.cell_to_world(swap[1], Vector2i(grid.width, grid.height), BoardVisual.BOARD_PICK_Y)
 		main._on_drag_moved(preview_target)
 		await process_frame
-		_check(hud._preview_panel.visible, "drag preview shows projected score")
-		_check(hud._preview_label.text.begins_with("ПРЕДПРОСМОТР"), "drag preview label has score formula")
+		_check(hud._formula_label.text.begins_with("ПРЕДПРОСМОТР"), "drag preview shows projected score in formula line")
 		main._on_drag_cancelled()
 		await create_timer(0.35).timeout
-		_check(not hud._preview_panel.visible, "drag preview hides after cancel")
+		_check(not hud._formula_label.text.begins_with("ПРЕДПРОСМОТР"), "drag preview hides after cancel")
 		board_input.swap_requested.emit(swap[0], swap[1])
 		await _wait_until_idle(main)
 		await process_frame

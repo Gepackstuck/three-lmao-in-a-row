@@ -78,7 +78,7 @@ func shake(intensity: float = 0.16, duration: float = 0.22) -> void:
 func _configure_camera() -> void:
 	position = CAMERA_POSITION
 	look_at(CAMERA_LOOK_TARGET, Vector3.UP)
-	camera.position = Vector3(0.0, -0.22, 0.0)
+	camera.position = Vector3(0.0, 0.04, 0.0)
 	camera.rotation = Vector3.ZERO
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = ORTHOGRAPHIC_SIZE
