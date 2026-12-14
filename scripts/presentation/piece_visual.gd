@@ -56,7 +56,16 @@ var grid_position: Vector2i = Vector2i.ZERO
 var piece_type: int = GridManager.EMPTY
 
 var _tween: Tween
+var _highlight_tween: Tween
 var _face: Node3D
+var _face_base_position := Vector3.ZERO
+var _shadow: MeshInstance3D
+var _eyes: Array[Node3D] = []
+var _eye_scales: Array[Vector3] = []
+var _drag_active := false
+var _elapsed := 0.0
+var _blink_timer := 2.0
+var _bob_phase := 0.0
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var _outline_instance: MeshInstance3D = $Outline
@@ -67,12 +76,27 @@ func _ready() -> void:
 	_build_face()
 
 
+func _process(delta: float) -> void:
+	if _face == null or not visible:
+		return
+	_elapsed += delta
+	var bob := sin(_elapsed * 2.2 + _bob_phase) * 0.012
+	_face.position = _face_base_position + Vector3(0.0, bob, 0.0)
+	_blink_timer -= delta
+	if _blink_timer <= 0.0:
+		_blink_timer = randf_range(2.2, 5.2)
+		_play_blink()
+
+
 func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Vector3) -> void:
 	piece_type = p_piece_type
 	grid_position = p_grid_position
 	position = world_position
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
+	_elapsed = 0.0
+	_bob_phase = float(p_grid_position.x * 1.7 + p_grid_position.y * 2.3)
+	_blink_timer = 1.2 + fmod(float(p_grid_position.x * 7 + p_grid_position.y * 13), 2.8)
 	if not COLORS.has(piece_type):
 		push_error("Unsupported piece type for visual: %d" % piece_type)
 		_mesh_instance.mesh = null
@@ -84,7 +108,9 @@ func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Ve
 	visible = true
 	if _face != null:
 		_face.visible = true
-		_face.position = Vector3(0.0, 0.0, EYE_DEPTHS[piece_type])
+		_face_base_position = Vector3(0.0, 0.0, EYE_DEPTHS[piece_type])
+		_face.position = _face_base_position
+		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = _material_for(piece_type)
@@ -103,7 +129,9 @@ func set_piece_type(new_type: int) -> void:
 	visible = true
 	if _face != null:
 		_face.visible = true
-		_face.position = Vector3(0.0, 0.0, EYE_DEPTHS[new_type])
+		_face_base_position = Vector3(0.0, 0.0, EYE_DEPTHS[new_type])
+		_face.position = _face_base_position
+		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = _material_for(piece_type)
@@ -118,20 +146,134 @@ func set_piece_type(new_type: int) -> void:
 func set_highlight(selected: bool) -> void:
 	if _mesh_instance == null:
 		return
+	_kill_highlight_tween()
 	_set_glow(0.9 if selected else 0.0)
+	if selected and not _drag_active and (_tween == null or not _tween.is_valid()):
+		_highlight_tween = create_tween()
+		_highlight_tween.set_loops()
+		_highlight_tween.tween_property(self, "scale", Vector3(1.06, 1.06, 1.06), 0.38) \
+			.from(Vector3.ONE) \
+			.set_trans(Tween.TRANS_SINE) \
+			.set_ease(Tween.EASE_IN_OUT)
+		_highlight_tween.tween_property(self, "scale", Vector3.ONE, 0.38) \
+			.set_trans(Tween.TRANS_SINE) \
+			.set_ease(Tween.EASE_IN_OUT)
+	elif not _drag_active and (_tween == null or not _tween.is_valid()):
+		scale = Vector3.ONE
 
 
-func move_to(target: Vector3, duration: float, spin_turns: float = 0.0) -> Tween:
+func begin_drag_pose() -> void:
 	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = true
 	_set_flash(0.0)
+	_set_glow(0.35)
+	rotation = Vector3.ZERO
+	scale = Vector3(1.12, 0.92, 1.12)
+	if _face != null:
+		_face.scale = Vector3(1.08, 1.08, 1.08)
+	_set_drag_shadow(0.45, 1.02)
+
+
+func update_drag_pose(base: Vector3, offset: Vector3, lift: float, strength: float) -> void:
+	if not _drag_active:
+		return
+	position = base + offset + Vector3.UP * lift
+	rotation = Vector3(
+		clampf(offset.z * 0.38, -0.22, 0.22),
+		0.0,
+		clampf(-offset.x * 0.34, -0.28, 0.28)
+	)
+	scale = Vector3(1.12 - 0.04 * strength, 0.92 + 0.11 * strength, 1.12 - 0.04 * strength)
+	if _face != null:
+		_face.scale = Vector3.ONE * (1.08 + 0.1 * strength)
+	_set_drag_shadow(lift, 1.0 - 0.24 * strength)
+
+
+func end_drag_pose(snap_back: bool, base: Vector3) -> void:
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
+	_kill_tween()
+	if snap_back:
+		_tween = create_tween()
+		_tween.set_parallel(true)
+		_tween.set_trans(Tween.TRANS_BACK)
+		_tween.set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "position", base, 0.22)
+		_tween.tween_property(self, "rotation", Vector3.ZERO, 0.22)
+		_tween.tween_property(self, "scale", Vector3.ONE, 0.22)
+	else:
+		rotation = Vector3.ZERO
+		scale = Vector3.ONE
+
+
+func cancel_drag_pose(base: Vector3) -> void:
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
+	_kill_tween()
+	_kill_highlight_tween()
+	position = base
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+
+
+func nudge_to(target: Vector3, tilt: Vector3) -> void:
+	if _drag_active:
+		return
+	_kill_highlight_tween()
+	_kill_tween()
+	position = target
+	rotation = tilt
+	scale = Vector3(0.96, 1.02, 0.96)
+	_set_glow(0.18)
+
+
+func release_nudge(base: Vector3, duration: float = 0.18) -> void:
+	_kill_tween()
+	_set_glow(0.0)
 	_tween = create_tween()
 	_tween.set_parallel(true)
-	if absf(spin_turns) > 0.001:
+	_tween.set_trans(Tween.TRANS_BACK)
+	_tween.set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "position", base, duration)
+	_tween.tween_property(self, "rotation", Vector3.ZERO, duration)
+	_tween.tween_property(self, "scale", Vector3.ONE, duration)
+
+
+func move_to(
+	target: Vector3,
+	duration: float,
+	spin_turns: float = 0.0,
+	arc_height: float = 0.0
+) -> Tween:
+	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_flash(0.0)
+	var start_position := position
+	_tween = create_tween()
+	_tween.set_parallel(true)
+	if arc_height > 0.001:
+		_tween.tween_method(
+			_set_arc_position.bind(start_position, target, arc_height),
+			0.0,
+			1.0,
+			duration
+		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
 		_tween.tween_property(self, "position", target, duration) \
-			.set_trans(Tween.TRANS_BACK) \
+			.set_trans(Tween.TRANS_BACK if absf(spin_turns) > 0.001 else Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
+	if absf(spin_turns) > 0.001:
 		_tween.tween_property(self, "rotation", Vector3(0.0, spin_turns * TAU, 0.0), duration) \
-			.set_trans(Tween.TRANS_CUBIC) \
+			.set_trans(Tween.TRANS_BACK if arc_height > 0.001 else Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
 			.from(Vector3(1.18, 0.82, 1.18)) \
@@ -139,9 +281,6 @@ func move_to(target: Vector3, duration: float, spin_turns: float = 0.0) -> Tween
 			.set_ease(Tween.EASE_OUT)
 		_tween.chain().tween_callback(_reset_transform)
 	else:
-		_tween.tween_property(self, "position", target, duration) \
-			.set_trans(Tween.TRANS_CUBIC) \
-			.set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.7) \
 			.from(Vector3(0.86, 1.24, 0.86)) \
 			.set_trans(Tween.TRANS_BACK) \
@@ -149,8 +288,33 @@ func move_to(target: Vector3, duration: float, spin_turns: float = 0.0) -> Tween
 	return _tween
 
 
+func fall_to(target: Vector3, duration: float, tilt: float = 0.0) -> Tween:
+	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_flash(0.0)
+	_tween = create_tween()
+	_tween.set_parallel(true)
+	_tween.tween_property(self, "position", target, duration) \
+		.set_trans(Tween.TRANS_BOUNCE) \
+		.set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", Vector3.ZERO, duration * 0.85) \
+		.from(Vector3(0.0, 0.0, tilt)) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
+		.from(Vector3(0.94, 1.12, 0.94)) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	return _tween
+
+
 func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
 	_set_flash(0.0)
 	position = target + Vector3.UP * spawn_height
 	scale = Vector3(0.55, 1.35, 0.55)
@@ -171,6 +335,9 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 
 func play_clear() -> Tween:
 	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
 	_set_flash(0.85)
 	_tween = create_tween()
 	_tween.set_parallel(true)
@@ -194,6 +361,7 @@ func play_clear() -> Tween:
 
 func stop_animation() -> void:
 	_kill_tween()
+	_kill_highlight_tween()
 
 
 static func color_for(type_value: int) -> Color:
@@ -208,9 +376,54 @@ func _kill_tween() -> void:
 	_tween = null
 
 
+func _set_arc_position(
+	progress: float,
+	start: Vector3,
+	target: Vector3,
+	arc_height: float
+) -> void:
+	var clamped := clampf(progress, 0.0, 1.0)
+	position = start.lerp(target, progress) + Vector3.UP * sin(clamped * PI) * arc_height
+
+
+func _kill_highlight_tween() -> void:
+	if _highlight_tween != null and _highlight_tween.is_valid():
+		_highlight_tween.kill()
+	_highlight_tween = null
+
+
 func _reset_transform() -> void:
 	rotation = Vector3.ZERO
 	scale = Vector3.ONE
+
+
+func _set_drag_shadow(lift: float, shadow_scale: float) -> void:
+	if _shadow == null:
+		return
+	_shadow.position = Vector3(0.0, -0.43 - lift, 0.0)
+	_shadow.scale = Vector3.ONE * shadow_scale
+
+
+func _restore_drag_shadow() -> void:
+	if _shadow == null:
+		return
+	_shadow.position = Vector3(0.0, -0.43, 0.0)
+	_shadow.scale = Vector3.ONE
+
+
+func _play_blink() -> void:
+	if _eyes.is_empty() or _drag_active or _face == null or not _face.visible:
+		return
+	for index in _eyes.size():
+		var eye := _eyes[index]
+		var base_scale := _eye_scales[index]
+		var blink_tween := eye.create_tween()
+		blink_tween.tween_property(eye, "scale", Vector3(base_scale.x, base_scale.y * 0.12, base_scale.z), 0.06) \
+			.set_trans(Tween.TRANS_SINE) \
+			.set_ease(Tween.EASE_IN)
+		blink_tween.tween_property(eye, "scale", base_scale, 0.09) \
+			.set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_OUT)
 
 
 func _set_flash(value: float) -> void:
@@ -227,18 +440,27 @@ func _build_face() -> void:
 	_face = Node3D.new()
 	_face.name = "Face"
 	add_child(_face)
-	_face.add_child(_make_eye(Vector3(-0.145, 0.1, 0.0), 1.06))
-	_face.add_child(_make_eye(Vector3(0.145, 0.055, -0.02), 0.84))
+	_eyes.clear()
+	_eye_scales.clear()
+	_add_eye(Vector3(-0.145, 0.1, 0.0), 1.06)
+	_add_eye(Vector3(0.145, 0.055, -0.02), 0.84)
+
+
+func _add_eye(local_position: Vector3, eye_scale: float) -> void:
+	var eye := _make_eye(local_position, eye_scale)
+	_face.add_child(eye)
+	_eyes.append(eye)
+	_eye_scales.append(Vector3.ONE * eye_scale)
 
 
 func _build_shadow() -> void:
 	_ensure_eye_resources()
-	var shadow := MeshInstance3D.new()
-	shadow.name = "BlobShadow"
-	shadow.mesh = _shadow_mesh
-	shadow.material_override = _shadow_material
-	shadow.position = Vector3(0.0, -0.43, 0.0)
-	add_child(shadow)
+	_shadow = MeshInstance3D.new()
+	_shadow.name = "BlobShadow"
+	_shadow.mesh = _shadow_mesh
+	_shadow.material_override = _shadow_material
+	_shadow.position = Vector3(0.0, -0.43, 0.0)
+	add_child(_shadow)
 
 
 func _make_eye(local_position: Vector3, eye_scale: float) -> Node3D:

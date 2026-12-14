@@ -4,17 +4,17 @@ const RED := GridManager.PieceType.RED
 const BLUE := GridManager.PieceType.BLUE
 
 var blue_red_layout := PackedStringArray([
-	"RBGY",
-	"GYBR",
-	"BYRG",
 	"GRYB",
+	"BYGB",
+	"GGBY",
+	"RBGB",
 ])
 
 var dead_layout := PackedStringArray([
-	"GGBR",
+	"GYBR",
+	"YRGB",
+	"BRYG",
 	"GGBY",
-	"YRRG",
-	"YBGY",
 ])
 
 
@@ -190,13 +190,20 @@ func test_stack_shards_divides_duration_and_is_atomic() -> void:
 		_explosion("gravity_spin"),
 		2
 	)
-	manager.add_shard(triple_copy)
-	manager.add_shard(triple_copy)
-	manager.add_shard(triple_copy)
+	var triple_manager := _make_manager(_make_grid())
+	triple_manager.add_shard(triple_copy)
+	triple_manager.add_shard(triple_copy)
+	triple_manager.add_shard(triple_copy)
 	var triple: Array[RuleShardResource] = [triple_copy, triple_copy, triple_copy]
-	assert_true(manager.stack_shards(triple))
-	for index in range(2, 5):
-		assert_equal(manager.active_shards[index].remaining_turns, 1)
+	assert_true(triple_manager.stack_shards(triple))
+	for active in triple_manager.active_shards:
+		assert_equal(active.remaining_turns, 1)
+	assert_equal(triple_manager.active_shards.size(), 3)
+	manager.add_shard(triple_copy)
+	manager.add_shard(triple_copy)
+	manager.add_shard(triple_copy)
+	assert_false(manager.stack_shards(triple))
+	assert_equal(manager.active_shards.size(), 2)
 
 
 func test_tick_turn_decrements_timers_and_explodes_on_zero() -> void:
@@ -263,17 +270,17 @@ func test_color_transform_activation_converts_pieces_and_ticks_while_active() ->
 	assert_equal(_count_color(grid, RED), 0)
 	assert_equal(_count_color(grid, BLUE), initial_red_count + _count_color_from_layout(blue_red_layout, BLUE))
 	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
-		"BBGY",
-		"GYBB",
-		"BYBG",
 		"GBYB",
+		"BYGB",
+		"GGBY",
+		"BBGB",
 	]))
 	assert_equal(manager.get_active_effects()["color_transforms"], [Vector2i(0, 1)])
-	grid.set_piece(Vector2i(0, 0), RED)
+	grid.set_piece(Vector2i(0, 1), RED)
 	var results := manager.tick_turn()
 	assert_equal(results.size(), 0)
 	assert_equal(manager.active_shards[0].remaining_turns, 2)
-	assert_equal(grid.get_piece(Vector2i(0, 0)), BLUE)
+	assert_equal(grid.get_piece(Vector2i(0, 1)), BLUE)
 	assert_equal(_count_color(grid, RED), 0)
 
 

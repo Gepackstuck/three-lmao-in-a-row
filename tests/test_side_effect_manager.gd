@@ -1,10 +1,10 @@
 extends TestCase
 
 var dead_layout := PackedStringArray([
-	"GGBR",
+	"GYBR",
+	"YRGB",
+	"BRYG",
 	"GGBY",
-	"YRRG",
-	"YBGY",
 ])
 
 

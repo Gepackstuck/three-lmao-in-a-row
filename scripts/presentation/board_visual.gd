@@ -13,6 +13,11 @@ const SPAWN_HEIGHT := 2.4
 const ARROW_MARGIN := 0.42
 const ARROW_TWEEN_DURATION := 0.28
 const SELECTION_MARKER_Y := TILE_TOP_Y + 0.09
+const DRAG_MAX_DISTANCE := 1.08
+const DRAG_LIFT := 0.16
+const DRAG_PREVIEW_DISTANCE := 0.16
+const NEIGHBOR_PREVIEW_SHIFT := 0.24
+const SMART_SWAP_ARC := 0.24
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
 
@@ -33,12 +38,20 @@ var _selection_tween: Tween
 var _gravity_arrow: Node3D
 var _gravity_arrow_tween: Tween
 var _gravity_direction: GravityController.Direction = GravityController.Direction.DOWN
+var _drag_target_marker: MeshInstance3D
+var _drag_cell: Vector2i = INVALID_CELL
+var _drag_base_position := Vector3.ZERO
+var _drag_target_cell: Vector2i = INVALID_CELL
+var _drag_piece: PieceVisual
+var _drag_neighbor: PieceVisual
+var _drag_neighbor_base := Vector3.ZERO
 
 @onready var _pieces_root: Node3D = $Pieces
 
 
 func _ready() -> void:
 	_create_selection_marker()
+	_create_drag_target_marker()
 	_create_gravity_arrow()
 	_build_tiles(GridManager.DEFAULT_SIZE)
 	_status_root = Node3D.new()
@@ -74,6 +87,93 @@ func rebuild() -> void:
 
 func get_piece_count() -> int:
 	return _piece_nodes.size()
+
+
+func is_dragging() -> bool:
+	return _drag_cell != INVALID_CELL
+
+
+func begin_drag(cell: Vector2i) -> void:
+	if _grid == null or not _is_valid_cell(cell) or not _piece_nodes.has(cell):
+		return
+	if _grid.is_immovable(cell):
+		return
+	cancel_drag()
+	_drag_cell = cell
+	var piece: PieceVisual = _piece_nodes[cell]
+	_drag_piece = piece
+	_drag_base_position = cell_to_world(cell, _grid_size)
+	_drag_piece.begin_drag_pose()
+
+
+func update_drag(world_position: Vector3) -> void:
+	if _drag_cell == INVALID_CELL or _drag_piece == null:
+		return
+	var raw_offset := Vector3(
+		world_position.x - _drag_base_position.x,
+		0.0,
+		world_position.z - _drag_base_position.z
+	)
+	var planar := Vector2(raw_offset.x, raw_offset.z)
+	var distance := planar.length()
+	if distance > DRAG_MAX_DISTANCE:
+		planar = planar / distance * DRAG_MAX_DISTANCE
+		distance = DRAG_MAX_DISTANCE
+	var offset := Vector3(planar.x, 0.0, planar.y)
+	var strength := clampf(distance / 0.55, 0.0, 1.0)
+	var lift := DRAG_LIFT + 0.1 * strength + sin(float(Time.get_ticks_msec()) * 0.008) * 0.015
+	_drag_piece.update_drag_pose(_drag_base_position, offset, lift, strength)
+	var next_target := INVALID_CELL
+	if distance >= DRAG_PREVIEW_DISTANCE:
+		var candidate := BoardInput.adjacent_cell_for_world_delta(_drag_cell, offset, _grid_size)
+		if _can_preview_drag_target(candidate):
+			next_target = candidate
+	if next_target != _drag_target_cell:
+		_set_drag_target(next_target)
+	if _drag_neighbor != null:
+		var direction := planar / maxf(distance, 0.001)
+		var shift := Vector2(direction.x, direction.y) * (NEIGHBOR_PREVIEW_SHIFT * strength)
+		_drag_neighbor.nudge_to(
+			_drag_neighbor_base - Vector3(shift.x, 0.0, shift.y) + Vector3.UP * 0.025,
+			Vector3(shift.y * 0.65, 0.0, -shift.x * 0.65)
+		)
+	if _drag_target_marker.visible:
+		var pulse := 0.92 + sin(float(Time.get_ticks_msec()) * 0.012) * 0.06
+		_drag_target_marker.scale = Vector3(pulse, 1.0, pulse)
+
+
+func end_drag(snap_back: bool) -> void:
+	if _drag_cell == INVALID_CELL:
+		return
+	var piece := _drag_piece
+	var base := _drag_base_position
+	if _drag_neighbor != null:
+		_drag_neighbor.release_nudge(_drag_neighbor_base)
+		_drag_neighbor = null
+	if piece != null:
+		if snap_back and piece.position.distance_to(base) <= 0.04:
+			piece.cancel_drag_pose(base)
+		else:
+			piece.end_drag_pose(snap_back, base)
+	_drag_cell = INVALID_CELL
+	_drag_piece = null
+	_drag_target_cell = INVALID_CELL
+	_drag_target_marker.visible = false
+
+
+func cancel_drag() -> void:
+	if _drag_cell == INVALID_CELL:
+		return
+	if _drag_neighbor != null:
+		_drag_neighbor.cancel_drag_pose(_drag_neighbor_base)
+		_drag_neighbor = null
+	if _drag_piece != null:
+		_drag_piece.cancel_drag_pose(_drag_base_position)
+	_drag_piece = null
+	_drag_cell = INVALID_CELL
+	_drag_target_cell = INVALID_CELL
+	if _drag_target_marker != null:
+		_drag_target_marker.visible = false
 
 
 func update_piece_type(cell: Vector2i, piece_type: int) -> void:
@@ -118,8 +218,13 @@ func animate_swap(first: Vector2i, second: Vector2i) -> void:
 	_piece_nodes[second] = first_piece
 	first_piece.grid_position = second
 	second_piece.grid_position = first
-	var tween := first_piece.move_to(cell_to_world(second, _grid_size), SWAP_DURATION, 1.0)
-	second_piece.move_to(cell_to_world(first, _grid_size), SWAP_DURATION, -1.0)
+	var tween := first_piece.move_to(
+		cell_to_world(second, _grid_size),
+		SWAP_DURATION,
+		1.0,
+		SMART_SWAP_ARC
+	)
+	second_piece.move_to(cell_to_world(first, _grid_size), SWAP_DURATION, -1.0, SMART_SWAP_ARC)
 	await tween.finished
 
 
@@ -164,7 +269,10 @@ func animate_gravity(moves: Array[GravityController.Move]) -> void:
 		var piece := pending_pieces[index]
 		piece.grid_position = move.to
 		_piece_nodes[move.to] = piece
-		last_tween = piece.move_to(cell_to_world(move.to, _grid_size), FALL_DURATION)
+		var horizontal_shift := float(move.from.x - move.to.x)
+		var vertical_shift := float(move.from.y - move.to.y)
+		var tilt := clampf((horizontal_shift + vertical_shift) * 0.12, -0.2, 0.2)
+		last_tween = piece.fall_to(cell_to_world(move.to, _grid_size), FALL_DURATION, tilt)
 	if last_tween != null:
 		await last_tween.finished
 
@@ -293,6 +401,35 @@ static func gravity_direction_to_world(direction: GravityController.Direction) -
 	return Vector3(-float(grid_direction.x), 0.0, -float(grid_direction.y))
 
 
+func _can_preview_drag_target(cell: Vector2i) -> bool:
+	if cell == INVALID_CELL or _grid == null:
+		return false
+	if not _is_valid_cell(cell) or not _piece_nodes.has(cell):
+		return false
+	if _grid.is_empty(cell) or _grid.is_immovable(cell):
+		return false
+	if _drag_piece != null and _grid.get_piece(cell) == _drag_piece.piece_type:
+		return false
+	return true
+
+
+func _set_drag_target(target: Vector2i) -> void:
+	if _drag_neighbor != null:
+		_drag_neighbor.release_nudge(_drag_neighbor_base)
+		_drag_neighbor = null
+	_drag_target_cell = target
+	if target == INVALID_CELL:
+		_drag_target_marker.visible = false
+		return
+	if _piece_nodes.has(target):
+		var candidate: PieceVisual = _piece_nodes[target]
+		_drag_neighbor = candidate
+		_drag_neighbor_base = cell_to_world(target, _grid_size)
+	_drag_target_marker.position = cell_to_world(target, _grid_size, SELECTION_MARKER_Y)
+	_drag_target_marker.visible = true
+	_drag_target_marker.scale = Vector3(0.92, 1.0, 0.92)
+
+
 func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> PieceVisual:
 	var piece: PieceVisual = PIECE_SCENE.instantiate()
 	_pieces_root.add_child(piece)
@@ -301,6 +438,7 @@ func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> 
 
 
 func _clear_pieces() -> void:
+	cancel_drag()
 	for node in _piece_nodes.values():
 		var piece: PieceVisual = node
 		piece.stop_animation()
@@ -439,6 +577,26 @@ func _create_selection_marker() -> void:
 	_selection_marker.material_override = material
 	_selection_marker.visible = false
 	add_child(_selection_marker)
+
+
+func _create_drag_target_marker() -> void:
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.38
+	mesh.outer_radius = 0.5
+	mesh.rings = 20
+	mesh.ring_segments = 8
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.82, 0.42)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.68, 0.24)
+	material.emission_energy_multiplier = 1.4
+	_drag_target_marker = MeshInstance3D.new()
+	_drag_target_marker.name = "DragTargetMarker"
+	_drag_target_marker.mesh = mesh
+	_drag_target_marker.material_override = material
+	_drag_target_marker.visible = false
+	add_child(_drag_target_marker)
 
 
 func _create_gravity_arrow() -> void:

@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_bolt"
 display_name = "Жёлтая молния"
-description = "4 жёлтых в линию: очищает столбец матча."
+description = "4+ жёлтых в группе: очищает столбец матча."
 color = 3
 tier = 1
 effect_type = &"clear_column"

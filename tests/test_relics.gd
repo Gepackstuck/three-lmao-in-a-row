@@ -34,12 +34,14 @@ func test_acquire_effects_for_charge_core_and_stone_heart() -> void:
 	assert_true(state.add_relic(&"free_lever"))
 	assert_true(RelicEffects.apply_acquire(&"free_lever", state))
 	assert_true(RelicEffects.has_free_rotation(state))
+	assert_equal(RelicEffects.free_rotations_per_floor(state), RelicEffects.FREE_ROTATIONS_PER_FLOOR)
 	assert_false(RelicEffects.apply_acquire(&"charge_core", null))
 
 
 func test_passive_relic_queries() -> void:
 	var state := RunState.new()
 	assert_false(RelicEffects.has_free_rotation(state))
+	assert_equal(RelicEffects.free_rotations_per_floor(state), 0)
 	assert_equal(RelicEffects.gold_multiplier(state), 1.0)
 	assert_equal(RelicEffects.boosted_gold(state, 100), 100)
 	assert_false(RelicEffects.is_color_doubled(state, GridManager.PieceType.RED))

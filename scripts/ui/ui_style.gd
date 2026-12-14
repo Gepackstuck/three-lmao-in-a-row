@@ -1,26 +1,26 @@
 class_name UiStyle
 extends RefCounted
 
-const COLOR_BG := Color(0.04, 0.035, 0.095, 0.97)
-const COLOR_PANEL := Color(0.058, 0.05, 0.125, 0.95)
-const COLOR_CARD := Color(0.085, 0.07, 0.17, 0.96)
-const COLOR_CYAN := Color(0.48, 0.82, 1.0, 1.0)
-const COLOR_PINK := Color(1.0, 0.4, 0.78, 1.0)
-const COLOR_YELLOW := Color(0.97, 0.76, 0.38, 1.0)
-const COLOR_GOLD_BRIGHT := Color(1.0, 0.87, 0.58, 1.0)
-const COLOR_GREEN := Color(0.58, 0.92, 0.64, 1.0)
-const COLOR_RED := Color(1.0, 0.4, 0.45, 1.0)
-const COLOR_WHITE := Color(0.95, 0.93, 1.0, 1.0)
-const COLOR_MUTED := Color(0.64, 0.61, 0.82, 1.0)
-const COLOR_DARK := Color(0.08, 0.055, 0.12, 1.0)
+const COLOR_BG := Color(0.035, 0.03, 0.08, 0.98)
+const COLOR_PANEL := Color(0.045, 0.04, 0.105, 0.97)
+const COLOR_CARD := Color(0.075, 0.062, 0.155, 0.98)
+const COLOR_CYAN := Color(0.58, 0.86, 1.0, 1.0)
+const COLOR_PINK := Color(1.0, 0.52, 0.84, 1.0)
+const COLOR_YELLOW := Color(1.0, 0.81, 0.46, 1.0)
+const COLOR_GOLD_BRIGHT := Color(1.0, 0.9, 0.65, 1.0)
+const COLOR_GREEN := Color(0.66, 0.96, 0.7, 1.0)
+const COLOR_RED := Color(1.0, 0.5, 0.54, 1.0)
+const COLOR_WHITE := Color(0.98, 0.97, 1.0, 1.0)
+const COLOR_MUTED := Color(0.78, 0.76, 0.93, 1.0)
+const COLOR_DARK := Color(0.07, 0.045, 0.11, 1.0)
 
 
 static func make_panel_style(border_color: Color, radius: int = 16, margin: int = 16) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = COLOR_PANEL
-	style.border_color = Color(border_color.r, border_color.g, border_color.b, 0.42)
+	style.border_color = Color(border_color.r, border_color.g, border_color.b, 0.62)
 	style.border_width_left = 1
-	style.border_width_top = 1
+	style.border_width_top = 2
 	style.border_width_right = 1
 	style.border_width_bottom = 1
 	style.corner_radius_top_left = radius
@@ -40,7 +40,7 @@ static func make_panel_style(border_color: Color, radius: int = 16, margin: int 
 static func make_card_style(accent_color: Color, margin: int = 14) -> StyleBoxFlat:
 	var style := make_panel_style(accent_color, 14, margin)
 	style.bg_color = COLOR_CARD
-	style.border_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.5)
+	style.border_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.72)
 	style.border_width_top = 2
 	style.shadow_size = 4
 	style.shadow_offset = Vector2(0, 4)
@@ -112,8 +112,8 @@ static func style_secondary_button(button: Button, font_size: int = 16) -> void:
 	button.add_theme_color_override("font_focus_color", Color(0.9, 0.88, 0.98, 1.0))
 	button.add_theme_color_override("font_disabled_color", Color(0.42, 0.4, 0.58, 1.0))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.085, 0.07, 0.17, 1.0)
-	normal.border_color = Color(0.33, 0.29, 0.54, 1.0)
+	normal.bg_color = Color(0.1, 0.085, 0.2, 1.0)
+	normal.border_color = Color(0.45, 0.41, 0.72, 1.0)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
@@ -135,8 +135,8 @@ static func style_secondary_button(button: Button, font_size: int = 16) -> void:
 	var pressed := normal.duplicate()
 	pressed.bg_color = Color(0.06, 0.05, 0.12, 1.0)
 	var disabled := normal.duplicate()
-	disabled.bg_color = Color(0.065, 0.058, 0.13, 1.0)
-	disabled.border_color = Color(0.2, 0.18, 0.32, 1.0)
+	disabled.bg_color = Color(0.075, 0.065, 0.145, 1.0)
+	disabled.border_color = Color(0.27, 0.24, 0.42, 1.0)
 	disabled.shadow_size = 0
 	var empty := StyleBoxEmpty.new()
 	button.add_theme_stylebox_override("normal", normal)

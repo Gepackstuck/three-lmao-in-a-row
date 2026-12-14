@@ -63,7 +63,7 @@ func get_turn_limit() -> int:
 func get_timeout_damage() -> int:
 	if _run_state == null:
 		return 0
-	return 2 + maxi(_run_state.floor_number - 1, 0) / 4
+	return 3 + maxi(_run_state.floor_number - 1, 0) / 2
 
 
 func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:

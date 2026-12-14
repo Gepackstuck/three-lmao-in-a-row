@@ -8,12 +8,12 @@ content_margin_left = 16.0
 content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
-bg_color = Color(0.058, 0.05, 0.125, 0.95)
+bg_color = Color(0.045, 0.04, 0.105, 0.97)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.97, 0.76, 0.38, 0.42)
+border_color = Color(1, 0.81, 0.46, 0.62)
 corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
@@ -27,12 +27,12 @@ content_margin_left = 16.0
 content_margin_top = 10.0
 content_margin_right = 14.0
 content_margin_bottom = 10.0
-bg_color = Color(0.058, 0.05, 0.125, 0.95)
+bg_color = Color(0.045, 0.04, 0.105, 0.97)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.97, 0.76, 0.38, 0.42)
+border_color = Color(1, 0.81, 0.46, 0.62)
 corner_radius_top_left = 16
 corner_radius_top_right = 16
 corner_radius_bottom_right = 16
@@ -48,7 +48,7 @@ content_margin_right = 24.0
 content_margin_bottom = 12.0
 bg_color = Color(0.97, 0.76, 0.38, 1)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 0.92, 0.72, 0.65)
@@ -67,7 +67,7 @@ content_margin_right = 24.0
 content_margin_bottom = 12.0
 bg_color = Color(1, 0.85, 0.54, 1)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 0.95, 0.8, 0.75)
@@ -86,7 +86,7 @@ content_margin_right = 24.0
 content_margin_bottom = 11.0
 bg_color = Color(0.84, 0.6, 0.24, 1)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(1, 0.9, 0.65, 0.6)
@@ -105,7 +105,7 @@ content_margin_right = 24.0
 content_margin_bottom = 12.0
 bg_color = Color(0.145, 0.13, 0.245, 1)
 border_width_left = 1
-border_width_top = 1
+border_width_top = 2
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.3, 0.27, 0.44, 1)
@@ -158,14 +158,14 @@ alignment = 1
 
 [node name="GravityCaption" type="Label" parent="TopMargin/TopRow/GravityPanel/GravityRow/GravityText"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.61, 0.82, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.78, 0.76, 0.93, 1)
+theme_override_font_sizes/font_size = 18
 text = "ГРАВИТАЦИЯ"
 
 [node name="DirectionLabel" type="Label" parent="TopMargin/TopRow/GravityPanel/GravityRow/GravityText"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.97, 0.78, 0.42, 1)
+theme_override_colors/font_color = Color(1, 0.81, 0.46, 1)
 theme_override_font_sizes/font_size = 32
 text = "ВНИЗ"
 
@@ -191,8 +191,8 @@ horizontal_alignment = 2
 
 [node name="SubtitleLabel" type="Label" parent="TopMargin/TopRow/TitleBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.61, 0.82, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.78, 0.76, 0.93, 1)
+theme_override_font_sizes/font_size = 18
 text = "GRAVITY LEVER / MATCH-3"
 horizontal_alignment = 2
 
@@ -216,8 +216,8 @@ theme_override_constants/separation = 16
 [node name="HintLabel" type="Label" parent="BottomMargin/BottomRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.64, 0.61, 0.82, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.78, 0.76, 0.93, 1)
+theme_override_font_sizes/font_size = 18
 text = "ТЯНИ ИЛИ КЛИКАЙ ПО СОСЕДНИМ"
 
 [node name="BottomSpacer" type="Control" parent="BottomMargin/BottomRow"]
@@ -242,14 +242,14 @@ alignment = 1
 
 [node name="LeverCaption" type="Label" parent="BottomMargin/BottomRow/LeverPanel/LeverRow/ChargesBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.61, 0.82, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.78, 0.76, 0.93, 1)
+theme_override_font_sizes/font_size = 18
 text = "РЫЧАГ ГРАВИТАЦИИ"
 
 [node name="ChargesLabel" type="Label" parent="BottomMargin/BottomRow/LeverPanel/LeverRow/ChargesBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.97, 0.78, 0.42, 1)
+theme_override_colors/font_color = Color(1, 0.81, 0.46, 1)
 theme_override_font_sizes/font_size = 24
 text = "ЗАРЯДЫ: 3 / 3"
 

@@ -8,10 +8,10 @@ var active_layout := PackedStringArray([
 ])
 
 var dead_layout := PackedStringArray([
-	"GGBR",
+	"GYBR",
+	"YRGB",
+	"BRYG",
 	"GGBY",
-	"YRRG",
-	"YBGY",
 ])
 
 

@@ -8,6 +8,9 @@ const MIN_MATCH_LENGTH := 3
 const ENHANCED_MATCH_LENGTH := 4
 const RARE_MATCH_LENGTH := 5
 const DEFAULT_MAX_CASCADE_STEPS := 128
+const NEIGHBOR_OFFSETS: Array[Vector2i] = [
+	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
+]
 
 class Run extends RefCounted:
 	var cells: Array[Vector2i] = []
@@ -44,35 +47,19 @@ func _init(p_rng: RandomNumberGenerator = null) -> void:
 
 
 static func find_matches(grid: GridManager) -> Array[MatchGroup]:
-	var runs: Array[Run] = []
-	_collect_horizontal_runs(grid, runs)
-	_collect_vertical_runs(grid, runs)
-	if runs.is_empty():
-		return []
-	var parents: Array[int] = []
-	for index in runs.size():
-		parents.append(index)
-	var first_run_by_cell: Dictionary = {}
-	for index in runs.size():
-		for cell in runs[index].cells:
-			if first_run_by_cell.has(cell):
-				_union_runs(parents, index, first_run_by_cell[cell])
-			else:
-				first_run_by_cell[cell] = index
-	var run_indices_by_root: Dictionary = {}
-	for index in runs.size():
-		var root := _find_root(parents, index)
-		if not run_indices_by_root.has(root):
-			run_indices_by_root[root] = []
-		var run_indices: Array = run_indices_by_root[root]
-		run_indices.append(index)
 	var matches: Array[MatchGroup] = []
-	for root in run_indices_by_root.keys():
-		var run_indices: Array = run_indices_by_root[root]
-		var grouped_runs: Array[Run] = []
-		for run_index in run_indices:
-			grouped_runs.append(runs[run_index])
-		matches.append(_build_match_group(grid, grouped_runs))
+	var visited: Dictionary = {}
+	for y in grid.height:
+		for x in grid.width:
+			var start := Vector2i(x, y)
+			if visited.has(start):
+				continue
+			var piece_type := grid.get_piece(start)
+			if piece_type == GridManager.EMPTY:
+				continue
+			var cluster := _collect_cluster(grid, start, piece_type, visited)
+			if cluster.size() >= MIN_MATCH_LENGTH:
+				matches.append(_build_match_group(grid, cluster, piece_type))
 	matches.sort_custom(func(first: MatchGroup, second: MatchGroup) -> bool:
 		return _cell_order(first.cells[0], second.cells[0], grid.width)
 	)
@@ -108,10 +95,38 @@ func refill(grid: GridManager) -> Array[Vector2i]:
 			var position := Vector2i(x, y)
 			if grid.get_piece(position) != GridManager.EMPTY:
 				continue
-			var type_index := rng.randi_range(0, GridManager.PIECE_TYPES.size() - 1)
-			grid.set_piece(position, GridManager.PIECE_TYPES[type_index])
+			var allowed: Array[int] = []
+			for piece_type in GridManager.PIECE_TYPES:
+				if _cluster_size_with(grid, position, piece_type) < MIN_MATCH_LENGTH:
+					allowed.append(piece_type)
+			var chosen_type: int
+			if allowed.is_empty():
+				chosen_type = GridManager.PIECE_TYPES[rng.randi_range(0, GridManager.PIECE_TYPES.size() - 1)]
+			else:
+				chosen_type = allowed[rng.randi_range(0, allowed.size() - 1)]
+			grid.set_piece(position, chosen_type)
 			spawned.append(position)
 	return spawned
+
+
+static func _cluster_size_with(grid: GridManager, start: Vector2i, piece_type: int) -> int:
+	var stack: Array[Vector2i] = [start]
+	var visited: Dictionary = {start: true}
+	var count := 0
+	while not stack.is_empty():
+		var cell: Vector2i = stack.pop_back()
+		count += 1
+		if count >= MIN_MATCH_LENGTH:
+			return count
+		for offset in NEIGHBOR_OFFSETS:
+			var neighbor := cell + offset
+			if visited.has(neighbor) or not grid.is_valid_position(neighbor):
+				continue
+			if grid.get_piece(neighbor) != piece_type:
+				continue
+			visited[neighbor] = true
+			stack.append(neighbor)
+	return count
 
 
 func resolve_step(
@@ -148,72 +163,76 @@ func resolve_cascades(
 	return steps
 
 
-static func _collect_horizontal_runs(grid: GridManager, runs: Array[Run]) -> void:
-	for y in grid.height:
-		var x := 0
-		while x < grid.width:
-			var piece_type := grid.get_piece(Vector2i(x, y))
-			if piece_type == GridManager.EMPTY:
-				x += 1
-				continue
-			var end := x + 1
-			while end < grid.width and grid.get_piece(Vector2i(end, y)) == piece_type:
-				end += 1
-			if end - x >= MIN_MATCH_LENGTH:
-				var cells: Array[Vector2i] = []
-				for cell_x in range(x, end):
-					cells.append(Vector2i(cell_x, y))
-				runs.append(Run.new(cells, piece_type, true))
-			x = end
-
-
-static func _collect_vertical_runs(grid: GridManager, runs: Array[Run]) -> void:
-	for x in grid.width:
-		var y := 0
-		while y < grid.height:
-			var piece_type := grid.get_piece(Vector2i(x, y))
-			if piece_type == GridManager.EMPTY:
-				y += 1
-				continue
-			var end := y + 1
-			while end < grid.height and grid.get_piece(Vector2i(x, end)) == piece_type:
-				end += 1
-			if end - y >= MIN_MATCH_LENGTH:
-				var cells: Array[Vector2i] = []
-				for cell_y in range(y, end):
-					cells.append(Vector2i(x, cell_y))
-				runs.append(Run.new(cells, piece_type, false))
-			y = end
-
-
-static func _build_match_group(grid: GridManager, runs: Array[Run]) -> MatchGroup:
-	var group := MatchGroup.new()
-	var seen_cells: Dictionary = {}
+static func _collect_cluster(
+	grid: GridManager,
+	start: Vector2i,
+	piece_type: int,
+	visited: Dictionary
+) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	var horizontal_runs: Array[Run] = []
-	var vertical_runs: Array[Run] = []
-	for run in runs:
-		group.piece_type = run.piece_type
-		group.longest_run = maxi(group.longest_run, run.cells.size())
-		if run.horizontal:
-			horizontal_runs.append(run)
-		else:
-			vertical_runs.append(run)
-		for cell in run.cells:
-			if not seen_cells.has(cell):
-				seen_cells[cell] = true
-				cells.append(cell)
-	cells.sort_custom(func(first: Vector2i, second: Vector2i) -> bool:
+	var queue: Array[Vector2i] = [start]
+	visited[start] = true
+	var head := 0
+	while head < queue.size():
+		var cell := queue[head]
+		head += 1
+		cells.append(cell)
+		for offset in NEIGHBOR_OFFSETS:
+			var neighbor := cell + offset
+			if not grid.is_valid_position(neighbor) or visited.has(neighbor):
+				continue
+			if grid.get_piece(neighbor) != piece_type:
+				continue
+			visited[neighbor] = true
+			queue.append(neighbor)
+	return cells
+
+
+static func _build_match_group(
+	grid: GridManager,
+	cluster: Array[Vector2i],
+	piece_type: int
+) -> MatchGroup:
+	var group := MatchGroup.new()
+	group.piece_type = piece_type
+	cluster.sort_custom(func(first: Vector2i, second: Vector2i) -> bool:
 		return _cell_order(first, second, grid.width)
 	)
-	group.cells = cells
+	group.cells = cluster
+	var members: Dictionary = {}
+	for cell in cluster:
+		members[cell] = true
+	var horizontal_runs: Array[Run] = []
+	var vertical_runs: Array[Run] = []
+	for cell in cluster:
+		if not members.has(cell + Vector2i(-1, 0)):
+			var row_cells: Array[Vector2i] = []
+			var cursor := cell
+			while members.has(cursor):
+				row_cells.append(cursor)
+				cursor += Vector2i(1, 0)
+			if row_cells.size() >= 2:
+				horizontal_runs.append(Run.new(row_cells, piece_type, true))
+		if not members.has(cell + Vector2i(0, -1)):
+			var column_cells: Array[Vector2i] = []
+			var cursor := cell
+			while members.has(cursor):
+				column_cells.append(cursor)
+				cursor += Vector2i(0, 1)
+			if column_cells.size() >= 2:
+				vertical_runs.append(Run.new(column_cells, piece_type, false))
+	group.longest_run = 0
+	for run in horizontal_runs:
+		group.longest_run = maxi(group.longest_run, run.cells.size())
+	for run in vertical_runs:
+		group.longest_run = maxi(group.longest_run, run.cells.size())
 	if horizontal_runs.is_empty() or vertical_runs.is_empty():
 		group.pattern = Pattern.LINE
 	else:
 		group.pattern = _intersection_pattern(horizontal_runs, vertical_runs)
-	if group.pattern != Pattern.LINE or group.longest_run >= RARE_MATCH_LENGTH:
+	if cluster.size() >= RARE_MATCH_LENGTH:
 		group.tier = Tier.RARE
-	elif group.longest_run == ENHANCED_MATCH_LENGTH:
+	elif cluster.size() == ENHANCED_MATCH_LENGTH:
 		group.tier = Tier.ENHANCED
 	else:
 		group.tier = Tier.BASE
@@ -248,29 +267,6 @@ static func _intersection_pattern(
 	if has_t_shape:
 		return Pattern.T_SHAPE
 	return Pattern.L_SHAPE
-
-
-static func _find_root(parents: Array[int], index: int) -> int:
-	var root := index
-	while parents[root] != root:
-		root = parents[root]
-	var current := index
-	while parents[current] != current:
-		var next := parents[current]
-		parents[current] = root
-		current = next
-	return root
-
-
-static func _union_runs(parents: Array[int], first: int, second: int) -> void:
-	var first_root := _find_root(parents, first)
-	var second_root := _find_root(parents, second)
-	if first_root == second_root:
-		return
-	if first_root < second_root:
-		parents[second_root] = first_root
-	else:
-		parents[first_root] = second_root
 
 
 static func _cell_order(first: Vector2i, second: Vector2i, width: int) -> bool:

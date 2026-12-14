@@ -55,7 +55,7 @@
 |---|---|
 | `add_shard(shard) -> bool` | добавить осколок в `available_shards` |
 | `activate_shard(shard) -> bool` | активировать один осколок (то же, что `stack_shards([shard])`) |
-| `stack_shards(shards) -> bool` | атомарно проверить наличие всех осколков в `available_shards`, списать их, добавить в активные с `remaining_turns = max(1, base_duration / N)` и сразу применить эффект каждого |
+| `stack_shards(shards) -> bool` | атомарно проверить наличие всех осколков в `available_shards` и лимит `MAX_ACTIVE_SHARDS = 4`, списать их, добавить в активные с `remaining_turns = max(1, base_duration / N)` и сразу применить эффект каждого |
 | `tick_turn() -> Array[ExplosionResult]` | начислить `BONUS_CHARGE`, повторно применить активные `COLOR_TRANSFORM`/`SPAWN_PIECE`, уменьшить таймеры, взорвать дошедшие до 0 и вернуть результаты взрывов |
 | `get_active_effects() -> Dictionary` | активные эффекты для интеграции: `gravity_overrides`, `color_transforms` (`Vector2i(from, to)`), `frozen_rows`, `bonus_charge_per_turn`, `score_multiplier`, `spawn_pieces_per_turn`, `clear_colors` |
 
@@ -123,7 +123,7 @@
 - **Скрытые мутации** (`deck_mutation_resource.gd`, `deck_mutation_manager.gd`, 8 `.tres` в `resources/mutations/`): детерминированный `recompute_active_mutations(deck)` / `recompute_from_ids(ids)` по количеству карт цвета; `get_active_effects()` и геттеры для гравитации/очков/заморозки/каскадов/спавна; `check_discovery(mutation, board_events)` и `record_observation(id, explicit)` (3 наблюдения или явное событие); `get_journal_entries()` скрывает необнаруженные под «???» с подсказкой. Мутации активны независимо от обнаружения.
 - **Журнал** (`scenes/ui/rule_journal.tscn`, `rule_journal.gd`): активные осколки с таймерами, обнаруженные/необнаруженные мутации (имя/описание только для открытых), пул побочных эффектов с весами и диапазонами этажей без конкретных значений. Открывается кнопкой HUD или `J`.
 - **Интеграция**:
-  - `GravityController.rotate_gravity(bias_steps, free_rotation)` — смещение поворота от `GRAVITY_BIAS` и бесплатный поворот от реликвии «Свободный рычаг»; `main.gd` передаёт bias из `DeckMutationManager`.
+  - `GravityController.rotate_gravity(bias_steps, free_rotation)` — смещение поворота от `GRAVITY_BIAS` и бесплатный поворот от реликвии «Свободный рычаг» (2 бесплатных поворота на этаж, `RunState.free_rotations_remaining`); `main.gd` передаёт bias из `DeckMutationManager`.
   - `main.gd`: бонус очков `COLOR_SYNERGY`, заряд за каскад 2+ (`CASCADE_BONUS` + реликвия), спавн при матче (`SPAWN_ON_MATCH`), очистка цвета активным осколком `CLEAR_COLOR`, защита от заморозки (`FREEZE_RESISTANCE`), фиксация направления при `GRAVITY_OVERRIDE`.
   - Побочные эффекты вызываются на каждый матч после стабилизации каскада, чтобы проверка soft-lock работала на полном стабильном поле.
   - `RewardTable` добавляет четвёртый тип награды `SHARD` (не безопасный), `RunManager` выдаёт 1–2 осколка при входе на этаж и кладёт выбранный осколок в `RunState.shard_ids`.

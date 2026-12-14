@@ -17,6 +17,7 @@ var relic_ids: Array[StringName] = []
 var shard_ids: Array[StringName] = []
 var unlocked_cards: Array[StringName] = []
 var cheat_death_used: bool = false
+var free_rotations_remaining: int = 0
 
 
 func add_gold(amount: int) -> void:
@@ -160,6 +161,7 @@ func to_dict() -> Dictionary:
 		"shard_ids": _ids_to_strings(shard_ids),
 		"unlocked_cards": _ids_to_strings(unlocked_cards),
 		"cheat_death_used": cheat_death_used,
+		"free_rotations_remaining": free_rotations_remaining,
 	}
 
 
@@ -178,6 +180,7 @@ func restore_from_dict(data: Dictionary) -> void:
 	shard_ids = restored.shard_ids
 	unlocked_cards = restored.unlocked_cards
 	cheat_death_used = restored.cheat_death_used
+	free_rotations_remaining = restored.free_rotations_remaining
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -202,6 +205,7 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.shard_ids = _strings_to_ids(data.get("shard_ids", []))
 	state.unlocked_cards = _strings_to_ids(data.get("unlocked_cards", []))
 	state.cheat_death_used = bool(data.get("cheat_death_used", false))
+	state.free_rotations_remaining = maxi(int(data.get("free_rotations_remaining", 0)), 0)
 	return state
 
 

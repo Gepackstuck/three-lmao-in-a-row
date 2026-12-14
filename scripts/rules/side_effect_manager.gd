@@ -247,9 +247,14 @@ func _apply_shuffle(result: SideEffectResult) -> void:
 		return
 	var first_pick := _event_rng.pick_index(candidates.size())
 	var first := candidates[first_pick]
-	candidates.remove_at(first_pick)
-	var second_pick := _event_rng.pick_index(candidates.size())
-	var second := candidates[second_pick]
+	var first_type := _grid.get_piece(first)
+	var second_candidates: Array[Vector2i] = []
+	for candidate in candidates:
+		if candidate != first and _grid.get_piece(candidate) != first_type:
+			second_candidates.append(candidate)
+	if second_candidates.is_empty():
+		return
+	var second := second_candidates[_event_rng.pick_index(second_candidates.size())]
 	if _grid.swap(first, second):
 		result.affected_cells.append(first)
 		result.affected_cells.append(second)

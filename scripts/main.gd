@@ -123,6 +123,9 @@ func _connect_signals() -> void:
 	_tutorial_screen.closed.connect(_on_tutorial_closed)
 	_board_input.cell_clicked.connect(_on_cell_clicked)
 	_board_input.swap_requested.connect(_on_swap_requested)
+	_board_input.drag_started.connect(_on_drag_started)
+	_board_input.drag_moved.connect(_on_drag_moved)
+	_board_input.drag_cancelled.connect(_on_drag_cancelled)
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
 	_death_screen.restart_requested.connect(_on_restart_requested)
 	_journal_screen.closed.connect(_on_journal_closed)
@@ -161,6 +164,7 @@ func _on_floor_started(data: FloorData) -> void:
 	_run_state = _run_manager.get_run_state()
 	if _run_state == null:
 		return
+	_run_state.free_rotations_remaining = RelicEffects.free_rotations_per_floor(_run_state)
 	_close_all_modals_silent()
 	_event_rng = EventRNG.new(_run_state.run_seed, data.floor_number)
 	_logic = MatchThreeLogic.new(_event_rng.get_rng())
@@ -310,7 +314,26 @@ func _on_manager_score(points: int) -> void:
 		_run_manager.add_score(points)
 
 
+func _on_drag_started(cell: Vector2i) -> void:
+	if not _can_player_act():
+		return
+	_board_visual.begin_drag(cell)
+
+
+func _on_drag_moved(world_position: Vector3) -> void:
+	if not _can_player_act():
+		return
+	_board_visual.update_drag(world_position)
+
+
+func _on_drag_cancelled() -> void:
+	if _board_visual != null:
+		_board_visual.end_drag(true)
+
+
 func _on_cell_clicked(cell: Vector2i) -> void:
+	if _board_visual.is_dragging():
+		_board_visual.end_drag(true)
 	if not _can_player_act() or _grid.is_empty(cell) or _grid.is_immovable(cell):
 		return
 	if _selected_cell == INVALID_CELL:
@@ -327,8 +350,11 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 
 func _on_swap_requested(from: Vector2i, to: Vector2i) -> void:
 	if not _can_player_act():
+		_board_visual.cancel_drag()
 		return
 	_clear_selection()
+	if _board_visual.is_dragging():
+		_board_visual.end_drag(false)
 	_attempt_swap(from, to)
 
 
@@ -368,9 +394,11 @@ func _on_rotate_gravity_requested() -> void:
 	var state: RunState = _run_manager.get_run_state()
 	var before_snapshot := _capture_undo_snapshot()
 	var gravity_bias := _mutations.get_gravity_bias()
-	var free_rotation := RelicEffects.has_free_rotation(state)
+	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
 	if not _gravity.rotate_gravity(gravity_bias, free_rotation):
 		return
+	if free_rotation:
+		state.free_rotations_remaining = maxi(state.free_rotations_remaining - 1, 0)
 	var active_effects := _shards.get_active_effects()
 	var overrides: Array = active_effects.get("gravity_overrides", [])
 	if not overrides.is_empty():
@@ -594,25 +622,42 @@ func _tick_shards_fx() -> void:
 		return
 	var results := _shards.tick_turn()
 	_refresh_shards_hud()
-	if results.is_empty():
+	var applied: Array[ExplosionResult] = []
+	for result in results:
+		if result.applied:
+			applied.append(result)
+	if applied.is_empty():
 		return
 	var center := Vector3(0.0, 1.0, 0.0)
 	var grid_size := Vector2i(_grid.width, _grid.height)
-	for result in results:
-		if not result.applied:
-			continue
-		_fx.float_text_at_world(center, result.explosion_name.to_upper(), Color(1.0, 0.85, 0.2, 1.0), 32, 1.0, 48.0)
-		_hud.show_message(result.explosion_name + " - " + result.description)
+	for result in applied:
 		for cell in result.affected_cells:
 			var color := Color(1.0, 0.9, 0.2, 1.0)
 			if _grid.is_valid_position(cell) and not _grid.is_empty(cell):
 				color = PieceVisual.color_for(_grid.get_piece(cell))
-			_fx.spawn_burst(BoardVisual.cell_to_world(cell, grid_size) + Vector3.UP * 0.2, color, 0.9)
-		_fx.spawn_ring(Vector3(0.0, 0.6, 0.0), Color(1.0, 0.85, 0.2, 1.0), 1.6, 0.4)
-		_screen_fx.pulse_flash(Color(1.0, 0.3, 0.85, 1.0), 0.18, 0.25)
-		_screen_fx.pulse_aberration(0.006, 0.3)
-		_camera_rig.shake(0.22, 0.28)
-		_sfx.play(&"explosion")
+			var burst_scale := 0.9 if applied.size() == 1 else 0.55
+			_fx.spawn_burst(BoardVisual.cell_to_world(cell, grid_size) + Vector3.UP * 0.2, color, burst_scale)
+	if applied.size() == 1:
+		var single := applied[0]
+		_fx.float_text_at_world(center, single.explosion_name.to_upper(), Color(1.0, 0.85, 0.2, 1.0), 32, 1.0, 48.0)
+		_hud.show_message(single.explosion_name + " - " + single.description)
+	else:
+		var names: Array[String] = []
+		for result in applied:
+			names.append(result.explosion_name.to_upper())
+		_fx.show_banner("ВЗРЫВ x%d" % applied.size(), Color(1.0, 0.85, 0.2, 1.0))
+		_hud.show_message("ВЗРЫВЫ: " + ", ".join(names))
+		var headline := ""
+		for index in mini(names.size(), 3):
+			if index > 0:
+				headline += " + "
+			headline += names[index]
+		_fx.float_text_at_world(center, headline, Color(1.0, 0.85, 0.2, 1.0), 22, 0.9, 44.0)
+	_fx.spawn_ring(Vector3(0.0, 0.6, 0.0), Color(1.0, 0.85, 0.2, 1.0), 1.6, 0.4)
+	_screen_fx.pulse_flash(Color(1.0, 0.3, 0.85, 1.0), 0.18, 0.25)
+	_screen_fx.pulse_aberration(0.006, 0.3)
+	_camera_rig.shake(0.22, 0.28)
+	_sfx.play(&"explosion")
 	_board_visual.rebuild()
 	_run_state = _run_manager.get_run_state()
 	if _run_state != null:
@@ -757,8 +802,13 @@ func _on_shard_stack_requested() -> void:
 		return
 	if _shards.available_shards.size() < 2:
 		return
+	var free_slots := RuleShardManager.MAX_ACTIVE_SHARDS - _shards.active_shards.size()
+	if free_slots < 2:
+		return
 	var targets: Array[RuleShardResource] = []
 	for shard in _shards.available_shards:
+		if targets.size() >= free_slots:
+			break
 		targets.append(shard)
 	await _activate_shards(targets)
 
@@ -822,7 +872,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 		},
 		{
 			"title": "ОБМЕН И МАТЧИ",
-			"body": "КЛИКНИ ПО ФИШКЕ, ПОТОМ ПО СОСЕДНЕЙ - ИЛИ СВАЙПНИ ОТ ОДНОЙ К ДРУГОЙ. ТРОЙКА В РЯД ДАЁТ ОЧКИ И КАРТУ. 4 В ЛИНИЮ - ЖИРНЫЙ МАТЧ, 5+ И L/T - ЛЕГЕНДАРНЫЙ. ОБМЕН БЕЗ МАТЧА ВОЗВРАЩАЕТ ФИШКИ И НЕ ТРАТИТ ХОД.",
+			"body": "КЛИКНИ ПО ФИШКЕ, ПОТОМ ПО СОСЕДНЕЙ - ИЛИ ПОТЯНИ ФИШКУ МЫШКОЙ: ОНА ПОЙДЁТ ЗА КУРСОРОМ, А СОСЕД ПОДСКОЛЬЗНЁТ НАВСТРЕЧУ. СОБИРАЙ 3+ ОДИНАКОВЫХ ФИШКИ РЯДОМ В ЛЮБУЮ ФОРМУ: 3 - БАЗОВЫЙ МАТЧ, 4 - ЖИРНЫЙ, 5+ - ЛЕГЕНДАРНЫЙ. ОБМЕН БЕЗ МАТЧА ВОЗВРАЩАЕТ ФИШКИ И НЕ ТРАТИТ ХОД.",
 			"hint": "ПОПРОБУЙ: СОБЕРИ ЛЮБУЮ ТРОЙКУ И ПОСМОТРИ НА КАСКАД.",
 		},
 		{
@@ -842,7 +892,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 		},
 		{
 			"title": "ОСКОЛКИ, ПОБОЧКИ, МУТАЦИИ",
-			"body": "СЛЕВА - ОСКОЛКИ ПРАВИЛ: НАЖМИ НА ОСКОЛОК, ЧТОБЫ АКТИВИРОВАТЬ ЕГО, ИЛИ СТЕК ВСЕ - ВСЕ СРАЗУ, НО ТАЙМЕРЫ СОКРАТЯТСЯ. КОГДА ТАЙМЕР ИСТЕКАЕТ, ГРЕМИТ ВЗРЫВ. КАЖДЫЙ МАТЧ КИДАЕТ ПОБОЧНЫЙ ЭФФЕКТ: ЗЕЛЁНЫЙ ТЕКСТ - ПЛЮС, КРАСНЫЙ - МИНУС, БЕЛЫЙ - НЕЙТРАЛ. СКРЫТЫЕ МУТАЦИИ РАБОТАЮТ ОТ СОСТАВА КОЛОДЫ ВСЕГДА, НО В ЖУРНАЛЕ СКРЫТЫ ЗА ??? С ПОДСКАЗКОЙ, ПОКА НЕ ОТКРОЕШЬ.",
+			"body": "СЛЕВА - ОСКОЛКИ ПРАВИЛ: НАЖМИ НА ОСКОЛОК, ЧТОБЫ АКТИВИРОВАТЬ ЕГО, ИЛИ СТЕК ДО 4 АКТИВНЫХ - ТАЙМЕРЫ ПРИ ЭТОМ СОКРАТЯТСЯ. КОГДА ТАЙМЕР ИСТЕКАЕТ, ГРЕМИТ ВЗРЫВ. КАЖДЫЙ МАТЧ КИДАЕТ ПОБОЧНЫЙ ЭФФЕКТ: ЗЕЛЁНЫЙ ТЕКСТ - ПЛЮС, КРАСНЫЙ - МИНУС, БЕЛЫЙ - НЕЙТРАЛ. СКРЫТЫЕ МУТАЦИИ РАБОТАЮТ ОТ СОСТАВА КОЛОДЫ ВСЕГДА, НО В ЖУРНАЛЕ СКРЫТЫ ЗА ??? С ПОДСКАЗКОЙ, ПОКА НЕ ОТКРОЕШЬ.",
 			"hint": "ПОПРОБУЙ: АКТИВИРУЙ ОСКОЛОК И СДЕЛАЙ ХОД, ЧТОБЫ ТАЙМЕР ТИКНУЛ.",
 		},
 		{
@@ -1204,12 +1254,13 @@ func _refresh_gravity_hud() -> void:
 	if state == null:
 		return
 	_sync_gravity_from_state()
+	var free_rotations := state.free_rotations_remaining if RelicEffects.has_free_rotation(state) else 0
 	_hud.update_gravity(
 		_gravity.current_dir,
 		_gravity.charges,
 		state.max_gravity_charges,
 		_is_resolving,
-		RelicEffects.has_free_rotation(state)
+		free_rotations
 	)
 
 

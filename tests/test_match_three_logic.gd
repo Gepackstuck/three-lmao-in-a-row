@@ -62,7 +62,7 @@ func test_finds_horizontal_triple() -> void:
 func test_finds_vertical_triple() -> void:
 	var grid := BoardFixture.from_layout(PackedStringArray([
 		"RBGY",
-		"RGBB",
+		"RGBY",
 		"RYGB",
 		"GBYR",
 	]))
@@ -357,3 +357,59 @@ func test_apply_gravity_delegates_to_gravity_controller() -> void:
 		".YP",
 	]))
 	assert_equal(moves.size(), 3)
+
+
+func test_connected_blob_of_same_color_matches_as_one_cluster() -> void:
+	var grid := GridManager.new(Vector2i(5, 4))
+	for y in 2:
+		for x in 4:
+			grid.set_piece(Vector2i(x, y), RED)
+	var matches := MatchThreeLogic.find_matches(grid)
+	assert_equal(matches.size(), 1)
+	assert_equal(matches[0].piece_type, RED)
+	assert_equal(matches[0].cells.size(), 8)
+	assert_equal(matches[0].tier, MatchThreeLogic.Tier.RARE)
+	assert_equal(matches[0].longest_run, 4)
+	assert_true(matches[0].pattern != MatchThreeLogic.Pattern.LINE)
+
+
+func test_square_cluster_is_enhanced() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	for y in 2:
+		for x in 2:
+			grid.set_piece(Vector2i(x, y), BLUE)
+	var matches := MatchThreeLogic.find_matches(grid)
+	assert_equal(matches.size(), 1)
+	assert_equal(matches[0].cells.size(), 4)
+	assert_equal(matches[0].tier, MatchThreeLogic.Tier.ENHANCED)
+	assert_equal(matches[0].longest_run, 2)
+
+
+func test_diagonal_pieces_do_not_form_cluster() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	for piece_type in [GridManager.PieceType.RED, GridManager.PieceType.BLUE, GridManager.PieceType.GREEN]:
+		grid.set_piece(Vector2i(piece_type, piece_type), piece_type)
+	assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
+
+
+func test_three_cell_corner_cluster_matches_as_base() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	grid.set_piece(Vector2i(0, 0), RED)
+	grid.set_piece(Vector2i(1, 0), RED)
+	grid.set_piece(Vector2i(1, 1), RED)
+	var matches := MatchThreeLogic.find_matches(grid)
+	assert_equal(matches.size(), 1)
+	assert_equal(matches[0].cells.size(), 3)
+	assert_equal(matches[0].tier, MatchThreeLogic.Tier.BASE)
+	assert_equal(matches[0].pattern, MatchThreeLogic.Pattern.L_SHAPE)
+
+
+func test_refill_avoids_creating_immediate_clusters() -> void:
+	for seed_value in range(6):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_value + 100
+		var logic := MatchThreeLogic.new(rng)
+		var grid := GridManager.new(Vector2i(8, 8))
+		var spawned := logic.refill(grid)
+		assert_equal(spawned.size(), 64)
+		assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)

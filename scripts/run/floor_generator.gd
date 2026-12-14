@@ -40,8 +40,8 @@ func generate(seed_value: int, floor_number: int, run_state: RunState) -> FloorD
 	data.board_size = _board_size_from_modifiers(data.modifiers)
 	data.layout = _generate_layout(rng, data.board_size)
 	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
-	data.target_score = 120 + (floor_number - 1) * 80
-	data.turn_limit = 10 + floor_number
+	data.target_score = 140 + (floor_number - 1) * 90
+	data.turn_limit = 4 + (floor_number - 1) / 2
 	data.reward_options = _reward_table.generate_options(
 		rng,
 		floor_number,

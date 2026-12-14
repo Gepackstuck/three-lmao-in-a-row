@@ -25,6 +25,7 @@ const DEFAULT_SHARD_PATHS: Array[String] = [
 ]
 
 const MAX_LAYOUT_ATTEMPTS := 128
+const MAX_ACTIVE_SHARDS := 4
 
 class ActiveShard extends RefCounted:
 	var shard: RuleShardResource
@@ -75,6 +76,8 @@ func activate_shard(shard: RuleShardResource) -> bool:
 
 func stack_shards(shards: Array[RuleShardResource]) -> bool:
 	if shards.is_empty():
+		return false
+	if active_shards.size() + shards.size() > MAX_ACTIVE_SHARDS:
 		return false
 	for shard in shards:
 		if shard == null or shard.duration_turns <= 0:

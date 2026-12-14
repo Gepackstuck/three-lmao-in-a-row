@@ -12,6 +12,8 @@ const RELIC_PATHS: Array[String] = [
 	"res://resources/relics/rainbow_prism.tres",
 ]
 
+const FREE_ROTATIONS_PER_FLOOR := 2
+
 static var _relics: Dictionary = {}
 static var _loaded := false
 
@@ -66,6 +68,12 @@ static func has_free_rotation(run_state: RunState) -> bool:
 	if run_state == null:
 		return false
 	return total_effect(run_state.relic_ids, RelicResource.EffectType.FREE_ROTATION) > 0
+
+
+static func free_rotations_per_floor(run_state: RunState) -> int:
+	if not has_free_rotation(run_state):
+		return 0
+	return FREE_ROTATIONS_PER_FLOOR
 
 
 static func gold_multiplier(run_state: RunState) -> float:

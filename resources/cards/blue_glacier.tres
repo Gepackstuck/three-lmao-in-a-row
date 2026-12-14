@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"blue_glacier"
 display_name = "Синий айсберг"
-description = "4 синих в линию: замораживает 2 случайные фишки на 2 хода."
+description = "4+ синих в группе: замораживает 2 случайные фишки на 2 хода."
 color = 1
 tier = 1
 effect_type = &"freeze_random"

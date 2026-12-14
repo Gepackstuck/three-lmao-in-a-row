@@ -104,6 +104,7 @@ func test_dict_roundtrip_preserves_state_and_is_independent() -> void:
 	state.gravity_charges = 4
 	state.deck = [&"red_orb", &"blue_ice"]
 	state.relic_ids = [&"charge_core"]
+	state.free_rotations_remaining = 2
 	var data := state.to_dict()
 	assert_equal(data["seed"], 987654)
 	assert_equal(data["floor_number"], 4)
@@ -125,6 +126,7 @@ func test_dict_roundtrip_preserves_state_and_is_independent() -> void:
 	assert_equal(restored.gravity_charges, state.gravity_charges)
 	assert_equal(restored.deck, state.deck)
 	assert_equal(restored.relic_ids, state.relic_ids)
+	assert_equal(restored.free_rotations_remaining, 2)
 	restored.deck.append(&"green_growth")
 	restored.relic_ids.append(&"stone_heart")
 	assert_equal(state.deck, [&"red_orb", &"blue_ice"])

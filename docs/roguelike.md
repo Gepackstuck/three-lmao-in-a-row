@@ -67,7 +67,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 
 | ID | Название | `EffectType` | Параметры | Правило |
 |---|---|---|---|---|
-| `free_rotation` | Свободный рычаг | `FREE_ROTATION` | — | поворот гравитации не тратит заряды |
+| `free_rotation` | Свободный рычаг | `FREE_ROTATION` | — | 2 бесплатных поворота на этаже (реликвия) |
 | `immovable_red` | Красный лёд | `IMMOVABLE_COLOR` | `color = RED` | красные фишки не падают при гравитации |
 | `cascade_charge` | Зарядный каскад | `CASCADE_CHARGE_BONUS` | `+1` | каждый каскад даёт +1 заряд рычага |
 | `small_board` | Тесная сетка | `BOARD_SIZE` | `7` | поле 7×7 |
@@ -133,4 +133,4 @@ ID и описания реликвий в `RewardTable` сейчас прови
 - **`RunManager`**: добавлены `add_score`, `finish_turn` (лимит ходов и урон за просрочку), `apply_timeout_damage`, `target_score`/`turn_limit`/`floor_score`/`turns_used`, `unlocked_cards`/`shard_ids`/`cheat_death_used` в `RunState`, выдача 1–2 осколков при входе на этаж, награда-осколок (`RewardOffer.Type.SHARD`), бонус золота от реликвии, спасение «Вторым дыханием», `capture_snapshot`/`restore_snapshot` для Undo.
 - **UI**: расширен `hud.tscn`/`hud.gd` (RunPanel: HP, золото, этаж, очки/цель, ходы/лимит, таймер; панель осколков и активных таймеров; панель реликвий, кнопки журнала и отмены); добавлены `reward_screen.tscn`, `death_screen.tscn`, `rule_journal.tscn`, `shop_screen.tscn`, `event_screen.tscn`.
 - **`main.gd`**: полная интеграция — запуск забега, применение `FloorData` (размер поля, раскладка, стартовое направление гравитации), карты, побочные эффекты, мутации, осколки, магазин/событие, награды, смерть/победа, мета-конвертация, таймер хода, Undo через `UndoRedo`, SFX; `MetaProgression.apply_run_result` вызывается из обработчика `run_ended` (не из `RunManager`).
-- **Таймер и урон**: `Main.turn_timer_seconds = 15.0`; таймер тикает только в активной фазе этажа и не во время анимаций/модальных экранов. Таймаут и ходы сверх лимита наносят `2 + (floor_number - 1) / 4` урона. Подробнее — `docs/gameplay.md`.
+- **Таймер и урон**: `Main.turn_timer_seconds = 15.0`; таймер тикает только в активной фазе этажа и не во время анимаций/модальных экранов. Таймаут и ходы сверх лимита наносят `3 + (floor_number - 1) / 2` урона. Подробнее — `docs/gameplay.md`.

@@ -45,3 +45,32 @@ func test_gravity_direction_to_world_matches_screen_axes() -> void:
 		BoardVisual.gravity_direction_to_world(GravityController.Direction.LEFT),
 		Vector3(1.0, 0.0, 0.0)
 	)
+
+
+func test_drag_direction_maps_world_delta_to_adjacent_cell() -> void:
+	var grid_size := Vector2i(8, 8)
+	var origin := Vector2i(4, 4)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(origin, Vector3(0.6, 0.0, 0.0), grid_size),
+		Vector2i(3, 4)
+	)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(origin, Vector3(-0.6, 0.0, 0.0), grid_size),
+		Vector2i(5, 4)
+	)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(origin, Vector3(0.0, 0.0, 0.7), grid_size),
+		Vector2i(4, 3)
+	)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(origin, Vector3(0.0, 0.0, -0.7), grid_size),
+		Vector2i(4, 5)
+	)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(Vector2i(0, 0), Vector3(0.5, 0.0, 0.0), grid_size),
+		BoardInput.INVALID_CELL
+	)
+	assert_equal(
+		BoardInput.adjacent_cell_for_world_delta(origin, Vector3.ZERO, grid_size),
+		BoardInput.INVALID_CELL
+	)
