@@ -42,16 +42,37 @@
 - Осколки правил — кнопки в левой панели, «СТЕК ВСЕ» — активировать все доступные осколки сразу.
 - `J` или кнопка «ЖУРНАЛ (J)» — журнал правил (мутации, осколки, пул побочных эффектов).
 - `H` или кнопка «ОБУЧЕНИЕ (H)» — мини-обучение механикам (7 страниц).
+- `F11` — переключить полноэкранный/оконный режим.
 - `Z` или кнопка «ОТМЕНА (Z)» — отменить последний ход.
 - Этаж проходится по цели очков; у каждого хода есть таймер (15 сек) и лимит ходов — просрочка и таймаут снимают HP.
 
-## Запуск игры
+## Запуск отдельного приложения (не внутри редактора Godot)
+
+Если нажать F5 в редакторе Godot, игра открывается во встроенном окне редактора (`Игра`). Чтобы играть в отдельном приложении на весь экран, используй собранный билд:
+
+- **macOS:** `~/Applications/3 in a Row.app` (уже скопирован, открывается из Launchpad/Finder двойным кликом) или `builds/macOS/3 in a Row.app`. Из терминала: `open "$HOME/Applications/3 in a Row.app"`.
+- **Архив для переноса (macOS):** `builds/3-in-a-row-macOS.zip`.
+- **Windows:** `builds/windows/3 in a Row.exe` (собран cross-export из `export_presets.cfg`).
+
+Приложение запускается **в полноэкранном режиме** (`window/size/mode=3`). `F11` переключает полноэкранный/оконный режим, `Cmd+Q` / `Alt+F4` — выход. Сохранение меты лежит в `user://meta.save` (`~/Library/Application Support/Godot/app_userdata/3 in a Row/meta.save` на macOS).
+
+### Пересобрать приложение
 
 ```bash
-godot --path . 
+godot --headless --path . --export-release "macOS" "builds/macOS/3 in a Row.app"
+codesign --force --deep --sign - "builds/macOS/3 in a Row.app"
+godot --headless --path . --export-release "Windows Desktop" "builds/windows/3 in a Row.exe"
 ```
 
-Или открыть проект в Godot 4.8 и нажать F5 — главная сцена `scenes/main.tscn`.
+Пресеты экспорта лежат в `export_presets.cfg`; папка `builds/` в `.gitignore`.
+
+## Запуск из редактора (для разработки)
+
+```bash
+godot --path .
+```
+
+Или открыть проект в Godot 4.8 и нажать F5 — главная сцена `scenes/main.tscn` откроется во встроенном окне редактора.
 
 ## Структура
 

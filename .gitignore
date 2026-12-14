@@ -5,7 +5,6 @@
 # Builds and exports
 /builds/
 /export/
-export_presets.cfg
 
 # OS and editor files
 .DS_Store

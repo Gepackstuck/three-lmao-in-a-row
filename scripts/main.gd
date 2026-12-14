@@ -101,6 +101,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_tutorial_screen.close()
 			else:
 				_open_tutorial()
+		KEY_F11:
+			_toggle_fullscreen()
 
 
 func _connect_signals() -> void:
@@ -128,6 +130,14 @@ func _connect_signals() -> void:
 	_shop_screen.merge_requested.connect(_on_shop_merge_requested)
 	_shop_screen.continue_requested.connect(_on_shop_continue_requested)
 	_event_screen.event_choice.connect(_on_event_choice)
+
+
+func _toggle_fullscreen() -> void:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
 func _start_new_run() -> void:

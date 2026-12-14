@@ -6,6 +6,19 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
+### Added
+- Отдельное приложение и полноэкранный запуск:
+  - `export_presets.cfg` с пресетами «macOS» (universal, `.app`) и «Windows Desktop» (x86_64, `.exe`), папка `builds/` остаётся в `.gitignore`.
+  - `project.godot`: `window/size/mode=3` (полноэкранный режим по умолчанию), явные viewport 1152×648, `config/version="0.9.0"`.
+  - `F11` в `Main` переключает полноэкранный/оконный режим.
+  - Собран и подписан ad-hoc `builds/macOS/3 in a Row.app` (и скопирован в `~/Applications/3 in a Row.app`), архивы `builds/3-in-a-row-macOS.zip`, `builds/windows/3 in a Row.exe`.
+- `README.md`: раздел «Запуск отдельного приложения», инструкция пересборки; `docs/test_plan.md`: раздел 0 про отдельное приложение и fullscreen.
+
+### Changed
+- Объяснение, почему игра открывалась внутри Godot: F5 в редакторе запускает встроенное окно «Игра»; для отдельного приложения нужно запускать экспортированный `.app`.
+
 ## [0.8.0] - 2026-12-14
 
 ### Added
