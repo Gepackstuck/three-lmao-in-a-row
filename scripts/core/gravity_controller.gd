@@ -89,6 +89,36 @@ func apply_gravity_to_grid(grid: GridManager) -> Array[Move]:
 	return compact_grid(grid, get_gravity_vector())
 
 
+func get_bottom_edge_cells(grid: GridManager) -> Array[Vector2i]:
+	var gravity := get_gravity_vector()
+	var cells: Array[Vector2i] = []
+	if gravity.x > 0:
+		var edge_x := grid.width - 1
+		for y in grid.height:
+			cells.append(Vector2i(edge_x, y))
+	elif gravity.x < 0:
+		for y in grid.height:
+			cells.append(Vector2i(0, y))
+	elif gravity.y > 0:
+		var edge_y := grid.height - 1
+		for x in grid.width:
+			cells.append(Vector2i(x, edge_y))
+	else:
+		for x in grid.width:
+			cells.append(Vector2i(x, 0))
+	return cells
+
+
+func clear_bottom_edge(grid: GridManager) -> Array[Vector2i]:
+	var cleared: Array[Vector2i] = []
+	for cell in get_bottom_edge_cells(grid):
+		if grid.is_empty(cell):
+			continue
+		grid.set_piece(cell, GridManager.EMPTY)
+		cleared.append(cell)
+	return cleared
+
+
 static func vector_for_direction(direction: Direction) -> Vector2i:
 	match direction:
 		Direction.DOWN:

@@ -48,9 +48,11 @@ func _run() -> void:
 				all_cells_roundtrip = false
 	_check(all_cells_roundtrip, "camera reprojection maps all 64 cells to themselves")
 
+	var before_rotation := grid.to_rows()
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
+	_check(grid.to_rows() != before_rotation, "lever sweep changes the board")
 	_check(gravity.current_dir == GravityController.Direction.RIGHT, "first rotation points RIGHT")
 	_check(gravity.charges == 2, "first rotation spends one charge")
 	_check(direction_label.text == "ВПРАВО", "HUD shows RIGHT direction")

@@ -104,6 +104,80 @@ func test_force_direction_add_and_drain_charges() -> void:
 	assert_equal(charge_events, [2, 1, 0])
 
 
+func test_bottom_edge_cells_follow_gravity_direction() -> void:
+	var grid := GridManager.new(Vector2i(3, 3))
+	var gravity := GravityController.new(4)
+	assert_equal(
+		gravity.get_bottom_edge_cells(grid),
+		[Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2)]
+	)
+	gravity.rotate_gravity()
+	assert_equal(
+		gravity.get_bottom_edge_cells(grid),
+		[Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2)]
+	)
+	gravity.rotate_gravity()
+	assert_equal(
+		gravity.get_bottom_edge_cells(grid),
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	)
+	gravity.rotate_gravity()
+	assert_equal(
+		gravity.get_bottom_edge_cells(grid),
+		[Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)]
+	)
+
+
+func test_clear_bottom_edge_removes_only_non_empty_edge_pieces() -> void:
+	var grid := BoardFixture.from_layout(sample_layout)
+	var gravity := GravityController.new(3)
+	var cleared_down := gravity.clear_bottom_edge(grid)
+	assert_equal(cleared_down, [Vector2i(0, 2), Vector2i(2, 2)])
+	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
+		"R.G",
+		"B..",
+		"...",
+	]))
+	gravity.rotate_gravity()
+	gravity.rotate_gravity()
+	gravity.rotate_gravity()
+	var restored := BoardFixture.from_layout(sample_layout)
+	var cleared_left := gravity.clear_bottom_edge(restored)
+	assert_equal(cleared_left, [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)])
+	assert_equal(BoardFixture.layout_of(restored), PackedStringArray([
+		"..G",
+		"...",
+		"..P",
+	]))
+
+
+func test_lever_sweep_compacts_and_refills_full_board() -> void:
+	var grid := BoardFixture.from_layout(PackedStringArray([
+		"RBGY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var gravity := GravityController.new(3)
+	assert_true(gravity.rotate_gravity())
+	assert_equal(gravity.current_dir, GravityController.Direction.RIGHT)
+	var cleared := gravity.clear_bottom_edge(grid)
+	assert_equal(cleared.size(), 4)
+	var moves := gravity.apply_gravity_to_grid(grid)
+	assert_equal(moves.size(), 12)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var logic := MatchThreeLogic.new(rng)
+	var spawned := logic.refill(grid)
+	assert_equal(spawned.size(), 4)
+	for cell in spawned:
+		assert_equal(cell.x, 0)
+	assert_equal(grid.get_empty_cells().size(), 0)
+	for y in grid.height:
+		for x in grid.width:
+			assert_true(grid.is_piece_type(grid.get_piece(Vector2i(x, y))))
+
+
 func test_gravity_down_moves_pieces_to_bottom_preserving_order() -> void:
 	var grid := BoardFixture.from_layout(sample_layout)
 	var moves := GravityController.compact_grid(grid, Vector2i(0, 1))

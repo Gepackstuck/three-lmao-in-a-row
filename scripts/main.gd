@@ -77,8 +77,17 @@ func _on_rotate_gravity_requested() -> void:
 	_camera_rig.play_gravity_tilt(_gravity.current_dir)
 	_board_visual.set_gravity_direction(_gravity.current_dir, true)
 	_play_lever_fx()
+	var edge_cells := _gravity.get_bottom_edge_cells(_grid)
+	var edge_colors: Array[int] = []
+	for cell in edge_cells:
+		edge_colors.append(_grid.get_piece(cell))
+	var swept_cells := _gravity.clear_bottom_edge(_grid)
+	_play_sweep_fx(swept_cells, edge_colors)
+	await _board_visual.animate_clear(swept_cells)
 	var moves := _gravity.apply_gravity_to_grid(_grid)
 	await _board_visual.animate_gravity(moves)
+	var spawned_cells := _logic.refill(_grid)
+	await _board_visual.animate_spawn(spawned_cells, _grid)
 	await _resolve_board_cascades()
 	_ensure_playable_board()
 	_set_resolving(false)
@@ -190,6 +199,27 @@ func _play_lever_fx() -> void:
 	_screen_fx.pulse_aberration(0.007, 0.36)
 	_screen_fx.pulse_warp(0.75, 0.5)
 	_camera_rig.shake(0.2, 0.24)
+
+
+func _play_sweep_fx(cells: Array[Vector2i], piece_types: Array[int]) -> void:
+	if cells.is_empty():
+		return
+	var center := Vector3.ZERO
+	for index in cells.size():
+		var world_position := BoardVisual.cell_to_world(cells[index], GRID_SIZE)
+		center += world_position
+		if piece_types[index] == GridManager.EMPTY:
+			continue
+		var color := PieceVisual.color_for(piece_types[index])
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 0.9)
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 0.92, 0.25, 1.0), 0.3)
+	center /= float(cells.size())
+	var pink := Color(1.0, 0.25, 0.9, 1.0)
+	_fx.float_text_at_world(Vector3(center.x, 1.0, center.z), "СДУЛО!", pink, 32, 0.78, 60.0)
+	_fx.spawn_ring(Vector3(center.x, 0.5, center.z), pink, 1.5, 0.34)
+	_camera_rig.shake(0.2, 0.24)
+	_screen_fx.pulse_flash(pink, 0.18, 0.24)
+	_screen_fx.pulse_aberration(0.006, 0.3)
 
 
 func _play_miss_fx(from: Vector2i, to: Vector2i) -> void:
