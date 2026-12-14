@@ -269,7 +269,7 @@ func _on_floor_started(data: FloorData) -> void:
 	_board_visual.bind(_grid)
 	_board_visual.set_gravity_direction(_gravity.current_dir, false)
 	_board_visual.refresh_status_markers()
-	_board_input.configure(_camera_rig.camera, Vector2i(_grid.width, _grid.height))
+	_board_input.configure(_camera_rig.camera, Vector2i(_grid.width, _grid.height), _board_visual)
 	_board_input.cancel_pointer()
 	_selected_cell = INVALID_CELL
 	_is_resolving = false
@@ -476,6 +476,7 @@ func _on_rotate_gravity_requested() -> void:
 	if _lever_uses_left <= 0:
 		return
 	var before_snapshot := _capture_undo_snapshot()
+	var before_direction := _gravity.current_dir
 	var gravity_bias := _mutations.get_gravity_bias()
 	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
 	if not _gravity.rotate_gravity(gravity_bias, free_rotation):
@@ -496,19 +497,24 @@ func _on_rotate_gravity_requested() -> void:
 					_hud.show_message("СТРЕЛКА ГРАВИТАЦИИ ДЁРНУЛАСЬ КАК-ТО НЕ ТАК...")
 					hinted = true
 				_observe_mutation_event("gravity", mutation.trigger_color, true)
+	var rotation_steps := posmod(int(_gravity.current_dir) - int(before_direction), 4)
+	if rotation_steps == 0:
+		rotation_steps = 4
 	_set_resolving(true)
 	_camera_rig.play_gravity_tilt(_gravity.current_dir)
 	_board_visual.set_gravity_direction(_gravity.current_dir, true)
+	var table_tween: Tween = _board_visual.animate_table_rotation(rotation_steps)
 	_play_lever_fx()
 	_sfx.play(&"lever")
 	_refresh_gravity_hud()
+	await table_tween.finished
 	var edge_cells := _gravity.get_bottom_edge_cells(_grid)
 	var edge_colors: Array[int] = []
 	for cell in edge_cells:
 		edge_colors.append(_grid.get_piece(cell))
 	var swept_cells := _gravity.clear_bottom_edge(_grid)
 	_play_sweep_fx(swept_cells, edge_colors)
-	await _board_visual.animate_clear(swept_cells)
+	await _board_visual.animate_sweep_off(swept_cells, _gravity.current_dir)
 	var moves := _gravity.apply_gravity_to_grid(_grid)
 	await _board_visual.animate_gravity(moves)
 	var spawned_cells := _logic.refill(_grid)
@@ -724,14 +730,13 @@ func _tick_shards_fx() -> void:
 	if applied.is_empty():
 		return
 	var center := Vector3(0.0, 1.0, 0.0)
-	var grid_size := Vector2i(_grid.width, _grid.height)
 	for result in applied:
 		for cell in result.affected_cells:
 			var color := Color(1.0, 0.9, 0.2, 1.0)
 			if _grid.is_valid_position(cell) and not _grid.is_empty(cell):
 				color = PieceVisual.color_for(_grid.get_piece(cell))
 			var burst_scale := 0.9 if applied.size() == 1 else 0.55
-			_fx.spawn_burst(BoardVisual.cell_to_world(cell, grid_size) + Vector3.UP * 0.2, color, burst_scale)
+			_fx.spawn_burst(_board_visual.cell_to_world_global(cell) + Vector3.UP * 0.2, color, burst_scale)
 	if applied.size() == 1:
 		var single := applied[0]
 		_fx.float_text_at_world(center, single.explosion_name.to_upper(), Color(1.0, 0.85, 0.2, 1.0), 32, 1.0, 48.0)
@@ -787,11 +792,10 @@ func _play_side_effect_result_fx(result: SideEffectResult) -> void:
 		44.0
 	)
 	_hud.show_message(prefix + result.effect_name + " - " + result.description)
-	var grid_size := Vector2i(_grid.width, _grid.height)
 	for cell in result.affected_cells:
 		if _grid.is_valid_position(cell) and not _grid.is_empty(cell):
 			var burst_color := PieceVisual.color_for(_grid.get_piece(cell))
-			_fx.spawn_burst(BoardVisual.cell_to_world(cell, grid_size) + Vector3.UP * 0.2, burst_color, 0.85)
+			_fx.spawn_burst(_board_visual.cell_to_world_global(cell) + Vector3.UP * 0.2, burst_color, 0.85)
 	if not result.affected_cells.is_empty():
 		_fx.spawn_ring(Vector3(0.0, 0.5, 0.0), color, 1.35, 0.34)
 	if result.score_changed > 0:
@@ -1214,6 +1218,7 @@ func _capture_undo_snapshot() -> Dictionary:
 		"gravity_charges": _gravity.charges,
 		"gravity_max": _gravity.max_charges,
 		"lever_uses_left": _lever_uses_left,
+		"table_yaw": _board_visual.get_table_yaw(),
 		"shards": _shards.snapshot_state(),
 	}
 
@@ -1267,6 +1272,7 @@ func _restore_undo_snapshot(snapshot: Dictionary) -> void:
 	_mutations.recompute_from_ids(_run_state.deck)
 	_timer_remaining = turn_timer_seconds
 	_clear_selection()
+	_board_visual.set_table_yaw(float(snapshot.get("table_yaw", 0.0)))
 	_board_visual.set_gravity_direction(_gravity.current_dir, false)
 	_board_visual.refresh_status_markers()
 	_refresh_all_hud()
@@ -1564,26 +1570,28 @@ func _play_sweep_fx(cells: Array[Vector2i], piece_types: Array[int]) -> void:
 		return
 	var center := Vector3.ZERO
 	for index in cells.size():
-		var world_position := BoardVisual.cell_to_world(cells[index], Vector2i(_grid.width, _grid.height))
+		var world_position := _board_visual.cell_to_world_global(cells[index])
 		center += world_position
 		if piece_types[index] == GridManager.EMPTY:
 			continue
 		var color := PieceVisual.color_for(piece_types[index])
-		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 0.9)
-		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 0.92, 0.25, 1.0), 0.3)
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 1.0)
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 0.92, 0.25, 1.0), 0.45)
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 1.0, 1.0, 1.0), 0.2)
 	center /= float(cells.size())
 	var pink := Color(1.0, 0.25, 0.9, 1.0)
 	_fx.float_text_at_world(Vector3(center.x, 1.0, center.z), "СДУЛО!", pink, 32, 0.78, 60.0)
 	_fx.spawn_ring(Vector3(center.x, 0.5, center.z), pink, 1.5, 0.34)
-	_camera_rig.shake(0.2, 0.24)
-	_screen_fx.pulse_flash(pink, 0.18, 0.24)
-	_screen_fx.pulse_aberration(0.006, 0.3)
+	_fx.spawn_ring(Vector3(center.x, 0.5, center.z), Color(1.0, 0.84, 0.35, 1.0), 2.1, 0.42)
+	_camera_rig.shake(0.26, 0.3)
+	_screen_fx.pulse_flash(pink, 0.22, 0.26)
+	_screen_fx.pulse_aberration(0.007, 0.32)
+	_screen_fx.pulse_warp(0.5, 0.38)
 
 
 func _play_miss_fx(from: Vector2i, to: Vector2i) -> void:
-	var grid_size := Vector2i(_grid.width, _grid.height)
-	var from_world := BoardVisual.cell_to_world(from, grid_size)
-	var to_world := BoardVisual.cell_to_world(to, grid_size)
+	var from_world := _board_visual.cell_to_world_global(from)
+	var to_world := _board_visual.cell_to_world_global(to)
 	var midpoint := (from_world + to_world) * 0.5
 	midpoint.y = 0.95
 	_fx.float_text_at_world(midpoint, "МИМО!", Color(1.0, 0.94, 0.9, 1.0), 24, 0.62, 38.0)
@@ -1594,7 +1602,6 @@ func _play_match_clear_fx(
 	matches: Array[MatchThreeLogic.MatchGroup],
 	cascade_depth: int
 ) -> void:
-	var grid_size := Vector2i(_grid.width, _grid.height)
 	var total_cells := 0
 	var rare_cleared := false
 	for match_group in matches:
@@ -1602,7 +1609,7 @@ func _play_match_clear_fx(
 		var color := PieceVisual.color_for(match_group.piece_type)
 		var center := Vector3.ZERO
 		for cell in match_group.cells:
-			center += BoardVisual.cell_to_world(cell, grid_size)
+			center += _board_visual.cell_to_world_global(cell)
 		center /= float(match_group.cells.size())
 		center.y += 0.85
 		var font_size := 32
@@ -1617,7 +1624,7 @@ func _play_match_clear_fx(
 			rare_cleared = true
 		_fx.spawn_ring(center, color, ring_scale, 0.34)
 		for cell in match_group.cells:
-			var burst_center := BoardVisual.cell_to_world(cell, grid_size)
+			var burst_center := _board_visual.cell_to_world_global(cell)
 			burst_center.y += 0.2
 			_fx.spawn_burst(burst_center, color, 0.82)
 			_fx.spawn_burst(burst_center, Color(1.0, 0.92, 0.25, 1.0), 0.34)
@@ -1637,11 +1644,10 @@ func _play_match_clear_fx(
 func _play_extra_clear_fx(diff: Dictionary) -> void:
 	var cleared: Array[Vector2i] = diff["cleared_cells"]
 	var cleared_types: Array[int] = diff["cleared_types"]
-	var grid_size := Vector2i(_grid.width, _grid.height)
 	for index in cleared.size():
 		var cell := cleared[index]
 		var color := PieceVisual.color_for(cleared_types[index])
-		var center := BoardVisual.cell_to_world(cell, grid_size)
+		var center := _board_visual.cell_to_world_global(cell)
 		center.y += 0.25
 		_fx.spawn_burst(center, color, 0.9)
 

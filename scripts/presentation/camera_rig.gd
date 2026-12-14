@@ -1,11 +1,11 @@
 class_name CameraRig
 extends Node3D
 
-const CAMERA_POSITION := Vector3(0.0, 8.0, -8.0)
+const CAMERA_POSITION := Vector3(0.0, 10.5, -5.2)
 const CAMERA_LOOK_TARGET := Vector3.ZERO
-const ORTHOGRAPHIC_SIZE := 9.8
+const ORTHOGRAPHIC_SIZE := 11.8
 
-@export var tilt_degrees: float = 8.0
+@export var tilt_degrees: float = 3.5
 @export var tilt_duration: float = 0.36
 @export var zoom_punch_size: float = 0.28
 

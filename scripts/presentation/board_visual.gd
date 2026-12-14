@@ -19,6 +19,9 @@ const DRAG_LIFT := 0.16
 const DRAG_PREVIEW_DISTANCE := 0.16
 const NEIGHBOR_PREVIEW_SHIFT := 0.24
 const SMART_SWAP_ARC := 0.24
+const TABLE_ROTATION_DURATION := 0.46
+const SWEEP_OFF_DISTANCE := 5.4
+const SWEEP_OFF_DURATION := 0.34
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
 
@@ -46,6 +49,8 @@ var _drag_target_cell: Vector2i = INVALID_CELL
 var _drag_piece: PieceVisual
 var _drag_neighbor: PieceVisual
 var _drag_neighbor_base := Vector3.ZERO
+var _table_yaw := 0.0
+var _table_tween: Tween
 
 @onready var _pieces_root: Node3D = $Pieces
 
@@ -61,6 +66,7 @@ func _ready() -> void:
 
 
 func bind(grid: GridManager) -> void:
+	reset_table_rotation()
 	if _grid != null and _grid.grid_reset.is_connected(_on_grid_reset):
 		_grid.grid_reset.disconnect(_on_grid_reset)
 	_grid = grid
@@ -212,6 +218,63 @@ func refresh_status_markers() -> void:
 		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
 		_status_root.add_child(marker)
 		_status_markers[cell] = marker
+
+
+func get_table_yaw() -> float:
+	return _table_yaw
+
+
+func set_table_yaw(yaw: float) -> void:
+	if _table_tween != null and _table_tween.is_valid():
+		_table_tween.kill()
+	_table_tween = null
+	_table_yaw = yaw
+	rotation.y = yaw
+
+
+func reset_table_rotation() -> void:
+	set_table_yaw(0.0)
+
+
+func animate_table_rotation(steps: int, duration: float = TABLE_ROTATION_DURATION) -> Tween:
+	if _table_tween != null and _table_tween.is_valid():
+		_table_tween.kill()
+	var target_yaw := _table_yaw - float(steps) * PI * 0.5
+	_table_yaw = target_yaw
+	_table_tween = create_tween()
+	_table_tween.tween_property(self, "rotation:y", target_yaw, duration) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	return _table_tween
+
+
+func animate_sweep_off(cells: Array[Vector2i], direction: GravityController.Direction) -> void:
+	var doomed: Array[PieceVisual] = []
+	for cell in cells:
+		if not _piece_nodes.has(cell):
+			continue
+		var piece: PieceVisual = _piece_nodes[cell]
+		_piece_nodes.erase(cell)
+		doomed.append(piece)
+	if doomed.is_empty():
+		return
+	var outward := gravity_direction_to_world(direction)
+	var last_tween: Tween = null
+	for index in doomed.size():
+		var piece := doomed[index]
+		var spin := 1.0 if index % 2 == 0 else -1.0
+		var delay := float(index % 4) * 0.012
+		last_tween = piece.sweep_off(outward, SWEEP_OFF_DISTANCE, SWEEP_OFF_DURATION, spin, delay)
+	if last_tween != null:
+		await last_tween.finished
+	for piece in doomed:
+		if piece.get_parent() == _pieces_root:
+			_pieces_root.remove_child(piece)
+		piece.queue_free()
+
+
+func cell_to_world_global(cell: Vector2i, height: float = PIECE_REST_Y) -> Vector3:
+	return to_global(cell_to_world(cell, _grid_size, height))
 
 
 func animate_swap(first: Vector2i, second: Vector2i) -> void:

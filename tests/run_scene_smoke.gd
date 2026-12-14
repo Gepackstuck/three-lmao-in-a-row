@@ -137,6 +137,16 @@ func _run() -> void:
 	_check(gravity.charges == 2, "first rotation spends one charge")
 	_check(direction_label.text == "ВПРАВО", "HUD shows RIGHT direction")
 	_check(gravity_arrow.position.x < -4.0, "3D arrow moves to RIGHT edge")
+	_check(absf(board_visual.get_table_yaw() + PI * 0.5) < 0.01, "table rotates 90 degrees clockwise on lever pull")
+	var rotated_roundtrip := true
+	for y in grid.height:
+		for x in grid.width:
+			var rotated_cell := Vector2i(x, y)
+			var rotated_world := board_visual.cell_to_world_global(rotated_cell, BoardVisual.BOARD_PICK_Y)
+			var rotated_screen := camera_rig.camera.unproject_position(rotated_world)
+			if board_input.screen_to_cell(rotated_screen) != rotated_cell:
+				rotated_roundtrip = false
+	_check(rotated_roundtrip, "camera reprojection maps all cells after table rotation")
 	_check_board_stable(grid, board_visual, "after first rotation")
 
 	if main._shards != null and not main._shards.available_shards.is_empty():

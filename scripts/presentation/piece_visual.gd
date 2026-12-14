@@ -359,6 +359,56 @@ func play_clear() -> Tween:
 	return _tween
 
 
+func sweep_off(
+	direction: Vector3,
+	distance: float,
+	duration: float,
+	spin_sign: float,
+	delay: float = 0.0
+) -> Tween:
+	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_flash(0.32)
+	_set_glow(0.0)
+	var start := position
+	var flat := Vector3(direction.x, 0.0, direction.z).normalized()
+	_tween = create_tween()
+	_tween.set_parallel(true)
+	_tween.tween_method(_set_sweep_progress.bind(start, flat, distance), 0.0, 1.0, duration) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_IN) \
+		.set_delay(delay)
+	_tween.tween_property(
+		self,
+		"rotation",
+		Vector3(spin_sign * TAU * 1.1, spin_sign * TAU * 1.5, spin_sign * TAU * 0.8),
+		duration
+	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(delay)
+	_tween.tween_property(self, "scale", Vector3.ONE * 0.18, duration) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_IN) \
+		.set_delay(delay)
+	_tween.tween_method(_set_flash, 0.32, 0.0, duration).set_delay(delay)
+	return _tween
+
+
+func _set_sweep_progress(
+	progress: float,
+	start: Vector3,
+	direction: Vector3,
+	distance: float
+) -> void:
+	var clamped := clampf(progress, 0.0, 1.0)
+	var arc := sin(clamped * PI) * 0.32
+	position = Vector3(
+		start.x + direction.x * distance * clamped,
+		start.y + arc - clamped * clamped * 2.0,
+		start.z + direction.z * distance * clamped
+	)
+
+
 func stop_animation() -> void:
 	_kill_tween()
 	_kill_highlight_tween()

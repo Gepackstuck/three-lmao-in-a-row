@@ -11,6 +11,7 @@ const INVALID_CELL := Vector2i(-1, -1)
 const DRAG_FLIP_DISTANCE := 0.3
 
 var _camera: Camera3D
+var _board_visual: BoardVisual
 var _grid_size: Vector2i = GridManager.DEFAULT_SIZE
 var _enabled := true
 var _pointer_down := false
@@ -19,8 +20,9 @@ var _press_world := Vector3.ZERO
 var _last_drag_world := Vector3.INF
 
 
-func configure(camera: Camera3D, grid_size: Vector2i) -> void:
+func configure(camera: Camera3D, grid_size: Vector2i, board_visual: BoardVisual = null) -> void:
 	_camera = camera
+	_board_visual = board_visual
 	_grid_size = grid_size
 
 
@@ -52,11 +54,20 @@ func screen_to_world(screen_position: Vector2) -> Vector3:
 	return origin + direction * distance
 
 
-func screen_to_cell(screen_position: Vector2) -> Vector2i:
+func screen_to_board_position(screen_position: Vector2) -> Vector3:
 	var world_hit := screen_to_world(screen_position)
 	if not world_hit.is_finite():
+		return Vector3.INF
+	if _board_visual == null:
+		return world_hit
+	return _board_visual.to_local(world_hit)
+
+
+func screen_to_cell(screen_position: Vector2) -> Vector2i:
+	var board_position := screen_to_board_position(screen_position)
+	if not board_position.is_finite():
 		return INVALID_CELL
-	return BoardVisual.world_to_cell(world_hit, _grid_size)
+	return BoardVisual.world_to_cell(board_position, _grid_size)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -86,7 +97,7 @@ func _begin_pointer(screen_position: Vector2) -> void:
 	var cell := screen_to_cell(screen_position)
 	if cell == INVALID_CELL:
 		return
-	var world_position := screen_to_world(screen_position)
+	var world_position := screen_to_board_position(screen_position)
 	_pointer_down = true
 	_press_cell = cell
 	_press_world = world_position
@@ -95,7 +106,7 @@ func _begin_pointer(screen_position: Vector2) -> void:
 
 
 func _move_pointer(screen_position: Vector2) -> void:
-	var world_position := screen_to_world(screen_position)
+	var world_position := screen_to_board_position(screen_position)
 	if not world_position.is_finite():
 		return
 	if world_position.distance_squared_to(_last_drag_world) < 0.0004:
@@ -114,7 +125,7 @@ func _end_pointer(screen_position: Vector2) -> void:
 	_last_drag_world = Vector3.INF
 	if not _enabled:
 		return
-	var release_world := screen_to_world(screen_position)
+	var release_world := screen_to_board_position(screen_position)
 	var drag_delta := Vector3.ZERO
 	if release_world.is_finite():
 		drag_delta = release_world - press_world
