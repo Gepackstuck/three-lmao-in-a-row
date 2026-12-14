@@ -58,6 +58,33 @@ func restore_state(direction: Direction, p_charges: int) -> void:
 	charges_changed.emit(charges)
 
 
+func force_direction(direction: Direction) -> void:
+	if current_dir == direction:
+		return
+	current_dir = direction
+	direction_changed.emit(current_dir)
+
+
+func add_charges(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var previous := charges
+	charges = mini(charges + amount, max_charges)
+	if charges != previous:
+		charges_changed.emit(charges)
+	return charges - previous
+
+
+func drain_charges(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var previous := charges
+	charges = maxi(charges - amount, 0)
+	if charges != previous:
+		charges_changed.emit(charges)
+	return previous - charges
+
+
 func apply_gravity_to_grid(grid: GridManager) -> Array[Move]:
 	return compact_grid(grid, get_gravity_vector())
 

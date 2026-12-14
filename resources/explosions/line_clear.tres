@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionEffect" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/explosion_effect.gd" id="1_explosion"]
+
+[resource]
+script = ExtResource("1_explosion")
+id = &"line_clear"
+display_name = "Разлом"
+description = "Случайная строка или столбец очищается."
+explosion_type = 2
+weight = 1.0

@@ -13,12 +13,18 @@
 - Шаг 2 — 3D-презентация: фишки с уникальными силуэтами, ортографическая камера, ввод кликом/свайпом, анимации обмена, очистки, падения и спавна.
 - Шаг 3 — HUD с индикатором направления и зарядами, кнопка поворота гравитации, наклон камеры, 3D-стрелка на краю поля.
 
-Также реализован первый этап roguelike-дополнения — ядро петли забега: `RunState`, `RunManager` (Autoload), `FloorGenerator`, `FloorData`, модификаторы этажей, таблица наград `1 из 3` с гарантией безопасного варианта и `RunResult`. Мета-прогресс, реликвии и roguelike-UI — следующие этапы.
+Также реализованы:
+
+- Первый этап roguelike-дополнения — ядро петли забега: `RunState`, `RunManager` (Autoload), `FloorGenerator`, `FloorData`, модификаторы этажей, таблица наград `1 из 3` с гарантией безопасного варианта и `RunResult`.
+- Первый этап дополнения «Взлом правил» — осколки правил: `RuleShardResource`, `RuleShardManager` (активация, стек с сокращением таймера, тики, взрывы), `ExplosionEffect` (пул из 8 взрывов) и `EventRNG` — отдельный поток случайности слоя «Событие».
+
+Мета-прогресс, реликвии, побочные эффекты матчей, скрытые мутации, журнал правил и roguelike-UI — следующие этапы.
 
 Шаги 4–5 основного промпта (deck-building, интеграция, Undo, звук) и интеграция `RunManager` с `main.tscn` впереди. Открытый вопрос по механике рычага на полном поле описан в [docs/design.md](docs/design.md).
 
 - Дизайн-документ: [docs/design.md](docs/design.md)
 - Roguelike-ядро: [docs/roguelike.md](docs/roguelike.md)
+- Осколки правил и взрывы: [docs/rules.md](docs/rules.md)
 - История изменений: [CHANGELOG.md](CHANGELOG.md)
 
 ## Управление
@@ -68,11 +74,19 @@ res://
 │   │   ├── floor_data.gd              # данные этажа
 │   │   ├── floor_modifier.gd          # Resource модификатора этажа
 │   │   ├── reward_table.gd            # награды 1 из 3
-│   │   └── reward_offer.gd            # предложение награды
+│   │   ├── reward_offer.gd            # предложение награды
+│   │   └── event_rng.gd               # RNG слоя «Событие»
+│   ├── rules/
+│   │   ├── rule_shard_resource.gd     # Resource осколка правил
+│   │   ├── rule_shard_manager.gd      # активация, стек, тики, взрывы
+│   │   ├── explosion_effect.gd        # Resource взрыва (8 типов)
+│   │   └── explosion_result.gd        # результат взрыва для UI/интеграции
 │   └── meta/
 │       └── run_result.gd              # итог забега для мета-прогресса
 ├── resources/
-│   └── floor_modifiers/               # .tres модификаторов этажа
+│   ├── floor_modifiers/               # .tres модификаторов этажа
+│   ├── explosions/                    # .tres пула взрывов
+│   └── shards/                        # .tres осколков правил
 └── tests/
     ├── run_tests.gd               # headless-раннер юнит-тестов
     ├── run_scene_smoke.gd         # headless smoke-тест главной сцены

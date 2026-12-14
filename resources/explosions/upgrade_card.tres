@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionEffect" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/explosion_effect.gd" id="1_explosion"]
+
+[resource]
+script = ExtResource("1_explosion")
+id = &"upgrade_card"
+display_name = "Эволюция"
+description = "Случайная подходящая карта в колоде усиливается."
+explosion_type = 6
+weight = 1.0

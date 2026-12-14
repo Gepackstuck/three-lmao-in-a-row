@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionEffect" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/explosion_effect.gd" id="1_explosion"]
+
+[resource]
+script = ExtResource("1_explosion")
+id = &"spawn_pieces"
+display_name = "Зарождение"
+description = "В случайные клетки спавнятся 2–3 новые фишки."
+explosion_type = 3
+weight = 1.0

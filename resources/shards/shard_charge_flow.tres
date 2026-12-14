@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RuleShardResource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/rule_shard_resource.gd" id="1_shard"]
+[ext_resource type="Resource" path="res://resources/explosions/extend_shards.tres" id="2_explosion"]
+
+[resource]
+script = ExtResource("1_shard")
+id = &"shard_charge_flow"
+display_name = "Приток заряда"
+description = "Каждый ход даёт +1 заряд рычага."
+shard_type = 3
+effect_value = 1
+secondary_value = -1
+duration_turns = 3
+explosion_effect = ExtResource("2_explosion")
+rarity = 2

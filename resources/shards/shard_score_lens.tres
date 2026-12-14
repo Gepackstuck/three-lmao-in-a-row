@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RuleShardResource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/rule_shard_resource.gd" id="1_shard"]
+[ext_resource type="Resource" path="res://resources/explosions/upgrade_card.tres" id="2_explosion"]
+
+[resource]
+script = ExtResource("1_shard")
+id = &"shard_score_lens"
+display_name = "Двойная линза"
+description = "Очки за матчи умножаются на 2."
+shard_type = 4
+effect_value = 2
+secondary_value = -1
+duration_turns = 2
+explosion_effect = ExtResource("2_explosion")
+rarity = 2

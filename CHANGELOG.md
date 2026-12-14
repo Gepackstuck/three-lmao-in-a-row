@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+### Added
+- Ядро механики «Осколки правил» (этап 1 дополнения №2):
+  - `scripts/run/event_rng.gd` — `EventRNG` для слоя случайности «Событие» с явным seed `hash([run_seed, floor_number, "event"])`.
+  - `scripts/rules/rule_shard_resource.gd`, `resources/shards/*.tres` — 9 осколков, покрывающих все 7 типов `ShardType`.
+  - `scripts/rules/rule_shard_manager.gd` — `active_shards`/`available_shards`/`explosion_pool`, `add_shard`, `activate_shard`, `stack_shards` (длительность `max(1, base / N)`), `tick_turn`, `get_active_effects`.
+  - `scripts/rules/explosion_effect.gd`, `resources/explosions/*.tres` — пул из 8 взрывов; `explosion_result.gd` — результат взрыва с изменениями поля, зарядов, карт и флагами предотвращения soft-lock.
+  - Взрывы используют только `EventRNG`, стабилизируют поле после изменений и при отсутствии ходов перемешивают его в новую играбельную раскладку; HP не изменяется.
+  - В `GravityController` добавлены `force_direction`, `add_charges`, `drain_charges`; в `RunState` — `drain_gravity_charges`; в `RewardTable` — общий `upgraded_card_id`.
+- Тесты: `test_event_rng.gd`, `test_rule_shard_manager.gd` (375 проверок). Всего 20 724 проверки в юнит-тестах и 49 в smoke-тесте, 0 падений.
+- Документация `docs/rules.md`: три слоя случайности, поля и семантика осколков, таблица 9 осколков, пул 8 взрывов, гарантии взрывов.
+
+### Changed
+- `README.md` — статус, структура и ссылки на документацию по осколкам правил.
+
 ## [0.3.0] - 2026-12-14
 
 ### Added

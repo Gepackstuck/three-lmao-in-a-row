@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionEffect" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/explosion_effect.gd" id="1_explosion"]
+
+[resource]
+script = ExtResource("1_explosion")
+id = &"shuffle_board"
+display_name = "Переполох"
+description = "Поле перемешивается в новую играбельную раскладку."
+explosion_type = 7
+weight = 1.0

@@ -97,6 +97,14 @@ func increase_max_gravity_charges(amount: int) -> int:
 	return amount
 
 
+func drain_gravity_charges(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var previous := gravity_charges
+	gravity_charges = maxi(gravity_charges - amount, 0)
+	return previous - gravity_charges
+
+
 func to_dict() -> Dictionary:
 	return {
 		"seed": run_seed,

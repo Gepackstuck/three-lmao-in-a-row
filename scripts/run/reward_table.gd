@@ -34,11 +34,25 @@ class OfferTemplate extends RefCounted:
 
 
 var _templates: Array[OfferTemplate] = []
-var _card_upgrades: Dictionary = {}
 
 
 func _init() -> void:
 	_build_catalogs()
+
+
+static func upgraded_card_id(card_id: StringName) -> StringName:
+	match card_id:
+		&"red_orb":
+			return &"red_laser"
+		&"blue_ice":
+			return &"blue_glacier"
+		&"green_growth":
+			return &"green_forest"
+		&"purple_vortex":
+			return &"purple_maelstrom"
+		&"orange_ram":
+			return &"orange_avalanche"
+	return &""
 
 
 func generate_options(
@@ -196,9 +210,9 @@ func _available_templates(floor_number: int, run_state: RunState) -> Array[Offer
 
 func _build_card_upgrade_template(run_state: RunState) -> OfferTemplate:
 	for card_id in run_state.deck:
-		if not _card_upgrades.has(card_id):
+		var upgraded_id := upgraded_card_id(card_id)
+		if upgraded_id == &"":
 			continue
-		var upgraded_id: StringName = _card_upgrades[card_id]
 		return OfferTemplate.new(
 			RewardOffer.Type.UPGRADE,
 			RewardOffer.UPGRADE_CARD_ID,
@@ -228,13 +242,6 @@ func _is_safe_template(template: OfferTemplate) -> bool:
 
 
 func _build_catalogs() -> void:
-	_card_upgrades = {
-		&"red_orb": &"red_laser",
-		&"blue_ice": &"blue_glacier",
-		&"green_growth": &"green_forest",
-		&"purple_vortex": &"purple_maelstrom",
-		&"orange_ram": &"orange_avalanche",
-	}
 	_templates = [
 		_card(&"red_orb", "Красный шар", "Тройка красных: +15 очков.", RewardOffer.Rarity.COMMON, 1),
 		_card(&"blue_ice", "Синий лёд", "Тройка синих: замораживает случайную фишку на 2 хода.", RewardOffer.Rarity.COMMON, 1),

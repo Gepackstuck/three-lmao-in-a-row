@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ExplosionEffect" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/explosion_effect.gd" id="1_explosion"]
+
+[resource]
+script = ExtResource("1_explosion")
+id = &"color_swap"
+display_name = "Цветовой сдвиг"
+description = "Все фишки одного случайного цвета превращаются в другой цвет."
+explosion_type = 0
+weight = 1.0

@@ -68,6 +68,12 @@ func test_gravity_charge_upgrades_clamp_to_maximum() -> void:
 	assert_equal(state.max_gravity_charges, 5)
 	assert_equal(state.gravity_charges, 5)
 	assert_equal(state.increase_max_gravity_charges(-1), 0)
+	assert_equal(state.drain_gravity_charges(2), 2)
+	assert_equal(state.gravity_charges, 3)
+	assert_equal(state.drain_gravity_charges(10), 3)
+	assert_equal(state.gravity_charges, 0)
+	assert_equal(state.drain_gravity_charges(1), 0)
+	assert_equal(state.drain_gravity_charges(0), 0)
 
 
 func test_deck_and_relic_mutations() -> void:

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RuleShardResource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/rule_shard_resource.gd" id="1_shard"]
+[ext_resource type="Resource" path="res://resources/explosions/drain_charge.tres" id="2_explosion"]
+
+[resource]
+script = ExtResource("1_shard")
+id = &"shard_color_purge"
+display_name = "Жёлтая чистка"
+description = "Матч жёлтого цвета очищает все жёлтые фишки."
+shard_type = 6
+effect_value = 3
+secondary_value = -1
+duration_turns = 2
+explosion_effect = ExtResource("2_explosion")
+rarity = 2

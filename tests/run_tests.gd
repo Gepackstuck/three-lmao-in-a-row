@@ -11,6 +11,8 @@ const TEST_SUITES: Array[GDScript] = [
 	preload("res://tests/test_reward_table.gd"),
 	preload("res://tests/test_floor_generator.gd"),
 	preload("res://tests/test_run_manager.gd"),
+	preload("res://tests/test_event_rng.gd"),
+	preload("res://tests/test_rule_shard_manager.gd"),
 ]
 
 

@@ -80,6 +80,30 @@ func test_restore_state_clamps_charges_and_clears_resolving() -> void:
 	assert_equal(gravity.charges, 0)
 
 
+func test_force_direction_add_and_drain_charges() -> void:
+	var gravity := GravityController.new(2)
+	var direction_events: Array[GravityController.Direction] = []
+	var charge_events: Array[int] = []
+	gravity.direction_changed.connect(
+		func(direction: GravityController.Direction) -> void: direction_events.append(direction)
+	)
+	gravity.charges_changed.connect(func(charges: int) -> void: charge_events.append(charges))
+	gravity.force_direction(GravityController.Direction.LEFT)
+	assert_equal(gravity.current_dir, GravityController.Direction.LEFT)
+	gravity.force_direction(GravityController.Direction.LEFT)
+	assert_equal(direction_events, [GravityController.Direction.LEFT])
+	assert_equal(gravity.add_charges(0), 0)
+	gravity.charges = 1
+	assert_equal(gravity.add_charges(5), 1)
+	assert_equal(gravity.charges, 2)
+	assert_equal(gravity.drain_charges(1), 1)
+	assert_equal(gravity.charges, 1)
+	assert_equal(gravity.drain_charges(5), 1)
+	assert_equal(gravity.charges, 0)
+	assert_equal(gravity.drain_charges(1), 0)
+	assert_equal(charge_events, [2, 1, 0])
+
+
 func test_gravity_down_moves_pieces_to_bottom_preserving_order() -> void:
 	var grid := BoardFixture.from_layout(sample_layout)
 	var moves := GravityController.compact_grid(grid, Vector2i(0, 1))

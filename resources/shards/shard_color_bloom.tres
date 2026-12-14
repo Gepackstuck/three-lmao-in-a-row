@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RuleShardResource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/rule_shard_resource.gd" id="1_shard"]
+[ext_resource type="Resource" path="res://resources/explosions/color_swap.tres" id="2_explosion"]
+
+[resource]
+script = ExtResource("1_shard")
+id = &"shard_color_bloom"
+display_name = "Цветочный перелив"
+description = "Красные фишки превращаются в синие, пока осколок активен."
+shard_type = 1
+effect_value = 0
+secondary_value = 1
+duration_turns = 3
+explosion_effect = ExtResource("2_explosion")
+rarity = 1
