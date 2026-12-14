@@ -140,26 +140,20 @@ func _run() -> void:
 	await process_frame
 	_check(not tutorial_screen.is_open(), "tutorial closes after reopening")
 
+	var direction_before_second_press := gravity.current_dir
+	var turns_before_second_press: int = run_manager.get_turns_used()
 	rotate_button.pressed.emit()
-	await _wait_until_idle(main)
-	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
-	_check(gravity.current_dir == GravityController.Direction.UP, "second rotation points UP")
-	_check(gravity.charges == 1, "second rotation spends one charge")
-	_check(direction_label.text == "ВВЕРХ", "HUD shows UP direction")
-	_check(gravity_arrow.position.z > 4.0, "3D arrow moves to UP edge")
-	_check_board_stable(grid, board_visual, "after second rotation")
+	await process_frame
+	_check(rotate_button.disabled, "rotate button is disabled after the floor lever pull")
+	_check(gravity.current_dir == direction_before_second_press, "second lever press on the same floor is ignored")
+	_check(run_manager.get_turns_used() == turns_before_second_press, "blocked lever press does not spend a turn")
+	_check(main._lever_uses_left == 0, "floor lever pull cap is enforced")
 
 	run_manager.add_score(run_manager.get_target_score())
-	rotate_button.pressed.emit()
-	await _wait_until_idle(main)
+	run_manager.finish_turn()
 	await process_frame
 	await process_frame
-	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
-	_check(gravity.current_dir == GravityController.Direction.LEFT, "third rotation points LEFT")
-	_check(gravity.charges == 0, "third rotation spends the last charge")
-	_check(direction_label.text == "ВЛЕВО", "HUD shows LEFT direction")
-	_check(gravity_arrow.position.x > 4.0, "3D arrow moves to LEFT edge")
-	_check(rotate_button.disabled, "rotate button is disabled without charges")
+	await process_frame
 	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
 	_check(reward_screen.visible, "reward screen opens after floor clear")
 
@@ -171,6 +165,17 @@ func _run() -> void:
 	_check(not reward_screen.visible, "reward screen closes after choice")
 	if run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE:
 		_check_board_stable(main.get_grid(), board_visual, "floor 2 board")
+		_check(main._lever_uses_left == main._lever_uses_max and main._lever_uses_left > 0, "new floor resets lever pulls")
+		var floor_two_gravity: GravityController = main.get_gravity()
+		var floor_two_direction := floor_two_gravity.current_dir
+		var floor_two_charges: int = floor_two_gravity.charges
+		rotate_button.pressed.emit()
+		await _wait_until_idle(main)
+		await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
+		_check(floor_two_gravity.current_dir != floor_two_direction, "lever works again on the next floor")
+		_check(floor_two_gravity.charges == floor_two_charges - 1, "floor 2 lever spends one charge")
+		_check(rotate_button.disabled, "floor 2 lever disables after its single pull")
+		_check_board_stable(main.get_grid(), board_visual, "after floor 2 rotation")
 
 	run_manager.apply_damage(9999)
 	await process_frame

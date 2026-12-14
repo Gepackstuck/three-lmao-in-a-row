@@ -67,7 +67,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 
 | ID | Название | `EffectType` | Параметры | Правило |
 |---|---|---|---|---|
-| `free_rotation` | Свободный рычаг | `FREE_ROTATION` | — | +2 бесплатных поворота рычага на этаже |
+| `free_rotation` | Свободный рычаг | `FREE_ROTATION` | — | +1 поворот рычага на этаже (итого 2), заряды не тратятся |
 | `immovable_red` | Красный лёд | `IMMOVABLE_COLOR` | `color = RED` | стартовые красные фишки вморожены (`freeze_cell(..., 999)`), пока их не соберут |
 | `cascade_charge` | Зарядный каскад | `CASCADE_CHARGE_BONUS` | `+1` | каждый каскад глубиной 2+ даёт +1 заряд рычага |
 | `small_board` | Тесная сетка | `BOARD_SIZE` | `7` | поле 7×7 |
@@ -77,7 +77,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 | `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стартовая гравитация вверх |
 | `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стартовая гравитация влево |
 
-Совместимость: не более одного модификатора каждого семейства (`START_GRAVITY_DIRECTION`, `COLOR_COLLECTION_GOAL`, `BOARD_SIZE`), `FREE_ROTATION` не сочетается с `CASCADE_CHARGE_BONUS` (бонус зарядов бесполезен).
+Совместимость: не более одного модификатора каждого семейства (`START_GRAVITY_DIRECTION`, `COLOR_COLLECTION_GOAL`, `BOARD_SIZE`), `FREE_ROTATION` не сочетается с `CASCADE_CHARGE_BONUS` (бонус зарядов бесполезен). Базовый лимит рычага — 1 поворот на этаж; `FREE_ROTATION` и реликвия `free_lever` поднимают его до 2 и делают повороты бесплатными, но не выше.
 
 ## 5. Награды (`scripts/run/reward_table.gd`, `reward_offer.gd`)
 

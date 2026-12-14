@@ -4,6 +4,7 @@ extends Node3D
 const RunManagerScript := preload("res://scripts/run/run_manager.gd")
 const INVALID_CELL := Vector2i(-1, -1)
 const MAX_CASCADE_STEPS := 128
+const BASE_LEVER_USES_PER_FLOOR := 1
 @export var start_seed: int = -1
 @export var turn_timer_seconds: float = 15.0
 
@@ -39,6 +40,8 @@ var _timer_remaining := 0.0
 var _undo_redo: UndoRedo
 var _can_undo := false
 var _shop_offers: Array[RewardOffer] = []
+var _lever_uses_left := 0
+var _lever_uses_max := 0
 var _floor_cascade_bonus := 0
 var _color_goal_color := -1
 var _color_goal_target := 0
@@ -167,7 +170,7 @@ func _on_run_started(state: RunState) -> void:
 
 
 func _apply_floor_modifiers(data: FloorData) -> void:
-	var free_rotations := RelicEffects.free_rotations_per_floor(_run_state)
+	var floor_free_rotation := false
 	_floor_cascade_bonus = 0
 	_color_goal_color = -1
 	_color_goal_target = 0
@@ -176,7 +179,7 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	for modifier in data.modifiers:
 		match modifier.effect_type:
 			FloorModifier.EffectType.FREE_ROTATION:
-				free_rotations += 2
+				floor_free_rotation = true
 			FloorModifier.EffectType.CASCADE_CHARGE_BONUS:
 				_floor_cascade_bonus += maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.COLOR_COLLECTION_GOAL:
@@ -184,6 +187,12 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 				_color_goal_target = maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.IMMOVABLE_COLOR:
 				_apply_immovable_floor_color(modifier.color)
+	var has_free_rotation := RelicEffects.has_free_rotation(_run_state) or floor_free_rotation
+	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0)
+	_lever_uses_left = _lever_uses_max
+	var free_rotations := 0
+	if has_free_rotation:
+		free_rotations = maxi(RelicEffects.free_rotations_per_floor(_run_state), _lever_uses_max)
 	_run_state.free_rotations_remaining = free_rotations
 
 
@@ -451,6 +460,8 @@ func _on_rotate_gravity_requested() -> void:
 	if not _can_player_act():
 		return
 	var state: RunState = _run_manager.get_run_state()
+	if _lever_uses_left <= 0:
+		return
 	var before_snapshot := _capture_undo_snapshot()
 	var gravity_bias := _mutations.get_gravity_bias()
 	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
@@ -458,6 +469,7 @@ func _on_rotate_gravity_requested() -> void:
 		return
 	if free_rotation:
 		state.free_rotations_remaining = maxi(state.free_rotations_remaining - 1, 0)
+	_lever_uses_left = maxi(_lever_uses_left - 1, 0)
 	var active_effects := _shards.get_active_effects()
 	var overrides: Array = active_effects.get("gravity_overrides", [])
 	if not overrides.is_empty():
@@ -1183,6 +1195,7 @@ func _capture_undo_snapshot() -> Dictionary:
 		"gravity_dir": int(_gravity.current_dir),
 		"gravity_charges": _gravity.charges,
 		"gravity_max": _gravity.max_charges,
+		"lever_uses_left": _lever_uses_left,
 		"shards": _shards.snapshot_state(),
 	}
 
@@ -1380,7 +1393,9 @@ func _refresh_gravity_hud() -> void:
 		_gravity.charges,
 		state.max_gravity_charges,
 		_is_resolving,
-		free_rotations
+		free_rotations,
+		_lever_uses_left,
+		_lever_uses_max
 	)
 
 

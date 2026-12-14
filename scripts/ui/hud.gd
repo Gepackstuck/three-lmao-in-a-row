@@ -68,27 +68,46 @@ func update_gravity(
 	charges: int,
 	max_charges: int,
 	is_resolving: bool,
-	free_rotations: int = 0
+	free_rotations: int = 0,
+	lever_uses_left: int = 1,
+	lever_uses_max: int = 1
 ) -> void:
 	_gravity_indicator.set_direction(direction)
 	_direction_label.text = _direction_name(direction)
-	if free_rotations > 0:
-		_charges_label.text = "ХАЛЯВА x%d | %d / %d" % [free_rotations, charges, max_charges]
-		_charges_label.add_theme_color_override("font_color", COLOR_GREEN)
-		_rotate_button.disabled = is_resolving
-		_rotate_button.tooltip_text = "Свободный рычаг: %d бесплатных поворотов на этаже" % free_rotations
-		return
-	_charges_label.text = "ЗАРЯДЫ: %d / %d" % [charges, max_charges]
-	_rotate_button.disabled = is_resolving or charges <= 0
-	if charges <= 0:
+	var has_free := free_rotations > 0
+	var can_pay := charges > 0 or has_free
+	_rotate_button.disabled = is_resolving or lever_uses_left <= 0 or not can_pay
+	_rotate_button.tooltip_text = _rotate_tooltip(charges, max_charges, free_rotations, is_resolving, lever_uses_left)
+	if lever_uses_left <= 0:
+		_charges_label.text = "РЫЧАГ: 0 / %d" % lever_uses_max
 		_charges_label.add_theme_color_override("font_color", CHARGES_EMPTY_COLOR)
-		_rotate_button.tooltip_text = "Заряды рычага закончились"
-	elif is_resolving:
-		_charges_label.add_theme_color_override("font_color", CHARGES_DEFAULT_COLOR)
-		_rotate_button.tooltip_text = "Дождитесь завершения каскада"
+	elif not can_pay:
+		_charges_label.text = "НЕТ ЗАРЯДОВ"
+		_charges_label.add_theme_color_override("font_color", CHARGES_EMPTY_COLOR)
+	elif has_free:
+		_charges_label.text = "РЫЧАГ: %d / %d (ХАЛЯВА)" % [lever_uses_left, lever_uses_max]
+		_charges_label.add_theme_color_override("font_color", COLOR_GREEN)
 	else:
+		_charges_label.text = "РЫЧАГ: %d / %d" % [lever_uses_left, lever_uses_max]
 		_charges_label.add_theme_color_override("font_color", CHARGES_DEFAULT_COLOR)
-		_rotate_button.tooltip_text = "Повернуть гравитацию на 90 градусов по часовой стрелке"
+
+
+func _rotate_tooltip(
+	charges: int,
+	max_charges: int,
+	free_rotations: int,
+	is_resolving: bool,
+	lever_uses_left: int
+) -> String:
+	if is_resolving:
+		return "Дождитесь завершения каскада"
+	if lever_uses_left <= 0:
+		return "Рычаг уже использован на этом этаже"
+	if charges <= 0 and free_rotations <= 0:
+		return "Заряды рычага закончились"
+	if free_rotations > 0:
+		return "Бесплатных поворотов: %d, заряды не тратятся" % free_rotations
+	return "Повернуть гравитацию на 90 градусов. Заряды: %d / %d" % [charges, max_charges]
 
 
 func update_run(

@@ -341,7 +341,7 @@ func _build_catalogs() -> void:
 		_relic(&"gold_magnet", "Золотой магнит", "Золото за этаж увеличивается на 25%.", RewardOffer.Rarity.COMMON, 1, 25),
 		_relic(&"stone_heart", "Каменное сердце", "Максимум HP +10 и +10 HP сразу.", RewardOffer.Rarity.COMMON, 1, 10),
 		_relic(&"echo_cascade", "Эхо каскада", "Каждый каскад глубиной 2+ даёт +1 заряд рычага.", RewardOffer.Rarity.UNCOMMON, 2, 1),
-		_relic(&"free_lever", "Свободный рычаг", "Даёт 2 бесплатных поворота рычага на каждом этаже.", RewardOffer.Rarity.UNCOMMON, 2, 0),
+		_relic(&"free_lever", "Свободный рычаг", "Даёт +1 поворот рычага на каждом этаже (всего 2), заряды не тратятся.", RewardOffer.Rarity.UNCOMMON, 2, 0),
 		_relic(&"red_lens", "Красная линза", "Карты красного цвета срабатывают дважды.", RewardOffer.Rarity.RARE, 3, 2),
 		_relic(&"second_wind", "Второе дыхание", "Первое смертельное повреждение за забег оставляет 1 HP.", RewardOffer.Rarity.RARE, 3, 1),
 		_relic(&"rainbow_prism", "Радужная призма", "Радужный мост активирует эффекты карт колоды дважды.", RewardOffer.Rarity.RARE, 4, 2),
