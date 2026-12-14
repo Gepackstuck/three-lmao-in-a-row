@@ -114,6 +114,24 @@ func refill(grid: GridManager) -> Array[Vector2i]:
 	return spawned
 
 
+func resolve_step(
+	grid: GridManager,
+	gravity: Vector2i,
+	on_matches_cleared: Callable = Callable()
+) -> CascadeStep:
+	var matches := find_matches(grid)
+	if matches.is_empty():
+		return null
+	var step := CascadeStep.new()
+	step.matches = matches
+	step.cleared_cells = clear_matches(grid, matches)
+	if on_matches_cleared.is_valid():
+		on_matches_cleared.call(matches)
+	step.gravity_moves = apply_gravity(grid, gravity)
+	step.spawned_cells = refill(grid)
+	return step
+
+
 func resolve_cascades(
 	grid: GridManager,
 	gravity: Vector2i,
@@ -122,16 +140,9 @@ func resolve_cascades(
 ) -> Array[CascadeStep]:
 	var steps: Array[CascadeStep] = []
 	for step_index in max_steps:
-		var matches := find_matches(grid)
-		if matches.is_empty():
+		var step := resolve_step(grid, gravity, on_matches_cleared)
+		if step == null:
 			return steps
-		var step := CascadeStep.new()
-		step.matches = matches
-		step.cleared_cells = clear_matches(grid, matches)
-		if on_matches_cleared.is_valid():
-			on_matches_cleared.call(matches)
-		step.gravity_moves = apply_gravity(grid, gravity)
-		step.spawned_cells = refill(grid)
 		steps.append(step)
 	push_error("Cascade resolution did not stabilize within %d steps." % max_steps)
 	return steps

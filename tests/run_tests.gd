@@ -5,6 +5,7 @@ const TEST_SUITES: Array[GDScript] = [
 	preload("res://tests/test_gravity_controller.gd"),
 	preload("res://tests/test_match_three_logic.gd"),
 	preload("res://tests/test_puzzle_state_validator.gd"),
+	preload("res://tests/test_board_visual.gd"),
 ]
 
 

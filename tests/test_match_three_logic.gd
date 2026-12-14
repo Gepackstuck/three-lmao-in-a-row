@@ -319,6 +319,31 @@ func test_resolve_cascades_invokes_callback_between_clear_and_gravity() -> void:
 	assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
 
 
+func test_resolve_step_returns_one_step_or_null() -> void:
+	var stable_grid := BoardFixture.from_layout(PackedStringArray([
+		"BGYB",
+		"GYBG",
+		"YBGY",
+		"GYBG",
+	]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 99
+	var logic := MatchThreeLogic.new(rng)
+	assert_equal(logic.resolve_step(stable_grid, Vector2i(0, 1)), null)
+	var grid := BoardFixture.from_layout(PackedStringArray([
+		"BGYB",
+		"GYBG",
+		"YBGY",
+		"RRRG",
+	]))
+	var step := logic.resolve_step(grid, Vector2i(0, 1))
+	assert_true(step != null)
+	assert_equal(step.cleared_cells, [Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3)])
+	assert_equal(step.gravity_moves.size(), 9)
+	assert_equal(step.spawned_cells.size(), 3)
+	assert_equal(grid.get_empty_cells().size(), 0)
+
+
 func test_apply_gravity_delegates_to_gravity_controller() -> void:
 	var grid := BoardFixture.from_layout(PackedStringArray([
 		"R.G",
