@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1_relic")
 id = &"stone_heart"
-display_name = "Каменное сердце"
-description = "Максимум HP +10 и +10 HP сразу."
+display_name = "Точильный камень"
+description = "Каждый матч даёт +1 к множителю."
 rarity = 1
-effect_type = 1
-effect_value = 10
+effect_type = 7
+effect_value = 1
 icon = ""

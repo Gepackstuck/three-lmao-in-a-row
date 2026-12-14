@@ -9,6 +9,7 @@ var _run_state: RunState
 var _event_rng: EventRNG
 var _score_callback: Callable
 var _mutation_manager: DeckMutationManager
+var banned_color: int = -1
 
 
 func _init(
@@ -27,6 +28,40 @@ func _init(
 	_mutation_manager = mutation_manager
 
 
+static func base_chips_for(match_group: MatchThreeLogic.MatchGroup) -> int:
+	var chips := match_group.cells.size() * 10
+	if match_group.tier == MatchThreeLogic.Tier.ENHANCED:
+		chips += 20
+	elif match_group.tier == MatchThreeLogic.Tier.RARE:
+		chips += 50
+	return chips
+
+
+func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
+	if match_group == null:
+		return {"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0, "banned": false}
+	if banned_color >= 0 and match_group.piece_type == banned_color:
+		return {"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0, "banned": true}
+	var deck_cards := _current_deck_cards()
+	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
+	var total_chips := base_chips_for(match_group)
+	var base_mult := 1 + RelicEffects.global_mult_bonus(_run_state)
+	var total_mult := base_mult
+	var card_ids: Array[StringName] = []
+	for card in activations:
+		total_chips += maxi(card.chips_bonus, 0)
+		total_mult += maxi(card.mult_bonus, 0)
+		card_ids.append(card.id)
+	return {
+		"chips": total_chips,
+		"mult": total_mult,
+		"score": total_chips * total_mult,
+		"card_ids": card_ids,
+		"card_count": activations.size(),
+		"banned": false,
+	}
+
+
 func resolve_match_group(
 	match_group: MatchThreeLogic.MatchGroup,
 	cascade_step: int = 1
@@ -34,41 +69,58 @@ func resolve_match_group(
 	var log: Array[Dictionary] = []
 	if match_group == null:
 		return log
+	if banned_color >= 0 and match_group.piece_type == banned_color:
+		log.append({
+			"event": "score_calculated",
+			"base_chips": 0,
+			"base_mult": 0,
+			"chips": 0,
+			"mult": 0,
+			"score": 0,
+			"banned": true,
+			"card_count": 0,
+			"cascade_step": cascade_step,
+		})
+		return log
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
-	if activations.is_empty():
-		return log
-	var score_by_color: Dictionary = {}
-	var total_activations := 0
+	var total_chips := base_chips_for(match_group)
+	var base_mult := 1 + RelicEffects.global_mult_bonus(_run_state)
+	var total_mult := base_mult
 	for card in activations:
-		total_activations += 1
-		var score_value := _score_value_for(card)
+		var chips := maxi(card.chips_bonus, 0)
+		var mult := maxi(card.mult_bonus, 0)
+		total_chips += chips
+		total_mult += mult
 		log.append({
 			"event": "card_triggered",
 			"card_id": card.id,
 			"display_name": card.display_name,
 			"color": card.color,
 			"effect_type": card.effect_type,
-			"score": score_value,
+			"chips": chips,
+			"mult": mult,
 		})
-		if score_value > 0:
-			var color_key := card.color
-			score_by_color[color_key] = int(score_by_color.get(color_key, 0)) + score_value
-		if card.effect_type != &"score_bonus":
+		if card.effect_type != &"none" and card.effect_type != &"score_bonus":
 			_apply_non_score_effect(card, match_group, log)
-	var score_total := _combine_synergy_scores(score_by_color, log)
-	if score_total > 0:
-		_add_score(score_total)
-		log.append({
-			"event": "card_score",
-			"score": score_total,
-			"synergy": score_by_color.size() >= 2,
-			"colors": score_by_color.keys(),
-		})
-	if total_activations > 0:
+	var total_score := total_chips * total_mult
+	if total_score > 0:
+		_add_score(total_score)
+	log.append({
+		"event": "score_calculated",
+		"base_chips": base_chips_for(match_group),
+		"base_mult": base_mult,
+		"chips": total_chips,
+		"mult": total_mult,
+		"score": total_score,
+		"banned": false,
+		"card_count": activations.size(),
+		"cascade_step": cascade_step,
+	})
+	if not activations.is_empty():
 		log.append({
 			"event": "cards_activated",
-			"count": total_activations,
+			"count": activations.size(),
 			"color": match_group.piece_type,
 			"cascade_step": cascade_step,
 		})
@@ -108,40 +160,11 @@ func _collect_activations(
 					activations.append(other)
 		else:
 			var repeats := 1
-			if card.color == match_group.piece_type \
-					and RelicEffects.is_color_doubled(_run_state, match_group.piece_type):
+			if RelicEffects.is_color_doubled(_run_state, card.color):
 				repeats = 2
 			for repeat_index in repeats:
 				activations.append(card)
 	return activations
-
-
-func _score_value_for(card: CardResource) -> int:
-	if card.effect_type == &"score_bonus":
-		return maxi(card.effect_value, 0)
-	if card.effect_type == &"laser_row" or card.effect_type == &"clear_column":
-		return maxi(card.effect_value, 0)
-	return 0
-
-
-func _combine_synergy_scores(score_by_color: Dictionary, log: Array[Dictionary]) -> int:
-	if score_by_color.is_empty():
-		return 0
-	if score_by_color.size() == 1:
-		for color_key in score_by_color.keys():
-			return int(score_by_color[color_key])
-		return 0
-	var product := 1
-	for color_key in score_by_color.keys():
-		var value := int(score_by_color[color_key])
-		if value > 0:
-			product *= value
-	log.append({
-		"event": "synergy",
-		"score": product,
-		"colors": score_by_color.keys(),
-	})
-	return product
 
 
 func _apply_non_score_effect(

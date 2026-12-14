@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"orange_ram"
 display_name = "Оранжевый таран"
-description = "Тройка оранжевых: снимает 3 случайные фишки."
+description = "Тройка оранжевых: +10 чипов и снимает 3 случайные фишки."
 color = 5
 tier = 0
 effect_type = &"remove_random"
 effect_value = 3
+chips_bonus = 10
+mult_bonus = 0
 icon = ""
 upgrade_id = &"orange_avalanche"

@@ -1,7 +1,7 @@
 class_name FloorGenerator
 extends RefCounted
 
-const BOSS_FLOOR_INTERVAL := 5
+const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
 const ELITE_TARGET_MULTIPLIER := 1.12
 const BOSS_TARGET_MULTIPLIER := 1.2
@@ -20,7 +20,8 @@ const MODIFIER_PATHS: Array[String] = [
 	"res://resources/floor_modifiers/gravity_starts_right.tres",
 	"res://resources/floor_modifiers/gravity_starts_up.tres",
 	"res://resources/floor_modifiers/gravity_starts_left.tres",
-	"res://resources/floor_modifiers/toxic_floor.tres",
+	"res://resources/floor_modifiers/bane_red.tres",
+	"res://resources/floor_modifiers/bane_yellow.tres",
 ]
 
 var _modifier_pool: Array[FloorModifier] = []
@@ -73,29 +74,13 @@ func _load_modifier_pool() -> void:
 
 
 func _pick_floor_type(rng: RandomNumberGenerator, floor_number: int) -> FloorData.FloorType:
-	if floor_number == FINAL_FLOOR or floor_number % BOSS_FLOOR_INTERVAL == 0:
-		return FloorData.FloorType.BOSS
 	if floor_number == 1:
 		return FloorData.FloorType.NORMAL
-	var types: Array[FloorData.FloorType] = [
-		FloorData.FloorType.NORMAL,
-		FloorData.FloorType.ELITE,
-		FloorData.FloorType.SHOP,
-		FloorData.FloorType.EVENT,
-	]
-	var weights: Array[float] = [60.0, 15.0, 15.0, 10.0]
-	if floor_number > 3:
-		weights = [45.0, 20.0, 20.0, 15.0]
-	var total_weight := 0.0
-	for weight in weights:
-		total_weight += weight
-	var roll := rng.randf() * total_weight
-	var accumulated := 0.0
-	for index in types.size():
-		accumulated += weights[index]
-		if roll <= accumulated:
-			return types[index]
-	return types[0]
+	if floor_number % BOSS_FLOOR_INTERVAL == 0:
+		return FloorData.FloorType.BOSS
+	if rng.randf() < 0.25:
+		return FloorData.FloorType.ELITE
+	return FloorData.FloorType.NORMAL
 
 
 func _pick_modifiers(rng: RandomNumberGenerator, floor_number: int) -> Array[FloorModifier]:
@@ -137,6 +122,9 @@ func _is_compatible_with_selected(modifier: FloorModifier, selected: Array[Floor
 			return false
 		if chosen.effect_type == FloorModifier.EffectType.TURN_DAMAGE \
 				and modifier.effect_type == FloorModifier.EffectType.TURN_DAMAGE:
+			return false
+		if chosen.effect_type == FloorModifier.EffectType.BANE_COLOR \
+				and modifier.effect_type == FloorModifier.EffectType.BANE_COLOR:
 			return false
 		if _is_free_rotation_charge_pair(chosen, modifier):
 			return false

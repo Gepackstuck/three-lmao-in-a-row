@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"blue_ice"
 display_name = "Синий лёд"
-description = "Тройка синих: замораживает случайную фишку на 2 хода."
+description = "Тройка синих: +15 чипов и заморозка случайной фишки."
 color = 1
 tier = 0
 effect_type = &"freeze_random"
 effect_value = 1
+chips_bonus = 15
+mult_bonus = 0
 icon = ""
 upgrade_id = &"blue_glacier"

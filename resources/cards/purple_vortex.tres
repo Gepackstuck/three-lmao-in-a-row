@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"purple_vortex"
 display_name = "Фиолетовый вихрь"
-description = "Тройка фиолетовых: +1 заряд рычага."
+description = "Тройка фиолетовых: +1 к множителю и +1 заряд рычага."
 color = 4
 tier = 0
 effect_type = &"restore_charge"
 effect_value = 1
+chips_bonus = 0
+mult_bonus = 1
 icon = ""
 upgrade_id = &"purple_maelstrom"

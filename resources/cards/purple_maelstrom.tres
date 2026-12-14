@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"purple_maelstrom"
 display_name = "Фиолетовый водоворот"
-description = "4+ фиолетовых в группе: +2 заряда рычага."
+description = "4+ фиолетовых в группе: +2 к множителю и +2 заряда рычага."
 color = 4
 tier = 1
 effect_type = &"restore_charge"
 effect_value = 2
+chips_bonus = 0
+mult_bonus = 2
 icon = ""
 upgrade_id = &""

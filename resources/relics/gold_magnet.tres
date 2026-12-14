@@ -8,6 +8,6 @@ id = &"gold_magnet"
 display_name = "Золотой магнит"
 description = "Золото за этаж увеличивается на 25%."
 rarity = 1
-effect_type = 2
+effect_type = 1
 effect_value = 25
 icon = ""

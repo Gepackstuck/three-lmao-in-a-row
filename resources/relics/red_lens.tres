@@ -8,6 +8,6 @@ id = &"red_lens"
 display_name = "Красная линза"
 description = "Карты красного цвета срабатывают дважды."
 rarity = 3
-effect_type = 5
+effect_type = 4
 effect_value = 0
 icon = ""

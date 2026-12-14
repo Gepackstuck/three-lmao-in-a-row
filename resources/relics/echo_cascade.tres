@@ -8,6 +8,6 @@ id = &"echo_cascade"
 display_name = "Эхо каскада"
 description = "Каждый каскад глубиной 2+ даёт +1 заряд рычага."
 rarity = 2
-effect_type = 3
+effect_type = 2
 effect_value = 1
 icon = ""

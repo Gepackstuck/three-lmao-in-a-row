@@ -2,7 +2,6 @@ extends SceneTree
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
 const SHOP_SCENE: PackedScene = preload("res://scenes/ui/shop_screen.tscn")
-const EVENT_SCENE: PackedScene = preload("res://scenes/ui/event_screen.tscn")
 const MAX_IDLE_WAIT_SECONDS := 10.0
 const TEST_META_PATH := "user://meta_smoke_test.save"
 
@@ -32,8 +31,8 @@ func _run() -> void:
 	var hud: Hud = main.get_node("HUD")
 	var reward_screen: RewardScreen = main.get_node("RewardScreen")
 	var death_screen: DeathScreen = main.get_node("DeathScreen")
-	var journal_screen: RuleJournal = main.get_node("RuleJournal")
 	var tutorial_screen: TutorialScreen = main.get_node("TutorialScreen")
+	var shop_screen: ShopScreen = main.get_node("ShopScreen")
 	var grid: GridManager = main.get_grid()
 	var gravity: GravityController = main.get_gravity()
 	var rotate_button: Button = hud.find_child("RotateButton", true, false)
@@ -53,21 +52,20 @@ func _run() -> void:
 	_check(grid.get_empty_cells().is_empty(), "initial floor grid is full")
 	_check(grid.width == 8 and grid.height == 8, "initial floor grid is 8x8")
 	_check(board_visual.get_piece_count() == grid.width * grid.height, "board visual matches grid pieces")
-	_check(hud._card_rows.size() == 3, "HUD deck panel shows starter cards")
-	_check(not hud._rules_label.text.is_empty(), "HUD shows floor rules")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), "initial grid has no matches")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), "initial grid is playable")
 	_check(gravity.current_dir == GravityController.Direction.DOWN, "gravity starts DOWN")
 	_check(gravity.charges == 3, "gravity starts with 3 charges")
 	_check(rotate_button != null and not rotate_button.disabled, "rotate button is enabled")
-	_check(direction_label.text == "ВНИЗ", "HUD shows DOWN direction")
+	_check(direction_label.text == "ВНИЗ", "HUD shows screen-down gravity")
 	_check(board_visual.find_child("GravityArrow", true, false) == null, "3D gravity arrow is removed from rotating table")
+	_check(hud._card_rows.size() == 3, "HUD deck panel shows starter cards")
+	_check(not hud._rules_label.text.is_empty(), "HUD shows floor rules")
+	_check(hud._formula_label.text.length() > 0, "HUD shows score formula line")
 	_check(run_manager.get_run_state() != null, "run state is initialized")
 	_check(run_manager.get_run_state().floor_number == 1, "run starts on floor 1")
 	_check(run_manager.get_target_score() > 0, "floor has a score target")
 	_check(run_manager.get_turn_limit() > 0, "floor has a turn limit")
-	_check(main._shards != null and main._shards.available_shards.size() >= 1, "floor grants an available shard")
-	_check(main._mutations != null, "mutation manager is initialized")
 
 	var all_cells_roundtrip := true
 	for y in grid.height:
@@ -105,12 +103,23 @@ func _run() -> void:
 	var swap := _find_available_swap(grid)
 	_check(swap.size() == 2, "initial board has an available swap")
 	if swap.size() == 2:
+		main._on_drag_started(swap[0])
+		var preview_target := BoardVisual.cell_to_world(swap[1], Vector2i(grid.width, grid.height), BoardVisual.BOARD_PICK_Y)
+		main._on_drag_moved(preview_target)
+		await process_frame
+		_check(hud._preview_panel.visible, "drag preview shows projected score")
+		_check(hud._preview_label.text.begins_with("ПРЕДПРОСМОТР"), "drag preview label has score formula")
+		main._on_drag_cancelled()
+		await create_timer(0.35).timeout
+		_check(not hud._preview_panel.visible, "drag preview hides after cancel")
 		board_input.swap_requested.emit(swap[0], swap[1])
 		await _wait_until_idle(main)
 		await process_frame
 		_check(grid.to_rows() != initial_rows, "successful swap changes the board")
 		_check(run_manager.get_turns_used() == 1, "successful swap consumes one turn")
 		_check(run_manager.get_floor_score() > 0, "successful swap adds score")
+		_check(hud._formula_label.text.contains("="), "score formula is shown after match")
+		_check(grid.to_rows().size() == 8 and main._run_state.deck.size() == 3, "deck does not grow automatically")
 		_check_board_stable(grid, board_visual, "after swap cascade")
 		main._request_undo()
 		await process_frame
@@ -121,22 +130,23 @@ func _run() -> void:
 		_check(board_visual.get_piece_count() == 64, "undo restores visuals")
 		_check(not main.is_resolving_animation(), "undo leaves board interactive")
 
-	var hp_before_timeout: int = run_manager.get_run_state().hp
-	main._timer_remaining = 0.05
-	await create_timer(0.35).timeout
-	_check(run_manager.get_run_state().hp < hp_before_timeout, "turn timer timeout damages the player")
-	_check(main._timer_remaining > 1.0, "turn timer resets after timeout")
-
 	var before_rotation := grid.to_rows()
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
-	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 	_check(grid.to_rows() != before_rotation, "lever sweep changes the board")
 	_check(gravity.current_dir == GravityController.Direction.RIGHT, "first rotation points RIGHT")
 	_check(gravity.charges == 2, "first rotation spends one charge")
 	_check(direction_label.text == "ВНИЗ", "HUD gravity stays screen-down")
 	_check(hud._gravity_indicator.get_turn_steps() == 1, "HUD gravity dial shows one table turn")
 	_check(absf(board_visual.get_table_yaw() + PI * 0.5) < 0.01, "table rotates 90 degrees clockwise on lever pull")
+	_check(main._lever_uses_left == 0, "floor lever pull cap is enforced")
+	_check(rotate_button.disabled, "rotate button is disabled after the floor lever pull")
+	var direction_before_second_press := gravity.current_dir
+	var turns_before_second_press: int = run_manager.get_turns_used()
+	rotate_button.pressed.emit()
+	await process_frame
+	_check(gravity.current_dir == direction_before_second_press, "second lever press on the same floor is ignored")
+	_check(run_manager.get_turns_used() == turns_before_second_press, "blocked lever press does not spend a turn")
 	var rotated_roundtrip := true
 	for y in grid.height:
 		for x in grid.width:
@@ -148,38 +158,6 @@ func _run() -> void:
 	_check(rotated_roundtrip, "camera reprojection maps all cells after table rotation")
 	_check_board_stable(grid, board_visual, "after first rotation")
 
-	if main._shards != null and not main._shards.available_shards.is_empty():
-		var shard_id: StringName = main._shards.available_shards[0].id
-		var available_before := main._shards.available_shards.size()
-		main._on_shard_activate_requested(shard_id)
-		await _wait_until_idle(main)
-		_check(main._shards.active_shards.size() == 1, "shard activation adds an active shard")
-		_check(main._shards.available_shards.size() == available_before - 1, "shard activation consumes available shard")
-		_check_board_stable(grid, board_visual, "after shard activation")
-
-	hud.journal_requested.emit()
-	await process_frame
-	_check(journal_screen.visible, "journal opens from HUD")
-	journal_screen.closed.emit()
-	await process_frame
-	_check(not journal_screen.visible, "journal closes")
-
-	hud.tutorial_requested.emit()
-	await process_frame
-	_check(tutorial_screen.is_open(), "tutorial reopens from HUD")
-	tutorial_screen.close()
-	await process_frame
-	_check(not tutorial_screen.is_open(), "tutorial closes after reopening")
-
-	var direction_before_second_press := gravity.current_dir
-	var turns_before_second_press: int = run_manager.get_turns_used()
-	rotate_button.pressed.emit()
-	await process_frame
-	_check(rotate_button.disabled, "rotate button is disabled after the floor lever pull")
-	_check(gravity.current_dir == direction_before_second_press, "second lever press on the same floor is ignored")
-	_check(run_manager.get_turns_used() == turns_before_second_press, "blocked lever press does not spend a turn")
-	_check(main._lever_uses_left == 0, "floor lever pull cap is enforced")
-
 	run_manager.add_score(run_manager.get_target_score())
 	run_manager.finish_turn()
 	await process_frame
@@ -187,24 +165,42 @@ func _run() -> void:
 	await process_frame
 	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
 	_check(reward_screen.visible, "reward screen opens after floor clear")
-
+	if reward_screen.visible:
+		_check(reward_screen._options_row.get_child_count() == 3, "reward screen renders three cards")
+		var safe_count := 0
+		for offer in run_manager.get_current_floor().reward_options:
+			if offer.is_safe():
+				safe_count += 1
+		_check(safe_count == 0, "rewards are build choices without filler safe options")
+	if run_manager.get_run_state() != null:
+		run_manager.get_run_state().add_gold(100)
 	reward_screen.reward_chosen.emit(0)
 	await process_frame
 	await process_frame
-	await process_frame
-	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 2, "choosing a reward advances to floor 2")
 	_check(not reward_screen.visible, "reward screen closes after choice")
+	_check(shop_screen.visible, "shop opens after choosing reward")
+	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
+	var gold_before_buy: int = run_manager.get_run_state().gold
+	shop_screen.buy_requested.emit(0)
+	await process_frame
+	_check(run_manager.get_run_state().gold < gold_before_buy, "buying a shop offer spends gold")
+	_check(shop_screen._offers_row.get_child_count() == 2, "bought offer disappears from shop")
+	shop_screen.continue_requested.emit()
+	await process_frame
+	await process_frame
+	await process_frame
+	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 2, "shop continue advances to floor 2")
+	_check(not shop_screen.visible, "shop closes after continue")
 	if run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE:
 		_check_board_stable(main.get_grid(), board_visual, "floor 2 board")
 		_check(main._lever_uses_left == main._lever_uses_max and main._lever_uses_left > 0, "new floor resets lever pulls")
 		var floor_two_gravity: GravityController = main.get_gravity()
 		var floor_two_direction := floor_two_gravity.current_dir
-		var floor_two_charges: int = floor_two_gravity.charges
+		var expected_yaw := BoardVisual.table_yaw_for_gravity(floor_two_direction)
+		_check(absf(board_visual.get_table_yaw() - expected_yaw) < 0.01, "new floor aligns table with initial gravity")
 		rotate_button.pressed.emit()
 		await _wait_until_idle(main)
-		await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 		_check(floor_two_gravity.current_dir != floor_two_direction, "lever works again on the next floor")
-		_check(floor_two_gravity.charges == floor_two_charges - 1, "floor 2 lever spends one charge")
 		_check(rotate_button.disabled, "floor 2 lever disables after its single pull")
 		_check_board_stable(main.get_grid(), board_visual, "after floor 2 rotation")
 
@@ -225,7 +221,6 @@ func _run() -> void:
 	_check(not tutorial_screen.is_open(), "tutorial does not reopen on later runs")
 	_check(run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE, "new run starts on floor 1")
 	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 1, "new run has clean floor number")
-	_check(run_manager.get_run_state().hp == run_manager.get_run_state().max_hp, "new run restores HP")
 	_check(run_manager.get_turns_used() == 0 and run_manager.get_floor_score() == 0, "new run resets floor progress")
 	_check(main.get_grid().get_empty_cells().is_empty(), "new run builds a full board")
 	_check(meta.runs_played == 1, "meta progression persists across runs")
@@ -236,24 +231,19 @@ func _run() -> void:
 	root.add_child(shop)
 	await process_frame
 	shop.show_shop([{
-		"id": &"red_orb",
+		"kind": "КАРТА",
 		"name": "Красный шар",
-		"description": "Тройка красных: +15 очков.",
-		"count": 2,
-		"can_burn": true,
-		"can_merge": true,
-	}], 20)
+		"description": "Тройка красных: +2 к множителю.",
+		"badges": "+2 МНОЖ",
+		"synergy": "СИНЕРГИЯ: В КОЛОДЕ УЖЕ 1 КРАСНЫЕ",
+		"accent": Color(1.0, 0.5, 0.6, 1.0),
+		"price": 12,
+		"can_buy": true,
+	}], 20, true, "ТВОЯ КОЛОДА: КРАСНЫЕ 1", 5)
 	_check(shop.visible, "shop screen shows")
-	_check(shop._cards_box.get_child_count() == 1, "shop screen renders card rows")
+	_check(shop._offers_row.get_child_count() == 1, "shop screen renders offers")
+	_check(not shop._reroll_button.disabled, "shop reroll can be enabled")
 	shop.queue_free()
-	await process_frame
-	var event_screen: EventScreen = EVENT_SCENE.instantiate()
-	root.add_child(event_screen)
-	await process_frame
-	event_screen.show_event("СЛУЧАЙ", "ТЕКСТ", ["РАЗ", "ДВА"])
-	_check(event_screen.visible, "event screen shows")
-	_check(event_screen._choices_box.get_child_count() == 2, "event screen renders choices")
-	event_screen.queue_free()
 	await process_frame
 	_remove_test_meta()
 	_print_result()

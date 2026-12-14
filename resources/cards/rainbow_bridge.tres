@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"rainbow_bridge"
 display_name = "Радужный мост"
-description = "5+ в группе или сложная форма: активирует эффекты всех остальных карт колоды."
+description = "5+ или сложная форма: активирует все карты колоды (их чипы и множитель)."
 color = -2
 tier = 2
 effect_type = &"activate_all"
 effect_value = 1
+chips_bonus = 0
+mult_bonus = 0
 icon = ""
 upgrade_id = &""

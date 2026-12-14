@@ -8,7 +8,7 @@ signal journal_requested
 signal undo_requested
 signal tutorial_requested
 
-const TOAST_HOLD_SECONDS := 1.9
+const TOAST_HOLD_SECONDS := 2.2
 const TOAST_FADE_SECONDS := 0.35
 const CHARGES_EMPTY_COLOR := Color(1.0, 0.4, 0.45)
 const CHARGES_DEFAULT_COLOR := Color(0.97, 0.78, 0.42)
@@ -28,28 +28,25 @@ const COLOR_RED := Color(1.0, 0.52, 0.56, 1.0)
 
 var _toast_tween: Tween
 var _score_pulse_tween: Tween
+var _preview_tween: Tween
 var _last_score: int = -1
 var _run_panel: PanelContainer
-var _hp_label: Label
 var _gold_label: Label
 var _floor_label: Label
 var _score_label: Label
 var _turns_label: Label
-var _timer_label: Label
+var _formula_label: Label
 var _rules_panel: PanelContainer
 var _rules_label: Label
-var _shard_panel: PanelContainer
-var _shard_list: VBoxContainer
-var _active_shard_list: VBoxContainer
-var _stack_button: Button
 var _side_panel: PanelContainer
 var _deck_header_label: Label
 var _deck_content: VBoxContainer
 var _card_rows: Dictionary = {}
 var _card_pulse_tweens: Dictionary = {}
-var _journal_button: Button
 var _undo_button: Button
 var _tutorial_button: Button
+var _preview_panel: PanelContainer
+var _preview_label: Label
 
 
 func _ready() -> void:
@@ -108,7 +105,7 @@ func _rotate_tooltip(
 		return "Заряды рычага закончились"
 	if free_rotations > 0:
 		return "Бесплатных поворотов: %d, заряды не тратятся" % free_rotations
-	return "Повернуть гравитацию на 90 градусов. Заряды: %d / %d" % [charges, max_charges]
+	return "Повернуть стол на 90 градусов. Заряды: %d / %d" % [charges, max_charges]
 
 
 func update_run(
@@ -119,8 +116,6 @@ func update_run(
 ) -> void:
 	if _run_panel == null or run_state == null:
 		return
-	_hp_label.text = "HP %d/%d" % [run_state.hp, run_state.max_hp]
-	_hp_label.add_theme_color_override("font_color", Color(0.92, 0.76, 0.86, 1.0) if run_state.hp > run_state.max_hp / 3 else COLOR_RED)
 	_gold_label.text = "ЗОЛОТО %d" % run_state.gold
 	_floor_label.text = "ЭТАЖ %d/%d %s" % [floor_number, max_floors, floor_type_label]
 
@@ -128,7 +123,7 @@ func update_run(
 func update_score(score: int, target_score: int) -> void:
 	if _score_label == null:
 		return
-	_score_label.text = "ОЧКИ %d/%d" % [score, target_score]
+	_score_label.text = "ОЧКИ %d / %d" % [score, target_score]
 	_score_label.add_theme_color_override("font_color", COLOR_YELLOW)
 	if score >= target_score:
 		_score_label.add_theme_color_override("font_color", COLOR_GREEN)
@@ -136,9 +131,9 @@ func update_score(score: int, target_score: int) -> void:
 		_last_score = score
 		if _score_pulse_tween != null and _score_pulse_tween.is_valid():
 			_score_pulse_tween.kill()
-		_score_label.modulate = Color(1.35, 1.25, 0.95, 1.0)
+		_score_label.modulate = Color(1.4, 1.3, 0.95, 1.0)
 		_score_pulse_tween = create_tween()
-		_score_pulse_tween.tween_property(_score_label, "modulate", Color.WHITE, 0.28) \
+		_score_pulse_tween.tween_property(_score_label, "modulate", Color.WHITE, 0.3) \
 			.set_trans(Tween.TRANS_BACK) \
 			.set_ease(Tween.EASE_OUT)
 
@@ -148,18 +143,60 @@ func update_turns(turns_used: int, turn_limit: int) -> void:
 		return
 	var turns_left := maxi(turn_limit - turns_used, 0)
 	_turns_label.text = "ХОДЫ %d/%d" % [turns_left, turn_limit]
-	_turns_label.add_theme_color_override("font_color", COLOR_RED if turns_used >= turn_limit else COLOR_WHITE)
+	_turns_label.add_theme_color_override("font_color", COLOR_RED if turns_left <= 0 else COLOR_WHITE)
 
 
-func update_timer(seconds_left: float, running: bool) -> void:
-	if _timer_label == null:
+func update_timer(_seconds_left: float, _running: bool) -> void:
+	pass
+
+
+func show_formula(chips: int, mult: int, score: int, card_count: int = 0) -> void:
+	if _formula_label == null:
 		return
-	_timer_label.text = "ВРЕМЯ %.1f" % maxf(seconds_left, 0.0)
-	if seconds_left <= 5.0 and running:
-		_timer_label.add_theme_color_override("font_color", COLOR_RED)
+	if score <= 0:
+		_formula_label.text = "НЕТ ОЧКОВ ЗА МАТЧ"
 	else:
-		_timer_label.add_theme_color_override("font_color", COLOR_CYAN)
-	_timer_label.modulate.a = 1.0 if running else 0.55
+		var card_note := ""
+		if card_count > 0:
+			card_note = "  |  КАРТ: %d" % card_count
+		_formula_label.text = "ХОД: %d ЧИПОВ x %d МНОЖ = %d%s" % [chips, mult, score, card_note]
+	_formula_label.add_theme_color_override("font_color", COLOR_CYAN)
+	if _formula_tween_active():
+		pass
+
+
+func _formula_tween_active() -> bool:
+	return false
+
+
+func show_score_preview(
+	chips: int,
+	mult: int,
+	score: int,
+	card_count: int = 0,
+	match_count: int = 1
+) -> void:
+	if _preview_panel == null:
+		return
+	var card_note := ""
+	if card_count > 0:
+		card_note = "  КАРТ: %d" % card_count
+	if match_count > 1:
+		_preview_label.text = "ПРЕДПРОСМОТР: +%d ОЧКОВ  (%d МАТЧА)%s" % [score, match_count, card_note]
+	else:
+		_preview_label.text = "ПРЕДПРОСМОТР: %d x %d = %d%s" % [chips, mult, score, card_note]
+	_preview_label.add_theme_color_override("font_color", COLOR_GREEN if score > 0 else COLOR_RED)
+	_preview_panel.visible = true
+	if _preview_tween != null and _preview_tween.is_valid():
+		_preview_tween.kill()
+	_preview_panel.modulate = Color(1.15, 1.1, 1.0, 1.0)
+	_preview_tween = create_tween()
+	_preview_tween.tween_property(_preview_panel, "modulate", Color.WHITE, 0.18)
+
+
+func hide_score_preview() -> void:
+	if _preview_panel != null:
+		_preview_panel.visible = false
 
 
 func update_floor_rules(
@@ -177,7 +214,7 @@ func update_floor_rules(
 		lines.append(line.to_upper())
 	if lines.is_empty():
 		lines.append("БЕЗ ОСОБЫХ ПРАВИЛ")
-	_rules_label.text = "\n".join(lines)
+	_rules_label.text = "\n\n".join(lines)
 
 
 func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> void:
@@ -212,6 +249,18 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> v
 		_deck_content.add_child(_build_relic_row(relic))
 
 
+func update_shards(
+	_available: Array[Dictionary],
+	_active: Array[Dictionary],
+	_interactive: bool
+) -> void:
+	pass
+
+
+func update_relics(relic_names: Array[String]) -> void:
+	pass
+
+
 func pulse_cards(card_ids: Array[StringName]) -> void:
 	for card_id in card_ids:
 		if not _card_rows.has(card_id):
@@ -230,44 +279,6 @@ func pulse_cards(card_ids: Array[StringName]) -> void:
 			.set_trans(Tween.TRANS_QUAD) \
 			.set_ease(Tween.EASE_OUT)
 		_card_pulse_tweens[card_id] = tween
-
-
-func update_shards(
-	available: Array[Dictionary],
-	active: Array[Dictionary],
-	interactive: bool
-) -> void:
-	if _shard_list == null:
-		return
-	for child in _shard_list.get_children():
-		_shard_list.remove_child(child)
-		child.queue_free()
-	for child in _active_shard_list.get_children():
-		_active_shard_list.remove_child(child)
-		child.queue_free()
-	for entry in available:
-		var shard_id := StringName(str(entry.get("id", "")))
-		var button := _make_small_button()
-		button.text = "%s (%d)" % [str(entry.get("name", "")).to_upper(), int(entry.get("turns", 1))]
-		button.tooltip_text = str(entry.get("description", ""))
-		button.disabled = not interactive
-		button.pressed.connect(_on_shard_button_pressed.bind(shard_id))
-		_shard_list.add_child(button)
-	if available.is_empty():
-		var empty_label := _make_label("НЕТ ОСКОЛКОВ", 16, COLOR_MUTED)
-		_shard_list.add_child(empty_label)
-	if _stack_button != null:
-		var free_slots := RuleShardManager.MAX_ACTIVE_SHARDS - active.size()
-		_stack_button.disabled = not interactive or available.size() < 2 or free_slots < 2
-		if available.size() > free_slots:
-			_stack_button.text = "СТЕК %d" % maxi(free_slots, 0)
-		else:
-			_stack_button.text = "СТЕК ВСЕ"
-	for entry in active:
-		var text := "%s x%d" % [str(entry.get("name", "")).to_upper(), int(entry.get("remaining", 0))]
-		_active_shard_list.add_child(_make_label(text, 16, COLOR_YELLOW))
-	if active.is_empty():
-		_active_shard_list.add_child(_make_label("-", 16, COLOR_MUTED))
 
 
 func update_undo_enabled(enabled: bool) -> void:
@@ -323,89 +334,57 @@ func _build_extra_panels() -> void:
 	_run_panel.name = "RunPanel"
 	_run_panel.anchor_left = 0.5
 	_run_panel.anchor_right = 0.5
-	_run_panel.offset_left = -276.0
-	_run_panel.offset_right = 276.0
-	_run_panel.offset_top = 10.0
-	_run_panel.offset_bottom = 104.0
-	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 12))
+	_run_panel.offset_left = -286.0
+	_run_panel.offset_right = 286.0
+	_run_panel.offset_top = 6.0
+	_run_panel.offset_bottom = 116.0
+	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 10))
 	add_child(_run_panel)
 	var run_box := VBoxContainer.new()
-	run_box.add_theme_constant_override("separation", 2)
+	run_box.add_theme_constant_override("separation", 0)
 	_run_panel.add_child(run_box)
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 14)
+	top_row.add_theme_constant_override("separation", 16)
 	run_box.add_child(top_row)
-	_hp_label = _make_label("HP 30/30", 18, COLOR_RED)
-	_gold_label = _make_label("ЗОЛОТО 0", 18, COLOR_YELLOW)
-	_floor_label = _make_label("ЭТАЖ 1/10", 18, COLOR_CYAN)
-	top_row.add_child(_hp_label)
-	top_row.add_child(_gold_label)
+	_floor_label = _make_label("ЭТАЖ 1/12", 16, COLOR_CYAN)
 	top_row.add_child(_floor_label)
-	var bottom_row := HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 14)
-	run_box.add_child(bottom_row)
-	_score_label = _make_label("ОЧКИ 0/140", 28, COLOR_YELLOW)
-	_turns_label = _make_label("ХОДЫ 4/4", 18, COLOR_WHITE)
-	_timer_label = _make_label("ВРЕМЯ 15.0", 18, COLOR_CYAN)
-	bottom_row.add_child(_score_label)
-	bottom_row.add_child(_turns_label)
-	bottom_row.add_child(_timer_label)
+	var top_spacer := Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(top_spacer)
+	_gold_label = _make_label("ЗОЛОТО 0", 16, COLOR_YELLOW)
+	top_row.add_child(_gold_label)
+	_turns_label = _make_label("ХОДЫ 4/4", 16, COLOR_WHITE)
+	top_row.add_child(_turns_label)
+	_score_label = _make_label("ОЧКИ 0 / 130", 28, COLOR_YELLOW)
+	_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run_box.add_child(_score_label)
+	_formula_label = _make_label("СОБЕРИ 3+ ФИШКИ РЯДОМ", 15, COLOR_CYAN)
+	_formula_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	run_box.add_child(_formula_label)
 
 	_rules_panel = PanelContainer.new()
 	_rules_panel.name = "RulesPanel"
 	_rules_panel.offset_left = 24.0
 	_rules_panel.offset_right = 288.0
 	_rules_panel.offset_top = 122.0
-	_rules_panel.offset_bottom = 230.0
-	_rules_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_CYAN, 14, 10))
+	_rules_panel.offset_bottom = 512.0
+	_rules_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_CYAN, 14, 12))
 	add_child(_rules_panel)
 	var rules_box := VBoxContainer.new()
-	rules_box.add_theme_constant_override("separation", 2)
+	rules_box.add_theme_constant_override("separation", 6)
 	_rules_panel.add_child(rules_box)
-	rules_box.add_child(_make_label("ПРАВИЛА ЭТАЖА", 16, COLOR_CYAN))
+	rules_box.add_child(_make_label("ПРАВИЛА ЭТАЖА", 18, COLOR_CYAN))
 	var rules_scroll := ScrollContainer.new()
 	rules_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rules_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rules_box.add_child(rules_scroll)
-	_rules_label = _make_label("", 13, COLOR_WHITE)
+	_rules_label = _make_label("", 15, COLOR_WHITE)
 	_rules_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rules_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rules_scroll.add_child(_rules_label)
-
-	_shard_panel = PanelContainer.new()
-	_shard_panel.name = "ShardPanel"
-	_shard_panel.offset_left = 24.0
-	_shard_panel.offset_right = 288.0
-	_shard_panel.offset_top = 242.0
-	_shard_panel.offset_bottom = 512.0
-	_shard_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.9, 0.55, 0.78), 14, 10))
-	add_child(_shard_panel)
-	var shard_box := VBoxContainer.new()
-	shard_box.add_theme_constant_override("separation", 4)
-	_shard_panel.add_child(shard_box)
-	shard_box.add_child(_make_label("ОСКОЛКИ", 16, COLOR_PINK))
-	var shard_scroll := ScrollContainer.new()
-	shard_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	shard_scroll.custom_minimum_size = Vector2(0.0, 56.0)
-	shard_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	shard_box.add_child(shard_scroll)
-	_shard_list = VBoxContainer.new()
-	_shard_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shard_list.add_theme_constant_override("separation", 3)
-	shard_scroll.add_child(_shard_list)
-	_stack_button = _make_small_button()
-	_stack_button.text = "СТЕК ВСЕ"
-	_stack_button.pressed.connect(_on_stack_pressed)
-	shard_box.add_child(_stack_button)
-	shard_box.add_child(_make_label("АКТИВНЫЕ", 15, COLOR_CYAN))
-	var active_scroll := ScrollContainer.new()
-	active_scroll.custom_minimum_size = Vector2(0.0, 40.0)
-	active_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	shard_box.add_child(active_scroll)
-	_active_shard_list = VBoxContainer.new()
-	_active_shard_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_active_shard_list.add_theme_constant_override("separation", 2)
-	active_scroll.add_child(_active_shard_list)
+	var hint := _make_label("ТЯНИ ФИШКУ - УВИДИШЬ ПРЕДПРОСМОТР ОЧКОВ", 12, COLOR_MUTED)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rules_box.add_child(hint)
 
 	_side_panel = PanelContainer.new()
 	_side_panel.name = "SidePanel"
@@ -420,12 +399,12 @@ func _build_extra_panels() -> void:
 	var side_box := VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 4)
 	_side_panel.add_child(side_box)
-	_deck_header_label = _make_label("КОЛОДА (0)", 16, COLOR_YELLOW)
+	_deck_header_label = _make_label("КОЛОДА (0)", 18, COLOR_YELLOW)
 	side_box.add_child(_deck_header_label)
-	side_box.add_child(_make_label("КАРТЫ СРАБАТЫВАЮТ НА СВОЙ ЦВЕТ", 11, COLOR_MUTED))
+	side_box.add_child(_make_label("КАРТЫ РАБОТАЮТ НА СВОЙ ЦВЕТ", 12, COLOR_MUTED))
 	var deck_scroll := ScrollContainer.new()
 	deck_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	deck_scroll.custom_minimum_size = Vector2(0.0, 120.0)
+	deck_scroll.custom_minimum_size = Vector2(0.0, 140.0)
 	deck_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	side_box.add_child(deck_scroll)
 	_deck_content = VBoxContainer.new()
@@ -436,15 +415,30 @@ func _build_extra_panels() -> void:
 	_tutorial_button.text = "ОБУЧЕНИЕ (H)"
 	_tutorial_button.pressed.connect(_on_tutorial_pressed)
 	side_box.add_child(_tutorial_button)
-	_journal_button = _make_small_button()
-	_journal_button.text = "ЖУРНАЛ (J)"
-	_journal_button.pressed.connect(_on_journal_pressed)
-	side_box.add_child(_journal_button)
 	_undo_button = _make_small_button()
 	_undo_button.text = "ОТМЕНА (Z)"
 	_undo_button.pressed.connect(_on_undo_pressed)
 	_undo_button.disabled = true
 	side_box.add_child(_undo_button)
+
+	_preview_panel = PanelContainer.new()
+	_preview_panel.name = "PreviewPanel"
+	_preview_panel.anchor_left = 0.5
+	_preview_panel.anchor_right = 0.5
+	_preview_panel.anchor_top = 1.0
+	_preview_panel.anchor_bottom = 1.0
+	_preview_panel.offset_left = -250.0
+	_preview_panel.offset_right = 250.0
+	_preview_panel.offset_top = -172.0
+	_preview_panel.offset_bottom = -122.0
+	_preview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_GREEN, 12, 8))
+	_preview_panel.visible = false
+	add_child(_preview_panel)
+	_preview_label = _make_label("", 19, COLOR_GREEN)
+	_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_preview_panel.add_child(_preview_label)
 
 
 func _build_card_row(card: CardResource, count: int) -> PanelContainer:
@@ -456,9 +450,18 @@ func _build_card_row(card: CardResource, count: int) -> PanelContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 0)
 	row.add_child(box)
-	var header := "%s x%d" % [card.display_name.to_upper(), count] if count > 1 else card.display_name.to_upper()
-	var name_label := _make_label(header, 14, accent)
-	box.add_child(name_label)
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 4)
+	box.add_child(header_row)
+	var title := card.display_name.to_upper()
+	if count > 1:
+		title += " x%d" % count
+	var name_label := _make_label(title, 14, accent)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(name_label)
+	var badges := _card_badges(card)
+	if not badges.is_empty():
+		header_row.add_child(_make_label(badges, 12, COLOR_CYAN))
 	var description := _make_label(card.description, 12, COLOR_WHITE)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(description)
@@ -474,6 +477,15 @@ func _build_relic_row(relic: RelicResource) -> VBoxContainer:
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(description)
 	return box
+
+
+static func _card_badges(card: CardResource) -> String:
+	var parts: Array[String] = []
+	if card.chips_bonus > 0:
+		parts.append("+%d ЧИП" % card.chips_bonus)
+	if card.mult_bonus > 0:
+		parts.append("+%d МНОЖ" % card.mult_bonus)
+	return " ".join(parts)
 
 
 func _make_card_row_style(accent: Color) -> StyleBoxFlat:

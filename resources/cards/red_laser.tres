@@ -6,10 +6,12 @@
 script = ExtResource("1_card")
 id = &"red_laser"
 display_name = "Красный лазер"
-description = "4+ красных в группе: +25 очков и очистка ряда матча."
+description = "4+ красных в группе: +4 к множителю и очистка ряда."
 color = 0
 tier = 1
 effect_type = &"laser_row"
-effect_value = 25
+effect_value = 0
+chips_bonus = 0
+mult_bonus = 4
 icon = ""
 upgrade_id = &""

@@ -13,44 +13,11 @@ func _make_rng(seed_value: int) -> RandomNumberGenerator:
 	return rng
 
 
-func test_reward_offer_safety_flags() -> void:
-	var gold := RewardOffer.new()
-	gold.type = RewardOffer.Type.GOLD
-	assert_true(gold.is_safe())
-	var heal := RewardOffer.new()
-	heal.type = RewardOffer.Type.UPGRADE
-	heal.id = RewardOffer.UPGRADE_HEAL_ID
-	assert_true(heal.is_safe())
-	var max_hp := RewardOffer.new()
-	max_hp.type = RewardOffer.Type.UPGRADE
-	max_hp.id = RewardOffer.UPGRADE_MAX_HP_ID
-	assert_true(max_hp.is_safe())
-	var charge := RewardOffer.new()
-	charge.type = RewardOffer.Type.UPGRADE
-	charge.id = RewardOffer.UPGRADE_GRAVITY_CHARGE_ID
-	assert_false(charge.is_safe())
-	var card := RewardOffer.new()
-	card.type = RewardOffer.Type.CARD
-	card.id = &"red_orb"
-	assert_false(card.is_safe())
-	var relic := RewardOffer.new()
-	relic.type = RewardOffer.Type.RELIC
-	relic.id = &"charge_core"
-	assert_false(relic.is_safe())
-
-
-func test_generate_options_always_returns_three_with_safe_and_unique_ids() -> void:
+func test_generate_options_returns_three_unique_build_choices() -> void:
 	var table := RewardTable.new()
-	var floor_types: Array[FloorData.FloorType] = [
-		FloorData.FloorType.NORMAL,
-		FloorData.FloorType.ELITE,
-		FloorData.FloorType.BOSS,
-		FloorData.FloorType.SHOP,
-		FloorData.FloorType.EVENT,
-	]
-	for floor_type in floor_types:
+	for floor_type in [FloorData.FloorType.NORMAL, FloorData.FloorType.ELITE, FloorData.FloorType.BOSS]:
 		for floor_number in range(1, 13):
-			for seed_value in range(0, 25):
+			for seed_value in range(0, 20):
 				var offers := table.generate_options(
 					_make_rng(seed_value * 131 + floor_number),
 					floor_number,
@@ -58,25 +25,42 @@ func test_generate_options_always_returns_three_with_safe_and_unique_ids() -> vo
 					_fresh_state()
 				)
 				assert_equal(offers.size(), RewardTable.REWARD_OPTION_COUNT)
-				var safe_count := 0
 				var ids: Array[StringName] = []
+				var has_build_choice := false
 				for offer in offers:
-					if offer.is_safe():
-						safe_count += 1
 					assert_false(offer.id == &"")
 					assert_false(ids.has(offer.id))
 					ids.append(offer.id)
-				assert_true(safe_count >= 1, "Reward options must include a safe option.")
+					if offer.type == RewardOffer.Type.CARD or offer.type == RewardOffer.Type.UPGRADE:
+						has_build_choice = true
+					assert_true(
+						offer.type == RewardOffer.Type.CARD
+						or offer.type == RewardOffer.Type.RELIC
+						or offer.type == RewardOffer.Type.UPGRADE
+					)
+				assert_true(has_build_choice, "Rewards must include a card or card upgrade.")
+				var first := offers[0]
+				assert_true(
+					first.type == RewardOffer.Type.UPGRADE
+					or (first.type == RewardOffer.Type.CARD
+						and _card_color(first.id) in [GridManager.PieceType.RED, GridManager.PieceType.BLUE, GridManager.PieceType.GREEN])
+				)
+
+
+func _card_color(card_id: StringName) -> int:
+	var card := CardCatalog.get_card(card_id)
+	if card == null:
+		return -1
+	return card.color
 
 
 func test_generate_options_is_deterministic() -> void:
 	var table := RewardTable.new()
-	var state_a := _fresh_state()
 	var offers_a := table.generate_options(
 		_make_rng(555),
 		3,
 		FloorData.FloorType.NORMAL,
-		state_a
+		_fresh_state()
 	)
 	var offers_b := table.generate_options(
 		_make_rng(555),
@@ -93,7 +77,7 @@ func test_boss_table_guarantees_relic_offer_when_available() -> void:
 	for seed_value in range(0, 30):
 		var offers := table.generate_options(
 			_make_rng(seed_value),
-			5,
+			4,
 			FloorData.FloorType.BOSS,
 			_fresh_state()
 		)
@@ -112,7 +96,7 @@ func test_owned_relics_are_not_offered() -> void:
 	for seed_value in range(0, 80):
 		var offers := table.generate_options(
 			_make_rng(seed_value),
-			10,
+			12,
 			FloorData.FloorType.BOSS,
 			state
 		)
@@ -127,10 +111,10 @@ func test_upgrade_card_offer_targets_card_in_deck() -> void:
 	var table := RewardTable.new()
 	var state := _fresh_state()
 	var found_upgrade := false
-	for seed_value in range(0, 150):
+	for seed_value in range(0, 60):
 		var offers := table.generate_options(
 			_make_rng(seed_value),
-			10,
+			3,
 			FloorData.FloorType.NORMAL,
 			state
 		)
@@ -141,63 +125,6 @@ func test_upgrade_card_offer_targets_card_in_deck() -> void:
 				assert_equal(offer.payload["to"], &"red_laser")
 				assert_true(offer.description.contains("Красный шар"))
 	assert_true(found_upgrade, "Upgrade-card offer should appear when deck has an upgradeable card.")
-
-
-func test_gold_value_scales_with_floor_and_boss_type() -> void:
-	var table := RewardTable.new()
-	var normal_low := _find_gold_offer(table, 1, FloorData.FloorType.NORMAL)
-	var normal_high := _find_gold_offer(table, 4, FloorData.FloorType.NORMAL)
-	var boss := _find_gold_offer(table, 5, FloorData.FloorType.BOSS)
-	assert_true(normal_low != null and normal_high != null and boss != null)
-	if normal_low != null and normal_high != null and boss != null:
-		assert_true(normal_high.value > normal_low.value)
-		assert_true(boss.value > normal_high.value)
-
-
-func _find_gold_offer(
-	table: RewardTable,
-	floor_number: int,
-	floor_type: FloorData.FloorType
-) -> RewardOffer:
-	for seed_value in range(0, 120):
-		var offers := table.generate_options(
-			_make_rng(seed_value),
-			floor_number,
-			floor_type,
-			_fresh_state()
-		)
-		for offer in offers:
-			if offer.type == RewardOffer.Type.GOLD:
-				return offer
-	return null
-
-
-func test_shard_offer_is_never_safe() -> void:
-	var offer := RewardOffer.new()
-	offer.type = RewardOffer.Type.SHARD
-	offer.id = &"shard_score_lens"
-	assert_false(offer.is_safe())
-	var table := RewardTable.new()
-	var found_shard := false
-	for seed_value in range(0, 60):
-		var offers := table.generate_options(_make_rng(seed_value), 2, FloorData.FloorType.NORMAL, _fresh_state())
-		for item in offers:
-			if item.type == RewardOffer.Type.SHARD:
-				found_shard = true
-				assert_false(item.is_safe())
-				assert_true(item.payload.has("shard_id"))
-	assert_true(found_shard)
-
-
-func test_unlocked_cards_filter_card_offers_when_set() -> void:
-	var table := RewardTable.new()
-	var state := _fresh_state()
-	state.unlocked_cards = [&"red_orb", &"blue_ice", &"green_growth"]
-	for seed_value in range(0, 80):
-		var offers := table.generate_options(_make_rng(seed_value), 8, FloorData.FloorType.NORMAL, state)
-		for offer in offers:
-			if offer.type == RewardOffer.Type.CARD:
-				assert_true(state.unlocked_cards.has(offer.id))
 
 
 func test_shop_options_are_purchasable_and_prices_scale() -> void:

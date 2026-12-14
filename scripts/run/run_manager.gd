@@ -159,6 +159,13 @@ func finish_turn() -> void:
 		apply_timeout_damage()
 
 
+func grant_extra_turns(amount: int) -> void:
+	if _run_state == null or amount <= 0 or not _is_floor_phase():
+		return
+	turn_limit_value += amount
+	turns_changed.emit(turns_used, turn_limit_value)
+
+
 func apply_timeout_damage() -> int:
 	if _run_state == null or _phase == RunPhase.IDLE or _phase == RunPhase.RUN_OVER:
 		return 0

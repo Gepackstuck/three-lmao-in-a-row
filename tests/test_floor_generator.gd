@@ -77,6 +77,7 @@ func test_modifiers_respect_count_and_compatibility_rules() -> void:
 			var size_modifiers := 0
 			var has_free_rotation := false
 			var has_charge_bonus := false
+			var bane_modifiers := 0
 			for modifier in data.modifiers:
 				assert_false(ids.has(modifier.id))
 				ids.append(modifier.id)
@@ -92,9 +93,12 @@ func test_modifiers_respect_count_and_compatibility_rules() -> void:
 						has_free_rotation = true
 					FloorModifier.EffectType.CASCADE_CHARGE_BONUS:
 						has_charge_bonus = true
+					FloorModifier.EffectType.BANE_COLOR:
+						bane_modifiers += 1
 			assert_true(direction_modifiers <= 1)
 			assert_true(goal_modifiers <= 1)
 			assert_true(size_modifiers <= 1)
+			assert_true(bane_modifiers <= 1)
 			assert_false(has_free_rotation and has_charge_bonus)
 			var size_modifier := data.get_modifier(FloorModifier.EffectType.BOARD_SIZE)
 			if size_modifier == null:
@@ -115,27 +119,29 @@ func test_floor_type_weights_follow_floor_number() -> void:
 			generator.generate(seed_value, 1, _fresh_state()).floor_type,
 			FloorData.FloorType.NORMAL
 		)
-		for boss_floor in [5, 10, 15]:
+		for boss_floor in [4, 8, 12, 16]:
 			assert_equal(
 				generator.generate(seed_value, boss_floor, _fresh_state()).floor_type,
 				FloorData.FloorType.BOSS
 			)
-		for floor_number in [2, 3, 4, 6, 7, 8, 9]:
+		for floor_number in [2, 3, 5, 6, 7, 9, 10, 11]:
 			var floor_type := generator.generate(seed_value, floor_number, _fresh_state()).floor_type
 			assert_false(floor_type == FloorData.FloorType.BOSS)
+			assert_false(floor_type == FloorData.FloorType.SHOP)
+			assert_false(floor_type == FloorData.FloorType.EVENT)
 
 
-func test_reward_options_are_three_with_safe_option() -> void:
+func test_reward_options_are_three_build_choices() -> void:
 	var generator := FloorGenerator.new()
 	for seed_value in TEST_SEEDS:
 		for floor_number in range(1, 13):
 			var data := generator.generate(seed_value, floor_number, _fresh_state())
 			assert_equal(data.reward_options.size(), RewardTable.REWARD_OPTION_COUNT)
-			var safe_count := 0
+			var has_card_or_upgrade := false
 			for offer in data.reward_options:
-				if offer.is_safe():
-					safe_count += 1
-			assert_true(safe_count >= 1)
+				if offer.type == RewardOffer.Type.CARD or offer.type == RewardOffer.Type.UPGRADE:
+					has_card_or_upgrade = true
+			assert_true(has_card_or_upgrade)
 
 
 func test_floor_data_helpers_and_create_grid() -> void:

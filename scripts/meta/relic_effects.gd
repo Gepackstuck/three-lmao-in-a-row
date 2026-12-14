@@ -116,6 +116,12 @@ static func cascade_charge_bonus(run_state: RunState) -> int:
 	)
 
 
+static func global_mult_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.GLOBAL_MULT_BONUS), 0)
+
+
 static func try_cheat_death(run_state: RunState) -> bool:
 	if run_state == null or run_state.cheat_death_used:
 		return false
@@ -132,10 +138,6 @@ static func _apply_effect(relic: RelicResource, run_state: RunState, on_acquire:
 			if on_acquire:
 				run_state.increase_max_gravity_charges(relic.effect_value)
 			return true
-		RelicResource.EffectType.MAX_HP:
-			if on_acquire:
-				run_state.increase_max_hp(relic.effect_value)
-			return true
 		RelicResource.EffectType.GOLD_BONUS_PERCENT:
 			return true
 		RelicResource.EffectType.CASCADE_CHARGE_BONUS:
@@ -147,5 +149,7 @@ static func _apply_effect(relic: RelicResource, run_state: RunState, on_acquire:
 		RelicResource.EffectType.CHEAT_DEATH:
 			return true
 		RelicResource.EffectType.RAINBOW_BRIDGE_DOUBLE:
+			return true
+		RelicResource.EffectType.GLOBAL_MULT_BONUS:
 			return true
 	return false

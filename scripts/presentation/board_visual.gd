@@ -1,6 +1,8 @@
 class_name BoardVisual
 extends Node3D
 
+signal drag_target_changed(from_cell: Vector2i, target_cell: Vector2i)
+
 const CELL_SIZE := 1.0
 const PIECE_REST_Y := 0.5
 const TILE_TOP_Y := 0.03
@@ -102,6 +104,7 @@ func begin_drag(cell: Vector2i) -> void:
 	if _grid.is_immovable(cell):
 		return
 	cancel_drag()
+	drag_target_changed.emit(INVALID_CELL, INVALID_CELL)
 	_drag_cell = cell
 	var piece: PieceVisual = _piece_nodes[cell]
 	_drag_piece = piece
@@ -153,6 +156,7 @@ func update_drag(world_position: Vector3) -> void:
 func end_drag(snap_back: bool) -> void:
 	if _drag_cell == INVALID_CELL:
 		return
+	var drag_from := _drag_cell
 	var piece := _drag_piece
 	var base := _drag_base_position
 	if _drag_neighbor != null:
@@ -167,11 +171,13 @@ func end_drag(snap_back: bool) -> void:
 	_drag_piece = null
 	_drag_target_cell = INVALID_CELL
 	_drag_target_marker.visible = false
+	drag_target_changed.emit(drag_from, INVALID_CELL)
 
 
 func cancel_drag() -> void:
 	if _drag_cell == INVALID_CELL:
 		return
+	var drag_from := _drag_cell
 	if _drag_neighbor != null:
 		_drag_neighbor.cancel_drag_pose(_drag_neighbor_base)
 		_drag_neighbor = null
@@ -182,6 +188,7 @@ func cancel_drag() -> void:
 	_drag_target_cell = INVALID_CELL
 	if _drag_target_marker != null:
 		_drag_target_marker.visible = false
+	drag_target_changed.emit(drag_from, INVALID_CELL)
 
 
 func update_piece_type(cell: Vector2i, piece_type: int) -> void:
@@ -488,6 +495,7 @@ func _set_drag_target(target: Vector2i) -> void:
 	_drag_target_cell = target
 	if target == INVALID_CELL:
 		_drag_target_marker.visible = false
+		drag_target_changed.emit(_drag_cell, INVALID_CELL)
 		return
 	if _piece_nodes.has(target):
 		var candidate: PieceVisual = _piece_nodes[target]
@@ -496,6 +504,7 @@ func _set_drag_target(target: Vector2i) -> void:
 	_drag_target_marker.position = cell_to_world(target, _grid_size, SELECTION_MARKER_Y)
 	_drag_target_marker.visible = true
 	_drag_target_marker.scale = Vector3(0.92, 1.0, 0.92)
+	drag_target_changed.emit(_drag_cell, target)
 
 
 func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> PieceVisual:
