@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"cascade_charge"
 display_name = "Зарядный каскад"
-description = "Каждый каскад даёт +1 заряд рычага."
+description = "Каждый каскад глубиной 2+ даёт +1 заряд рычага."
 effect_type = 2
 effect_value = 1
 color = -1

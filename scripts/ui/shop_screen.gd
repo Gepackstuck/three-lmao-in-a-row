@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal burn_requested(card_id: StringName)
 signal merge_requested(card_id: StringName)
+signal buy_requested(offer_index: int)
 signal continue_requested
 
 const BURN_COST := 10
@@ -10,6 +11,8 @@ const MERGE_COST := 10
 
 var _title_label: Label
 var _gold_label: Label
+var _offers_title: Label
+var _offers_row: HBoxContainer
 var _cards_box: VBoxContainer
 
 
@@ -25,17 +28,27 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820.0, 540.0)
+	panel.custom_minimum_size = Vector2(920.0, 590.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 20))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	box.add_child(top_row)
 	_title_label = UiStyle.make_label("ЛАВКА", 32, UiStyle.COLOR_YELLOW)
-	box.add_child(_title_label)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_child(_title_label)
 	_gold_label = UiStyle.make_label("ЗОЛОТО: 0", 24, UiStyle.COLOR_YELLOW)
-	box.add_child(_gold_label)
-	box.add_child(UiStyle.make_label("СЖЕЧЬ КАРТУ: %d ЗОЛОТА, СЛИТЬ ДВЕ ОДИНАКОВЫЕ: %d ЗОЛОТА" % [BURN_COST, MERGE_COST], 16, UiStyle.COLOR_MUTED))
+	_gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(_gold_label)
+	_offers_title = UiStyle.make_label("КУПИ УСИЛЕНИЕ ДЛЯ СВОЕЙ КОЛОДЫ", 16, UiStyle.COLOR_CYAN)
+	box.add_child(_offers_title)
+	_offers_row = HBoxContainer.new()
+	_offers_row.add_theme_constant_override("separation", 10)
+	box.add_child(_offers_row)
+	box.add_child(UiStyle.make_label("ИЛИ ИЗМЕНИ КОЛОДУ: СЖЕЧЬ КАРТУ %d ЗОЛОТА, СЛИТЬ ДВЕ ОДИНАКОВЫЕ %d ЗОЛОТА" % [BURN_COST, MERGE_COST], 14, UiStyle.COLOR_MUTED))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -51,8 +64,13 @@ func _ready() -> void:
 	box.add_child(continue_button)
 
 
-func show_shop(cards: Array[Dictionary], gold: int) -> void:
+func show_shop(cards: Array[Dictionary], gold: int, offers: Array[Dictionary] = []) -> void:
 	_gold_label.text = "ЗОЛОТО: %d" % gold
+	UiStyle.clear_children(_offers_row)
+	_offers_title.visible = not offers.is_empty()
+	_offers_row.visible = not offers.is_empty()
+	for index in offers.size():
+		_offers_row.add_child(_build_offer_card(offers[index], index))
 	UiStyle.clear_children(_cards_box)
 	for entry in cards:
 		var row := HBoxContainer.new()
@@ -80,6 +98,31 @@ func show_shop(cards: Array[Dictionary], gold: int) -> void:
 			row.add_child(merge_button)
 		_cards_box.add_child(row)
 	visible = true
+
+
+func _build_offer_card(entry: Dictionary, index: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.custom_minimum_size = Vector2(0.0, 146.0)
+	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 10))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	panel.add_child(box)
+	var name_label := UiStyle.make_label(str(entry.get("name", "")).to_upper(), 18, UiStyle.COLOR_WHITE)
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(name_label)
+	var description := UiStyle.make_label(str(entry.get("description", "")), 13, UiStyle.COLOR_MUTED)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(description)
+	var price := int(entry.get("price", 0))
+	var buy_button := Button.new()
+	buy_button.text = "КУПИТЬ %d" % price
+	UiStyle.style_button(buy_button, 18)
+	buy_button.disabled = not bool(entry.get("can_buy", false))
+	buy_button.pressed.connect(func() -> void: buy_requested.emit(index))
+	box.add_child(buy_button)
+	return panel
 
 
 func hide_screen() -> void:

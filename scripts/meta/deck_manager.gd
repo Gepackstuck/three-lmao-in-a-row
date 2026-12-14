@@ -34,17 +34,8 @@ func resolve_match_group(
 	var log: Array[Dictionary] = []
 	if match_group == null:
 		return log
-	var deck_before := _current_deck_cards()
-	var new_card := CardCatalog.card_for_match(match_group.piece_type, match_group.tier)
-	if new_card != null and _run_state != null:
-		_run_state.add_card(new_card.id)
-		log.append({
-			"event": "card_added",
-			"card_id": new_card.id,
-			"display_name": new_card.display_name,
-			"color": match_group.piece_type,
-		})
-	var activations: Array[CardResource] = _collect_activations(deck_before, match_group)
+	var deck_cards := _current_deck_cards()
+	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
 	if activations.is_empty():
 		return log
 	var score_by_color: Dictionary = {}
@@ -52,6 +43,14 @@ func resolve_match_group(
 	for card in activations:
 		total_activations += 1
 		var score_value := _score_value_for(card)
+		log.append({
+			"event": "card_triggered",
+			"card_id": card.id,
+			"display_name": card.display_name,
+			"color": card.color,
+			"effect_type": card.effect_type,
+			"score": score_value,
+		})
 		if score_value > 0:
 			var color_key := card.color
 			score_by_color[color_key] = int(score_by_color.get(color_key, 0)) + score_value

@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"goal_yellow_30"
 display_name = "Жёлтая цель"
-description = "Соберите 30 жёлтых фишек."
+description = "Соберите 30 жёлтых фишек: +60 очков."
 effect_type = 4
 effect_value = 30
 color = 3

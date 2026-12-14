@@ -42,16 +42,17 @@ func test_card_catalog_and_match_lookup() -> void:
 	assert_equal(CardCatalog.get_card(&"missing"), null)
 
 
-func test_red_orb_adds_card_and_scores() -> void:
+func test_red_orb_scores_without_growing_deck_automatically() -> void:
 	var grid := GridManager.new(Vector2i(4, 4))
 	var state := RunState.new()
 	state.deck = [&"red_orb"]
 	var scores: Array[int] = []
 	var manager := _manager(grid, state, scores)
 	var logs := manager.resolve_match_group(_snake_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE))
-	assert_equal(state.deck, [&"red_orb", &"red_orb"])
+	assert_equal(state.deck, [&"red_orb"])
 	assert_equal(scores, [15])
-	assert_true(_has_log(logs, "card_added"))
+	assert_false(_has_log(logs, "card_added"))
+	assert_true(_has_log(logs, "card_triggered"))
 	assert_true(_has_log(logs, "card_score"))
 	assert_true(_has_log(logs, "cards_activated"))
 
@@ -83,7 +84,7 @@ func test_rainbow_bridge_activates_all_cards_and_synergy_multiplies() -> void:
 	var logs := manager.resolve_match_group(_snake_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.RARE))
 	assert_equal(scores, [150])
 	assert_true(_has_log(logs, "synergy"))
-	assert_equal(state.deck.back(), &"rainbow_bridge")
+	assert_equal(state.deck.size(), 3)
 
 
 func test_blue_ice_freezes_and_green_growth_spawns() -> void:
@@ -110,7 +111,7 @@ func test_blue_ice_freezes_and_green_growth_spawns() -> void:
 	var green_manager := _manager(green_grid, green_state, [])
 	green_manager.resolve_match_group(_snake_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
 	assert_equal(green_grid.get_empty_cells().size(), 0)
-	assert_equal(green_state.deck, [&"green_growth", &"green_growth"])
+	assert_equal(green_state.deck, [&"green_growth"])
 
 
 func test_laser_bolt_ram_and_charge_cards() -> void:

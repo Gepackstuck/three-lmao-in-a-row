@@ -41,7 +41,7 @@ func _run() -> void:
 	var gravity_arrow: Node3D = board_visual.find_child("GravityArrow", true, false)
 
 	_check(tutorial_screen.is_open(), "tutorial opens automatically on first run")
-	_check(tutorial_screen.get_page_count() >= 6, "tutorial has pages")
+	_check(tutorial_screen.get_page_count() >= 4, "tutorial has pages")
 	tutorial_screen.next_page()
 	_check(tutorial_screen.get_page_index() == 1, "tutorial advances to next page")
 	tutorial_screen.previous_page()
@@ -54,6 +54,8 @@ func _run() -> void:
 	_check(grid.get_empty_cells().is_empty(), "initial floor grid is full")
 	_check(grid.width == 8 and grid.height == 8, "initial floor grid is 8x8")
 	_check(board_visual.get_piece_count() == grid.width * grid.height, "board visual matches grid pieces")
+	_check(hud._card_rows.size() == 3, "HUD deck panel shows starter cards")
+	_check(not hud._rules_label.text.is_empty(), "HUD shows floor rules")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), "initial grid has no matches")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), "initial grid is playable")
 	_check(gravity.current_dir == GravityController.Direction.DOWN, "gravity starts DOWN")

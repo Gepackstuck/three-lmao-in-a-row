@@ -198,3 +198,27 @@ func test_unlocked_cards_filter_card_offers_when_set() -> void:
 		for offer in offers:
 			if offer.type == RewardOffer.Type.CARD:
 				assert_true(state.unlocked_cards.has(offer.id))
+
+
+func test_shop_options_are_purchasable_and_prices_scale() -> void:
+	var table := RewardTable.new()
+	for seed_value in range(0, 20):
+		var offers := table.generate_shop_options(_make_rng(seed_value), 3, _fresh_state())
+		assert_equal(offers.size(), RewardTable.REWARD_OPTION_COUNT)
+		var ids: Array[StringName] = []
+		for offer in offers:
+			assert_false(ids.has(offer.id))
+			ids.append(offer.id)
+			var is_card := offer.type == RewardOffer.Type.CARD
+			var is_relic := offer.type == RewardOffer.Type.RELIC
+			var is_upgrade := offer.type == RewardOffer.Type.UPGRADE and offer.id == RewardOffer.UPGRADE_CARD_ID
+			assert_true(is_card or is_relic or is_upgrade)
+			assert_true(RewardTable.offer_price(offer, 3) > 0)
+	var cheap_card := RewardOffer.new()
+	cheap_card.type = RewardOffer.Type.CARD
+	cheap_card.rarity = RewardOffer.Rarity.COMMON
+	var rare_card := RewardOffer.new()
+	rare_card.type = RewardOffer.Type.CARD
+	rare_card.rarity = RewardOffer.Rarity.RARE
+	assert_true(RewardTable.offer_price(rare_card, 1) > RewardTable.offer_price(cheap_card, 1))
+	assert_true(RewardTable.offer_price(cheap_card, 6) > RewardTable.offer_price(cheap_card, 1))

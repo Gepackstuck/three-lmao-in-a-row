@@ -73,6 +73,13 @@ func generate_options(
 	var offers: Array[RewardOffer] = []
 	var used_ids: Array[StringName] = []
 	_pick_and_append(rng, safe_templates, floor_number, floor_type, used_ids, offers)
+	var build_templates: Array[OfferTemplate] = []
+	for template in other_templates:
+		if template.type == RewardOffer.Type.CARD \
+				or (template.type == RewardOffer.Type.UPGRADE and template.id == RewardOffer.UPGRADE_CARD_ID):
+			build_templates.append(template)
+	if not build_templates.is_empty():
+		_pick_and_append(rng, build_templates, floor_number, floor_type, used_ids, offers)
 	if floor_type == FloorData.FloorType.BOSS:
 		var relic_candidates: Array[OfferTemplate] = []
 		for template in other_templates:
@@ -83,8 +90,15 @@ func generate_options(
 	while offers.size() < REWARD_OPTION_COUNT:
 		var candidates: Array[OfferTemplate] = []
 		for template in other_templates:
-			if not used_ids.has(template.id):
-				candidates.append(template)
+			if used_ids.has(template.id):
+				continue
+			if template.type == RewardOffer.Type.CARD and offers.size() < REWARD_OPTION_COUNT - 1 and _has_card_offer(offers):
+				continue
+			candidates.append(template)
+		if candidates.is_empty():
+			for template in other_templates:
+				if not used_ids.has(template.id):
+					candidates.append(template)
 		if candidates.is_empty():
 			for template in safe_templates:
 				if not used_ids.has(template.id):
@@ -95,6 +109,67 @@ func generate_options(
 	if offers.size() < REWARD_OPTION_COUNT:
 		push_error("Reward table produced only %d offers." % offers.size())
 	return offers
+
+
+func generate_shop_options(
+	rng: RandomNumberGenerator,
+	floor_number: int,
+	run_state: RunState
+) -> Array[RewardOffer]:
+	var candidates: Array[OfferTemplate] = []
+	for template in _available_templates(floor_number, run_state):
+		if template.type == RewardOffer.Type.CARD \
+				or template.type == RewardOffer.Type.RELIC \
+				or (template.type == RewardOffer.Type.UPGRADE and template.id == RewardOffer.UPGRADE_CARD_ID):
+			candidates.append(template)
+	var offers: Array[RewardOffer] = []
+	var used_ids: Array[StringName] = []
+	while offers.size() < REWARD_OPTION_COUNT and not candidates.is_empty():
+		var available_candidates: Array[OfferTemplate] = []
+		for template in candidates:
+			if not used_ids.has(template.id):
+				available_candidates.append(template)
+		if available_candidates.is_empty():
+			break
+		var picked := _pick_weighted(
+			rng,
+			available_candidates,
+			floor_number,
+			FloorData.FloorType.SHOP
+		)
+		used_ids.append(picked.id)
+		offers.append(_create_offer(picked, floor_number, FloorData.FloorType.SHOP))
+	return offers
+
+
+static func offer_price(offer: RewardOffer, floor_number: int) -> int:
+	if offer == null:
+		return 0
+	var base := 10 + floor_number * 2
+	match offer.type:
+		RewardOffer.Type.CARD:
+			if offer.rarity == RewardOffer.Rarity.UNCOMMON:
+				base += 8
+			elif offer.rarity == RewardOffer.Rarity.RARE:
+				base += 18
+		RewardOffer.Type.RELIC:
+			base += 5
+			if offer.rarity == RewardOffer.Rarity.UNCOMMON:
+				base += 8
+			elif offer.rarity == RewardOffer.Rarity.RARE:
+				base += 18
+		RewardOffer.Type.UPGRADE:
+			base += 4
+		_:
+			base += 2
+	return base
+
+
+func _has_card_offer(offers: Array[RewardOffer]) -> bool:
+	for offer in offers:
+		if offer.type == RewardOffer.Type.CARD or offer.type == RewardOffer.Type.UPGRADE:
+			return true
+	return false
 
 
 func _pick_and_append(
@@ -223,7 +298,7 @@ func _build_card_upgrade_template(run_state: RunState) -> OfferTemplate:
 			RewardOffer.Type.UPGRADE,
 			RewardOffer.UPGRADE_CARD_ID,
 			"Улучшение карты",
-			"%s -> %s" % [_card_name(card_id), _card_name(upgraded_id)],
+			"%s В %s" % [_card_name(card_id), _card_name(upgraded_id)],
 			0,
 			RewardOffer.Rarity.UNCOMMON,
 			1,

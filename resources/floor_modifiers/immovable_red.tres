@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"immovable_red"
 display_name = "Красный лёд"
-description = "Красные фишки не падают при гравитации."
+description = "Стартовые красные фишки вморожены, пока их не соберут."
 effect_type = 1
 effect_value = 0
 color = 0

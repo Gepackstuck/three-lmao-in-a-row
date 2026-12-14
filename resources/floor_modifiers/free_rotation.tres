@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"free_rotation"
 display_name = "Свободный рычаг"
-description = "Поворот гравитации не тратит заряды."
+description = "Даёт 2 бесплатных поворота рычага на этаже."
 effect_type = 0
 effect_value = 0
 color = -1

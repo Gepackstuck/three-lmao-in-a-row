@@ -27,6 +27,9 @@ func _ready() -> void:
 	_title_label = UiStyle.make_label("ВЫБЕРИ НАГРАДУ", 32, UiStyle.COLOR_YELLOW)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title_label)
+	var subtitle := UiStyle.make_label("КАРТЫ И УСИЛЕНИЯ РАБОТАЮТ НА ЦВЕТ ИХ ФИШЕК - СОБИРАЙ СВОЮ КОЛОДУ", 15, UiStyle.COLOR_MUTED)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(subtitle)
 	_options_row = HBoxContainer.new()
 	_options_row.add_theme_constant_override("separation", 16)
 	box.add_child(_options_row)
@@ -46,6 +49,10 @@ func hide_screen() -> void:
 
 func _build_offer_card(offer: RewardOffer, index: int) -> PanelContainer:
 	var border := _rarity_color(offer.rarity)
+	if offer.type == RewardOffer.Type.CARD:
+		var card := CardCatalog.get_card(offer.id)
+		if card != null and card.color >= 0:
+			border = PieceVisual.color_for(card.color).lightened(0.18)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(300.0, 250.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(border, 16))
