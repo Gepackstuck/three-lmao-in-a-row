@@ -249,7 +249,6 @@ func test_daily_streak_daily_filter_and_achievements() -> void:
 	next_day.run_score = 700
 	next_day.is_daily = true
 	next_day.daily_date = "2026-12-11"
-	next_day.victory = false
 	meta.apply_run_result(_result_for_state(next_day, false))
 	assert_equal(meta.daily_streak, 2)
 	assert_equal(meta.best_daily_streak, 2)

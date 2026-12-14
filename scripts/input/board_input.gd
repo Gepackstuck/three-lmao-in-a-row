@@ -6,6 +6,7 @@ signal swap_requested(from: Vector2i, to: Vector2i)
 signal drag_started(cell: Vector2i)
 signal drag_moved(world_position: Vector3)
 signal drag_cancelled
+signal hover_changed(cell: Vector2i)
 
 const INVALID_CELL := Vector2i(-1, -1)
 const DRAG_FLIP_DISTANCE := 0.3
@@ -18,6 +19,7 @@ var _pointer_down := false
 var _press_cell := INVALID_CELL
 var _press_world := Vector3.ZERO
 var _last_drag_world := Vector3.INF
+var _hover_cell := INVALID_CELL
 
 
 func configure(camera: Camera3D, grid_size: Vector2i, board_visual: BoardVisual = null) -> void:
@@ -30,6 +32,7 @@ func set_enabled(value: bool) -> void:
 	_enabled = value
 	if not value:
 		cancel_pointer()
+		_set_hover_cell(INVALID_CELL)
 
 
 func cancel_pointer() -> void:
@@ -88,6 +91,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		if _pointer_down:
 			_move_pointer(event.position)
+		else:
+			_update_hover(event.position)
 	elif event is InputEventScreenDrag:
 		if _pointer_down:
 			_move_pointer(event.position)
@@ -102,6 +107,7 @@ func _begin_pointer(screen_position: Vector2) -> void:
 	_press_cell = cell
 	_press_world = world_position
 	_last_drag_world = world_position
+	_set_hover_cell(INVALID_CELL)
 	drag_started.emit(cell)
 
 
@@ -124,7 +130,9 @@ func _end_pointer(screen_position: Vector2) -> void:
 	_press_cell = INVALID_CELL
 	_last_drag_world = Vector3.INF
 	if not _enabled:
+		_set_hover_cell(INVALID_CELL)
 		return
+	_update_hover(screen_position)
 	var release_world := screen_to_board_position(screen_position)
 	var drag_delta := Vector3.ZERO
 	if release_world.is_finite():
@@ -144,6 +152,20 @@ func _end_pointer(screen_position: Vector2) -> void:
 		drag_cancelled.emit()
 		return
 	swap_requested.emit(press_cell, target_cell)
+
+
+func _update_hover(screen_position: Vector2) -> void:
+	if not _enabled:
+		_set_hover_cell(INVALID_CELL)
+		return
+	_set_hover_cell(screen_to_cell(screen_position))
+
+
+func _set_hover_cell(cell: Vector2i) -> void:
+	if cell == _hover_cell:
+		return
+	_hover_cell = cell
+	hover_changed.emit(cell)
 
 
 static func adjacent_cell_for_world_delta(

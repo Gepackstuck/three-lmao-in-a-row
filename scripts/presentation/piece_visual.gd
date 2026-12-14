@@ -57,12 +57,15 @@ var piece_type: int = GridManager.EMPTY
 
 var _tween: Tween
 var _highlight_tween: Tween
+var _hover_tween: Tween
 var _face: Node3D
 var _face_base_position := Vector3.ZERO
 var _shadow: MeshInstance3D
 var _eyes: Array[Node3D] = []
 var _eye_scales: Array[Vector3] = []
 var _drag_active := false
+var _hovered := false
+var _highlighted := false
 var _facing_yaw := 0.0
 var _elapsed := 0.0
 var _blink_timer := 2.0
@@ -81,7 +84,9 @@ func _process(delta: float) -> void:
 	if _face == null or not visible:
 		return
 	_elapsed += delta
-	var bob := sin(_elapsed * 2.2 + _bob_phase) * 0.012
+	var bob_amplitude := 0.034 if _hovered else 0.012
+	var bob_speed := 4.8 if _hovered else 2.2
+	var bob := sin(_elapsed * bob_speed + _bob_phase) * bob_amplitude
 	_face.position = _face_base_position + Vector3(0.0, bob, 0.0)
 	_blink_timer -= delta
 	if _blink_timer <= 0.0:
@@ -151,34 +156,112 @@ func set_piece_type(new_type: int) -> void:
 
 
 func set_highlight(selected: bool) -> void:
+	_highlighted = selected
 	if _mesh_instance == null:
 		return
 	_kill_highlight_tween()
-	_set_glow(0.9 if selected else 0.0)
-	if selected and not _drag_active and (_tween == null or not _tween.is_valid()):
-		_highlight_tween = create_tween()
-		_highlight_tween.set_loops()
-		_highlight_tween.tween_property(self, "scale", Vector3(1.06, 1.06, 1.06), 0.38) \
-			.from(Vector3.ONE) \
-			.set_trans(Tween.TRANS_SINE) \
-			.set_ease(Tween.EASE_IN_OUT)
-		_highlight_tween.tween_property(self, "scale", Vector3.ONE, 0.38) \
-			.set_trans(Tween.TRANS_SINE) \
-			.set_ease(Tween.EASE_IN_OUT)
-	elif not _drag_active and (_tween == null or not _tween.is_valid()):
+	_kill_hover_tween()
+	if selected:
+		_set_glow(0.95)
+		if _face != null:
+			_face.scale = Vector3(1.14, 1.14, 1.14)
+		if not _drag_active and (_tween == null or not _tween.is_valid()):
+			_highlight_tween = create_tween()
+			_highlight_tween.set_loops()
+			_highlight_tween.tween_property(self, "scale", Vector3(1.1, 1.08, 1.1), 0.32) \
+				.from(Vector3.ONE) \
+				.set_trans(Tween.TRANS_SINE) \
+				.set_ease(Tween.EASE_IN_OUT)
+			_highlight_tween.tween_property(self, "scale", Vector3(1.02, 1.02, 1.02), 0.32) \
+				.set_trans(Tween.TRANS_SINE) \
+				.set_ease(Tween.EASE_IN_OUT)
+		return
+	_set_glow(0.6 if _hovered else 0.0)
+	if _face != null:
+		_face.scale = Vector3(1.14, 1.14, 1.14) if _hovered else Vector3.ONE
+	if _drag_active or (_tween != null and _tween.is_valid()):
+		return
+	if _hovered:
+		_start_hover_tween()
+	else:
+		rotation = Vector3(0.0, _facing_yaw, 0.0)
 		scale = Vector3.ONE
+
+
+func set_hover(hovered: bool) -> void:
+	if _drag_active:
+		_hovered = false
+		return
+	if _hovered == hovered:
+		return
+	_hovered = hovered
+	_kill_hover_tween()
+	if _highlighted:
+		_set_glow(0.95)
+		if _face != null:
+			_face.scale = Vector3(1.14, 1.14, 1.14)
+		return
+	if hovered:
+		_set_glow(0.6)
+		if _face != null:
+			_face.scale = Vector3(1.14, 1.14, 1.14)
+		if _tween == null or not _tween.is_valid():
+			_start_hover_tween()
+		return
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
+	if _tween != null and _tween.is_valid():
+		return
+	_hover_tween = create_tween()
+	_hover_tween.set_parallel(true)
+	_hover_tween.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hover_tween.tween_property(self, "scale", Vector3.ONE, 0.18)
+	_hover_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), 0.18)
+
+
+func is_hovered() -> bool:
+	return _hovered
+
+
+func _start_hover_tween() -> void:
+	_kill_hover_tween()
+	if _face != null:
+		_face.scale = Vector3(1.14, 1.14, 1.14)
+	_hover_tween = create_tween()
+	_hover_tween.set_loops()
+	_hover_tween.tween_property(self, "scale", Vector3(1.12, 1.07, 1.12), 0.16) \
+		.from(Vector3(1.02, 1.02, 1.02)) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	_hover_tween.parallel().tween_property(self, "rotation:z", 0.055, 0.16) \
+		.from(0.0) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_hover_tween.tween_property(self, "scale", Vector3(1.05, 1.02, 1.05), 0.34) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_hover_tween.parallel().tween_property(self, "rotation:z", -0.055, 0.34) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_hover_tween.tween_property(self, "scale", Vector3(1.12, 1.07, 1.12), 0.34) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_hover_tween.parallel().tween_property(self, "rotation:z", 0.055, 0.34) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
 
 
 func begin_drag_pose() -> void:
 	_kill_tween()
 	_kill_highlight_tween()
 	_drag_active = true
-	_set_flash(0.0)
-	_set_glow(0.35)
+	_set_flash(0.16)
+	_set_glow(0.65)
 	rotation = Vector3(0.0, _facing_yaw, 0.0)
-	scale = Vector3(1.12, 0.92, 1.12)
+	scale = Vector3(1.2, 0.86, 1.2)
 	if _face != null:
-		_face.scale = Vector3(1.08, 1.08, 1.08)
+		_face.scale = Vector3(1.16, 1.16, 1.16)
 	_set_drag_shadow(0.45, 1.02)
 
 
@@ -187,31 +270,38 @@ func update_drag_pose(base: Vector3, offset: Vector3, lift: float, strength: flo
 		return
 	position = base + offset + Vector3.UP * lift
 	rotation = Vector3(
-		clampf(offset.z * 0.38, -0.22, 0.22),
+		clampf(offset.z * 0.45, -0.28, 0.28),
 		_facing_yaw,
-		clampf(-offset.x * 0.34, -0.28, 0.28)
+		clampf(-offset.x * 0.4, -0.3, 0.3)
 	)
-	scale = Vector3(1.12 - 0.04 * strength, 0.92 + 0.11 * strength, 1.12 - 0.04 * strength)
+	scale = Vector3(
+		1.2 - 0.06 * strength,
+		0.86 + 0.18 * strength,
+		1.2 - 0.06 * strength
+	)
+	_set_flash(0.16)
+	_set_glow(0.55 + 0.35 * strength)
 	if _face != null:
-		_face.scale = Vector3.ONE * (1.08 + 0.1 * strength)
+		_face.scale = Vector3.ONE * (1.16 + 0.12 * strength)
 	_set_drag_shadow(lift, 1.0 - 0.24 * strength)
 
 
 func end_drag_pose(snap_back: bool, base: Vector3) -> void:
 	_drag_active = false
 	_restore_drag_shadow()
+	_set_flash(0.0)
 	_set_glow(0.0)
+	_kill_tween()
 	if _face != null:
 		_face.scale = Vector3.ONE
-	_kill_tween()
 	if snap_back:
 		_tween = create_tween()
 		_tween.set_parallel(true)
 		_tween.set_trans(Tween.TRANS_BACK)
 		_tween.set_ease(Tween.EASE_OUT)
-		_tween.tween_property(self, "position", base, 0.22)
-		_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), 0.22)
-		_tween.tween_property(self, "scale", Vector3.ONE, 0.22)
+		_tween.tween_property(self, "position", base, 0.24)
+		_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), 0.24)
+		_tween.tween_property(self, "scale", Vector3.ONE, 0.24)
 	else:
 		rotation = Vector3(0.0, _facing_yaw, 0.0)
 		scale = Vector3.ONE
@@ -220,11 +310,12 @@ func end_drag_pose(snap_back: bool, base: Vector3) -> void:
 func cancel_drag_pose(base: Vector3) -> void:
 	_drag_active = false
 	_restore_drag_shadow()
+	_set_flash(0.0)
 	_set_glow(0.0)
-	if _face != null:
-		_face.scale = Vector3.ONE
 	_kill_tween()
 	_kill_highlight_tween()
+	if _face != null:
+		_face.scale = Vector3.ONE
 	position = base
 	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
@@ -237,13 +328,19 @@ func nudge_to(target: Vector3, tilt: Vector3) -> void:
 	_kill_tween()
 	position = target
 	rotation = Vector3(tilt.x, _facing_yaw, tilt.z)
-	scale = Vector3(0.96, 1.02, 0.96)
-	_set_glow(0.18)
+	scale = Vector3(0.88, 1.12, 0.88)
+	_set_flash(0.14)
+	_set_glow(0.55)
+	if _face != null:
+		_face.scale = Vector3(1.16, 1.16, 1.16)
 
 
 func release_nudge(base: Vector3, duration: float = 0.18) -> void:
 	_kill_tween()
+	_set_flash(0.0)
 	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	_tween = create_tween()
 	_tween.set_parallel(true)
 	_tween.set_trans(Tween.TRANS_BACK)
@@ -263,10 +360,16 @@ func move_to(
 	_kill_highlight_tween()
 	_drag_active = false
 	_restore_drag_shadow()
-	_set_flash(0.0)
+	_set_flash(0.25)
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	var start_position := position
 	_tween = create_tween()
 	_tween.set_parallel(true)
+	_tween.tween_method(_set_flash, 0.25, 0.0, duration * 0.85) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_OUT)
 	if arc_height > 0.001:
 		_tween.tween_method(
 			_set_arc_position.bind(start_position, target, arc_height),
@@ -283,13 +386,13 @@ func move_to(
 			.set_trans(Tween.TRANS_BACK if arc_height > 0.001 else Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
-			.from(Vector3(1.18, 0.82, 1.18)) \
+			.from(Vector3(1.26, 0.76, 1.26)) \
 			.set_trans(Tween.TRANS_BACK) \
 			.set_ease(Tween.EASE_OUT)
 		_tween.chain().tween_callback(_reset_transform)
 	else:
 		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.7) \
-			.from(Vector3(0.86, 1.24, 0.86)) \
+			.from(Vector3(0.8, 1.3, 0.8)) \
 			.set_trans(Tween.TRANS_BACK) \
 			.set_ease(Tween.EASE_OUT)
 	return _tween
@@ -300,9 +403,15 @@ func fall_to(target: Vector3, duration: float, tilt: float = 0.0) -> Tween:
 	_kill_highlight_tween()
 	_drag_active = false
 	_restore_drag_shadow()
-	_set_flash(0.0)
+	_set_flash(0.12)
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	_tween = create_tween()
 	_tween.set_parallel(true)
+	_tween.tween_method(_set_flash, 0.12, 0.0, duration) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "position", target, duration) \
 		.set_trans(Tween.TRANS_BOUNCE) \
 		.set_ease(Tween.EASE_OUT)
@@ -311,7 +420,7 @@ func fall_to(target: Vector3, duration: float, tilt: float = 0.0) -> Tween:
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
-		.from(Vector3(0.94, 1.12, 0.94)) \
+		.from(Vector3(0.9, 1.18, 0.9)) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	return _tween
@@ -322,12 +431,18 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	_kill_highlight_tween()
 	_drag_active = false
 	_restore_drag_shadow()
-	_set_flash(0.0)
+	_set_flash(0.2)
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	position = target + Vector3.UP * spawn_height
 	scale = Vector3(0.55, 1.35, 0.55)
 	rotation = Vector3(0.0, _facing_yaw + PI * 0.55, 0.22)
 	_tween = create_tween()
 	_tween.set_parallel(true)
+	_tween.tween_method(_set_flash, 0.2, 0.0, duration * 0.8) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "position", target, duration) \
 		.set_trans(Tween.TRANS_BOUNCE) \
 		.set_ease(Tween.EASE_OUT)
@@ -345,10 +460,13 @@ func play_clear() -> Tween:
 	_kill_highlight_tween()
 	_drag_active = false
 	_restore_drag_shadow()
-	_set_flash(0.85)
+	_set_flash(0.9)
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3(1.2, 1.2, 1.2)
 	_tween = create_tween()
 	_tween.set_parallel(true)
-	_tween.tween_property(self, "scale", Vector3(1.6, 1.6, 1.6), CLEAR_DURATION * 0.38) \
+	_tween.tween_property(self, "scale", Vector3(1.75, 1.75, 1.75), CLEAR_DURATION * 0.38) \
 		.from(Vector3.ONE) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
@@ -426,6 +544,10 @@ func set_facing_yaw(yaw: float) -> void:
 	_facing_yaw = yaw
 	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
+	_set_flash(0.0)
+	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	_restore_drag_shadow()
 
 
@@ -436,6 +558,8 @@ func play_jelly_spin(board: Node3D, duration: float, delay: float, hop_height: f
 	_restore_drag_shadow()
 	_set_flash(0.0)
 	_set_glow(0.0)
+	if _face != null:
+		_face.scale = Vector3.ONE
 	var start_position := position
 	_tween = create_tween()
 	_tween.tween_method(
@@ -494,6 +618,16 @@ func _kill_tween() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+	_kill_hover_tween()
+	_hovered = false
+	if _face != null:
+		_face.scale = Vector3.ONE
+
+
+func _kill_hover_tween() -> void:
+	if _hover_tween != null and _hover_tween.is_valid():
+		_hover_tween.kill()
+	_hover_tween = null
 
 
 func _set_arc_position(

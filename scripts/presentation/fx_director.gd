@@ -57,6 +57,51 @@ func spawn_burst(world_position: Vector3, color: Color, strength: float = 1.0) -
 	cleanup_timer.timeout.connect(particles.queue_free)
 
 
+func spawn_sparkle(
+	world_position: Vector3,
+	color: Color,
+	count: int = 3,
+	strength: float = 1.0
+) -> void:
+	if _camera == null:
+		return
+	var screen_position := _camera.unproject_position(world_position)
+	var particles := CPUParticles2D.new()
+	particles.position = screen_position
+	particles.texture = _square_texture
+	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	particles.emitting = false
+	particles.one_shot = true
+	particles.preprocess = 0.02
+	particles.explosiveness = 0.92
+	particles.amount = clampi(roundi(3.0 * float(count) * strength), 1, 18)
+	particles.lifetime = 0.34
+	particles.direction = Vector2.UP
+	particles.spread = 180.0
+	particles.gravity = Vector2(0.0, 240.0)
+	particles.initial_velocity_min = 50.0 * strength
+	particles.initial_velocity_max = 190.0 * strength
+	particles.angular_velocity_min = -420.0
+	particles.angular_velocity_max = 420.0
+	particles.damping_min = 100.0
+	particles.damping_max = 200.0
+	particles.scale_amount_min = 0.45
+	particles.scale_amount_max = 0.95
+	particles.color = color.lightened(0.35)
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.9),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	particles.color_ramp = ramp
+	add_child(particles)
+	particles.emitting = true
+	var cleanup_timer := get_tree().create_timer(0.34 + 0.2)
+	cleanup_timer.timeout.connect(particles.queue_free)
+
+
 func spawn_ring(world_position: Vector3, color: Color, size_scale: float = 1.0, duration: float = 0.32) -> void:
 	if _camera == null:
 		return

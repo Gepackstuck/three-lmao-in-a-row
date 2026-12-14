@@ -1,6 +1,11 @@
 extends TestCase
 
 const SOUND_NAMES: Array[StringName] = [
+	&"hover",
+	&"pickup",
+	&"slot",
+	&"drop",
+	&"invalid",
 	&"swap",
 	&"clear",
 	&"match",

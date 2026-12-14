@@ -8,7 +8,7 @@ const PIECE_REST_Y := 0.5
 const TILE_TOP_Y := 0.03
 const BOARD_PICK_Y := TILE_TOP_Y
 const INVALID_CELL := Vector2i(-1, -1)
-const SWAP_DURATION := 0.2
+const SWAP_DURATION := 0.22
 const FALL_DURATION := 0.34
 const SPAWN_DURATION := 0.36
 const SPAWN_HEIGHT := 2.4
@@ -20,7 +20,8 @@ const DRAG_BLOCKED_DISTANCE := 0.28
 const DRAG_LIFT := 0.16
 const DRAG_PREVIEW_DISTANCE := 0.16
 const NEIGHBOR_PREVIEW_SHIFT := 0.24
-const SMART_SWAP_ARC := 0.24
+const SMART_SWAP_ARC := 0.34
+const HOVER_MARKER_Y := TILE_TOP_Y + 0.06
 const TABLE_ROTATION_DURATION := 0.46
 const SWEEP_OFF_DISTANCE := 5.4
 const SWEEP_OFF_DURATION := 0.34
@@ -45,6 +46,11 @@ var _drag_target_marker: MeshInstance3D
 var _drag_cell: Vector2i = INVALID_CELL
 var _drag_base_position := Vector3.ZERO
 var _drag_target_cell: Vector2i = INVALID_CELL
+var _hover_cell := INVALID_CELL
+var _hover_marker: MeshInstance3D
+var _hover_material: StandardMaterial3D
+var _hover_tile: MeshInstance3D
+var _hover_tile_material: StandardMaterial3D
 var _drag_piece: PieceVisual
 var _drag_neighbor: PieceVisual
 var _drag_neighbor_base := Vector3.ZERO
@@ -57,6 +63,7 @@ var _table_tween: Tween
 func _ready() -> void:
 	_create_selection_marker()
 	_create_drag_target_marker()
+	_create_hover_marker()
 	_build_tiles(GridManager.DEFAULT_SIZE)
 	_status_root = Node3D.new()
 	_status_root.name = "StatusMarkers"
@@ -90,6 +97,14 @@ func rebuild() -> void:
 	refresh_status_markers()
 
 
+func _process(delta: float) -> void:
+	if _hover_marker == null or not _hover_marker.visible:
+		return
+	_hover_marker.rotate_y(delta * 1.8)
+	var pulse := 1.0 + sin(float(Time.get_ticks_msec()) * 0.0065) * 0.07
+	_hover_marker.scale = Vector3(pulse, 1.0, pulse)
+
+
 func get_piece_count() -> int:
 	return _piece_nodes.size()
 
@@ -98,12 +113,102 @@ func is_dragging() -> bool:
 	return _drag_cell != INVALID_CELL
 
 
+func get_hover_cell() -> Vector2i:
+	return _hover_cell
+
+
+func get_dragged_piece_type() -> int:
+	if _drag_piece == null:
+		return GridManager.EMPTY
+	return _drag_piece.piece_type
+
+
+func get_dragged_world_position() -> Vector3:
+	if _drag_piece == null:
+		return Vector3.ZERO
+	return _drag_piece.global_position
+
+
+func set_hover_cell(cell: Vector2i) -> void:
+	if cell == _hover_cell:
+		return
+	if _piece_nodes.has(_hover_cell):
+		var old_piece: PieceVisual = _piece_nodes[_hover_cell]
+		old_piece.set_hover(false)
+	_hover_cell = INVALID_CELL
+	_set_hover_markers_visible(false)
+	if cell == INVALID_CELL or _grid == null or _drag_cell != INVALID_CELL:
+		return
+	if not _is_valid_cell(cell) or not _piece_nodes.has(cell):
+		return
+	_hover_cell = cell
+	var piece: PieceVisual = _piece_nodes[cell]
+	piece.set_hover(true)
+	var color := PieceVisual.color_for(piece.piece_type)
+	var glow_color := Color(
+		minf(color.r + 0.35, 1.0),
+		minf(color.g + 0.35, 1.0),
+		minf(color.b + 0.35, 1.0),
+		0.95
+	)
+	if _hover_material != null:
+		_hover_material.albedo_color = glow_color
+	if _hover_tile_material != null:
+		_hover_tile_material.albedo_color = Color(glow_color.r, glow_color.g, glow_color.b, 0.32)
+	_hover_marker.position = cell_to_world(cell, _grid_size, HOVER_MARKER_Y)
+	_hover_marker.scale = Vector3.ONE
+	if _hover_tile != null:
+		_hover_tile.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.015)
+	_set_hover_markers_visible(true)
+
+
+func _set_hover_markers_visible(value: bool) -> void:
+	if _hover_marker != null:
+		_hover_marker.visible = value
+	if _hover_tile != null:
+		_hover_tile.visible = value
+
+
+func _create_hover_marker() -> void:
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.38
+	ring_mesh.outer_radius = 0.54
+	ring_mesh.rings = 30
+	ring_mesh.ring_segments = 8
+	_hover_marker = MeshInstance3D.new()
+	_hover_marker.name = "HoverMarker"
+	_hover_marker.mesh = ring_mesh
+	_hover_material = StandardMaterial3D.new()
+	_hover_material.albedo_color = Color(0.55, 0.95, 1.0, 0.95)
+	_hover_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hover_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_hover_marker.material_override = _hover_material
+	_hover_marker.position = Vector3(0.0, HOVER_MARKER_Y, 0.0)
+	_hover_marker.visible = false
+	add_child(_hover_marker)
+	var tile_mesh := BoxMesh.new()
+	tile_mesh.size = Vector3(0.86, 0.02, 0.86)
+	_hover_tile = MeshInstance3D.new()
+	_hover_tile.name = "HoverTileGlow"
+	_hover_tile.mesh = tile_mesh
+	_hover_tile_material = StandardMaterial3D.new()
+	_hover_tile_material.albedo_color = Color(0.55, 0.95, 1.0, 0.32)
+	_hover_tile_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_hover_tile_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_hover_tile_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_hover_tile.material_override = _hover_tile_material
+	_hover_tile.position = Vector3(0.0, TILE_TOP_Y + 0.015, 0.0)
+	_hover_tile.visible = false
+	add_child(_hover_tile)
+
+
 func begin_drag(cell: Vector2i) -> void:
 	if _grid == null or not _is_valid_cell(cell) or not _piece_nodes.has(cell):
 		return
 	if _grid.is_immovable(cell):
 		return
 	cancel_drag()
+	set_hover_cell(INVALID_CELL)
 	drag_target_changed.emit(INVALID_CELL, INVALID_CELL)
 	_drag_cell = cell
 	var piece: PieceVisual = _piece_nodes[cell]
@@ -287,6 +392,7 @@ func _animate_table_yaw(target_yaw: float, duration: float) -> Tween:
 
 
 func animate_sweep_off(cells: Array[Vector2i], direction: GravityController.Direction) -> void:
+	set_hover_cell(INVALID_CELL)
 	var doomed: Array[PieceVisual] = []
 	for cell in cells:
 		if not _piece_nodes.has(cell):
@@ -316,6 +422,7 @@ func cell_to_world_global(cell: Vector2i, height: float = PIECE_REST_Y) -> Vecto
 
 
 func animate_swap(first: Vector2i, second: Vector2i) -> void:
+	set_hover_cell(INVALID_CELL)
 	if not _piece_nodes.has(first) or not _piece_nodes.has(second):
 		push_error("Cannot animate swap: missing piece at %s or %s." % [first, second])
 		return
@@ -336,6 +443,7 @@ func animate_swap(first: Vector2i, second: Vector2i) -> void:
 
 
 func animate_clear(cells: Array[Vector2i]) -> void:
+	set_hover_cell(INVALID_CELL)
 	var doomed: Array[PieceVisual] = []
 	for cell in cells:
 		if not _piece_nodes.has(cell):
@@ -515,6 +623,7 @@ func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> 
 
 
 func _clear_pieces() -> void:
+	set_hover_cell(INVALID_CELL)
 	cancel_drag()
 	for node in _piece_nodes.values():
 		var piece: PieceVisual = node

@@ -3,7 +3,7 @@ extends Node
 
 const SAMPLE_RATE := 44100
 const PLAYER_VOLUME_DB := -7.0
-const PLAYER_COUNT := 4
+const PLAYER_COUNT := 6
 const TIMBRE_BELL := 0
 const TIMBRE_PLUCK := 1
 const TIMBRE_FLUTE := 2
@@ -54,13 +54,61 @@ func is_muted() -> bool:
 
 func _build_sounds() -> void:
 	_sounds = {
-		&"swap": _make_sound(
-			0.17,
+		&"hover": _make_sound(
+			0.12,
 			[
-				_note(0.0, 587.33, 0.09, 0.34, TIMBRE_PLUCK),
-				_note(0.055, 739.99, 0.11, 0.3, TIMBRE_PLUCK),
+				_note(0.0, 659.25, 0.06, 0.16, TIMBRE_PLUCK, 0.004),
+				_note(0.025, 987.77, 0.08, 0.1, TIMBRE_BELL, 0.004),
 			],
 			[],
+			0.62
+		),
+		&"pickup": _make_sound(
+			0.2,
+			[
+				_note(0.0, 392.0, 0.11, 0.3, TIMBRE_PLUCK, 0.006),
+				_note(0.045, 587.33, 0.13, 0.25, TIMBRE_PLUCK, 0.006),
+				_note(0.08, 783.99, 0.11, 0.16, TIMBRE_BELL, 0.004),
+			],
+			[{"start": 0.0, "duration": 0.06, "amplitude": 0.035, "cutoff": 0.25, "seed": 17}],
+			0.62
+		),
+		&"slot": _make_sound(
+			0.13,
+			[
+				_note(0.0, 739.99, 0.06, 0.2, TIMBRE_PLUCK, 0.004),
+				_note(0.03, 880.0, 0.08, 0.16, TIMBRE_PLUCK, 0.004),
+			],
+			[],
+			0.64
+		),
+		&"drop": _make_sound(
+			0.22,
+			[
+				_note(0.0, 130.81, 0.15, 0.34, TIMBRE_PAD, 0.004, 0.07),
+				_note(0.0, 523.25, 0.09, 0.2, TIMBRE_PLUCK, 0.004),
+				_note(0.035, 392.0, 0.11, 0.16, TIMBRE_PLUCK, 0.006),
+			],
+			[{"start": 0.0, "duration": 0.09, "amplitude": 0.09, "cutoff": 0.1, "seed": 19}],
+			0.55
+		),
+		&"invalid": _make_sound(
+			0.24,
+			[
+				_note(0.0, 233.08, 0.12, 0.28, TIMBRE_PLUCK, 0.006, 0.07, 0.78),
+				_note(0.07, 185.0, 0.15, 0.24, TIMBRE_PLUCK, 0.008, 0.08, 0.8),
+			],
+			[{"start": 0.0, "duration": 0.1, "amplitude": 0.05, "cutoff": 0.08, "seed": 23}],
+			0.52
+		),
+		&"swap": _make_sound(
+			0.19,
+			[
+				_note(0.0, 587.33, 0.09, 0.36, TIMBRE_PLUCK),
+				_note(0.05, 739.99, 0.11, 0.32, TIMBRE_PLUCK),
+				_note(0.1, 880.0, 0.09, 0.18, TIMBRE_BELL, 0.004),
+			],
+			[{"start": 0.11, "duration": 0.06, "amplitude": 0.04, "cutoff": 0.3, "seed": 29}],
 			0.62
 		),
 		&"clear": _make_sound(
@@ -73,28 +121,32 @@ func _build_sounds() -> void:
 			0.66
 		),
 		&"match": _make_sound(
-			0.5,
+			0.56,
 			[
-				_note(0.0, 587.33, 0.2, 0.3, TIMBRE_BELL),
-				_note(0.055, 739.99, 0.2, 0.26, TIMBRE_BELL),
-				_note(0.11, 880.0, 0.24, 0.24, TIMBRE_BELL),
-				_note(0.17, 1174.66, 0.3, 0.17, TIMBRE_BELL),
+				_note(0.0, 146.83, 0.34, 0.2, TIMBRE_PAD, 0.006, 0.08),
+				_note(0.0, 587.33, 0.2, 0.32, TIMBRE_BELL),
+				_note(0.055, 739.99, 0.2, 0.28, TIMBRE_BELL),
+				_note(0.11, 880.0, 0.24, 0.25, TIMBRE_BELL),
+				_note(0.17, 1174.66, 0.3, 0.2, TIMBRE_BELL),
+				_note(0.21, 1479.98, 0.28, 0.14, TIMBRE_FLUTE, 0.004),
 			],
-			[],
+			[{"start": 0.2, "duration": 0.14, "amplitude": 0.04, "cutoff": 0.4, "seed": 31}],
 			0.62
 		),
 		&"combo": _make_sound(
-			0.66,
+			0.76,
 			[
-				_note(0.0, 293.66, 0.52, 0.14, TIMBRE_PAD, 0.03),
-				_note(0.0, 587.33, 0.2, 0.25, TIMBRE_BELL),
-				_note(0.05, 739.99, 0.2, 0.23, TIMBRE_BELL),
-				_note(0.1, 880.0, 0.22, 0.21, TIMBRE_BELL),
-				_note(0.15, 1174.66, 0.24, 0.19, TIMBRE_BELL),
-				_note(0.2, 1479.98, 0.28, 0.15, TIMBRE_BELL),
-				_note(0.2, 880.0, 0.36, 0.14, TIMBRE_FLUTE, 0.03),
+				_note(0.0, 146.83, 0.62, 0.22, TIMBRE_PAD, 0.008, 0.09),
+				_note(0.0, 293.66, 0.54, 0.17, TIMBRE_PAD, 0.03),
+				_note(0.0, 587.33, 0.2, 0.26, TIMBRE_BELL),
+				_note(0.05, 739.99, 0.2, 0.24, TIMBRE_BELL),
+				_note(0.1, 880.0, 0.22, 0.22, TIMBRE_BELL),
+				_note(0.15, 1174.66, 0.24, 0.2, TIMBRE_BELL),
+				_note(0.2, 1479.98, 0.28, 0.17, TIMBRE_BELL),
+				_note(0.25, 1760.0, 0.3, 0.13, TIMBRE_BELL, 0.004),
+				_note(0.2, 880.0, 0.4, 0.15, TIMBRE_FLUTE, 0.03),
 			],
-			[{"start": 0.15, "duration": 0.3, "amplitude": 0.035, "cutoff": 0.35, "seed": 9}],
+			[{"start": 0.15, "duration": 0.3, "amplitude": 0.045, "cutoff": 0.35, "seed": 9}],
 			0.6
 		),
 		&"lever": _make_sound(

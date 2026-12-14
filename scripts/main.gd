@@ -63,6 +63,8 @@ var _leaderboard_screen: LeaderboardScreen
 var _progress_screen: ProgressScreen
 var _menu_open := false
 var _preview_active := false
+var _last_hover_sfx_ms := 0
+var _last_drag_trail_ms := 0
 
 
 func _ready() -> void:
@@ -201,6 +203,7 @@ func _connect_signals() -> void:
 	_board_input.drag_started.connect(_on_drag_started)
 	_board_input.drag_moved.connect(_on_drag_moved)
 	_board_input.drag_cancelled.connect(_on_drag_cancelled)
+	_board_input.hover_changed.connect(_on_hover_changed)
 	_board_visual.drag_target_changed.connect(_on_drag_target_changed)
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
 	_death_screen.restart_requested.connect(_on_restart_requested)
@@ -689,29 +692,81 @@ func _on_manager_score(points: int) -> void:
 		_run_manager.add_score(points)
 
 
+func _on_hover_changed(cell: Vector2i) -> void:
+	if _board_visual == null:
+		return
+	if cell == INVALID_CELL or not _can_player_act() or _grid == null \
+			or _grid.is_empty(cell) or _grid.is_immovable(cell):
+		_board_visual.set_hover_cell(INVALID_CELL)
+		return
+	if _board_visual.get_hover_cell() == cell:
+		return
+	_board_visual.set_hover_cell(cell)
+	var now := Time.get_ticks_msec()
+	if now - _last_hover_sfx_ms >= 45:
+		_last_hover_sfx_ms = now
+		_sfx.play(&"hover")
+	var color := PieceVisual.color_for(_grid.get_piece(cell))
+	var world := _board_visual.cell_to_world_global(cell) + Vector3.UP * 0.25
+	_fx.spawn_sparkle(world, color, 2)
+
+
 func _on_drag_started(cell: Vector2i) -> void:
 	if not _can_player_act():
 		return
 	_hud.hide_score_preview()
 	_board_visual.begin_drag(cell)
+	if not _board_visual.is_dragging():
+		return
+	if _grid == null or _grid.is_empty(cell):
+		return
+	var color := PieceVisual.color_for(_grid.get_piece(cell))
+	var world := _board_visual.cell_to_world_global(cell)
+	_sfx.play(&"pickup")
+	_fx.spawn_ring(world + Vector3.UP * 0.05, color, 0.55, 0.22)
+	_fx.spawn_burst(world + Vector3.UP * 0.2, color, 0.3)
+	_fx.spawn_sparkle(world + Vector3.UP * 0.2, Color(1.0, 1.0, 1.0, 1.0), 4)
 
 
 func _on_drag_moved(world_position: Vector3) -> void:
 	if not _can_player_act():
 		return
 	_board_visual.update_drag(world_position)
+	if not _board_visual.is_dragging():
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_drag_trail_ms < 36:
+		return
+	_last_drag_trail_ms = now
+	var color := PieceVisual.color_for(_board_visual.get_dragged_piece_type())
+	_fx.spawn_sparkle(
+		_board_visual.get_dragged_world_position() + Vector3.DOWN * 0.25,
+		color,
+		2
+	)
 
 
 func _on_drag_cancelled() -> void:
 	_hud.hide_score_preview()
 	if _board_visual != null:
+		var was_dragging := _board_visual.is_dragging()
 		_board_visual.end_drag(true)
+		if was_dragging and _can_player_act():
+			_sfx.play(&"invalid")
 
 
 func _on_drag_target_changed(from_cell: Vector2i, target_cell: Vector2i) -> void:
 	if not _can_player_act() or not _is_valid_swap(from_cell, target_cell):
 		_hud.hide_score_preview()
 		return
+	if target_cell != INVALID_CELL and _grid != null and not _grid.is_empty(target_cell):
+		_sfx.play(&"slot")
+		var target_color := PieceVisual.color_for(_grid.get_piece(target_cell))
+		_fx.spawn_sparkle(
+			_board_visual.cell_to_world_global(target_cell) + Vector3.UP * 0.2,
+			target_color,
+			2
+		)
 	var preview := _preview_swap_score(from_cell, target_cell)
 	if preview.is_empty():
 		_hud.hide_score_preview()
@@ -804,20 +859,42 @@ func _attempt_swap(from: Vector2i, to: Vector2i) -> void:
 	if not _is_valid_swap(from, to):
 		return
 	var before_snapshot := _capture_undo_snapshot()
+	var from_color := _grid.get_piece(from)
+	var to_color := _grid.get_piece(to)
 	_set_resolving(true)
 	_grid.swap(from, to)
+	var has_match := not MatchThreeLogic.find_matches(_grid).is_empty()
+	_play_swap_fx(from, to, from_color, to_color)
+	_sfx.play(&"swap")
 	await _board_visual.animate_swap(from, to)
-	if MatchThreeLogic.find_matches(_grid).is_empty():
+	if not has_match:
 		_grid.swap(from, to)
 		await _board_visual.animate_swap(from, to)
 		_play_miss_fx(from, to)
-		_sfx.play(&"swap")
+		_sfx.play(&"invalid")
+		_screen_fx.pulse_flash(Color(1.0, 0.35, 0.45, 1.0), 0.07, 0.16)
 		_set_resolving(false)
 		return
-	_sfx.play(&"swap")
+	_sfx.play(&"drop")
 	await _resolve_board_cascades(true)
 	_ensure_playable_board()
 	await _finish_turn_effects(before_snapshot)
+
+
+func _play_swap_fx(from: Vector2i, to: Vector2i, from_type: int, to_type: int) -> void:
+	if _board_visual == null:
+		return
+	var from_world := _board_visual.cell_to_world_global(from)
+	var to_world := _board_visual.cell_to_world_global(to)
+	var from_color := PieceVisual.color_for(from_type)
+	var to_color := PieceVisual.color_for(to_type)
+	_fx.spawn_sparkle(from_world + Vector3.UP * 0.25, from_color, 3)
+	_fx.spawn_sparkle(to_world + Vector3.UP * 0.25, to_color, 3)
+	_fx.spawn_burst(from_world + Vector3.UP * 0.2, from_color, 0.32)
+	_fx.spawn_burst(to_world + Vector3.UP * 0.2, to_color, 0.32)
+	var center := (from_world + to_world) * 0.5 + Vector3.UP * 0.25
+	_fx.spawn_ring(center, Color(1.0, 0.95, 0.8, 1.0), 0.7, 0.24)
+	_camera_rig.shake(0.05, 0.12)
 
 
 func _on_rotate_gravity_requested() -> void:
@@ -1199,9 +1276,19 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 	var center_color := Color(1.0, 0.86, 0.5, 1.0)
 	if score >= 300:
 		center_color = Color(0.66, 0.96, 0.7, 1.0)
-	_fx.float_text_at_world(center, "%d x %d = %d" % [chips, mult, score], center_color, 36, 0.95, 86.0)
+	_fx.float_text_at_world(center, "%d x %d = %d" % [chips, mult, score], center_color, 38, 0.98, 92.0)
+	if score > 0:
+		_fx.spawn_ring(center, center_color, 0.85 if score < 300 else 1.25, 0.26)
+		_fx.spawn_sparkle(center, center_color, 3)
+	if score >= 300:
+		_screen_fx.pulse_flash(center_color, 0.1, 0.2)
 	if score >= 500:
 		_fx.show_banner("МЕГА-ХОД!", Color(0.66, 0.96, 0.7, 1.0))
+		_fx.spawn_ring(center, Color(1.0, 0.95, 0.5, 1.0), 1.9, 0.36)
+		_fx.spawn_burst(center, Color(1.0, 0.9, 0.35, 1.0), 1.35)
+		_screen_fx.pulse_flash(Color(0.66, 0.96, 0.7, 1.0), 0.16, 0.24)
+		_screen_fx.pulse_warp(0.35, 0.32)
+		_camera_rig.shake(0.12, 0.18)
 	var popup_index := 0
 	for card_id in triggered_ids:
 		if popup_index >= 4:
@@ -1733,6 +1820,12 @@ func _update_input_state() -> void:
 func _select_cell(cell: Vector2i) -> void:
 	_selected_cell = cell
 	_board_visual.set_selected_cell(cell, true)
+	if _grid != null and _grid.is_valid_position(cell) and not _grid.is_empty(cell):
+		_sfx.play(&"slot")
+		var color := PieceVisual.color_for(_grid.get_piece(cell))
+		var world := _board_visual.cell_to_world_global(cell)
+		_fx.spawn_ring(world, color, 0.45, 0.2)
+		_fx.spawn_sparkle(world + Vector3.UP * 0.2, color, 2)
 
 
 func _clear_selection() -> void:
@@ -1976,6 +2069,7 @@ func _play_sweep_fx(cells: Array[Vector2i], piece_types: Array[int]) -> void:
 		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 1.0)
 		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 0.92, 0.25, 1.0), 0.45)
 		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 1.0, 1.0, 1.0), 0.2)
+		_fx.spawn_sparkle(world_position + Vector3.UP * 0.2, color, 3)
 	center /= float(cells.size())
 	var pink := Color(1.0, 0.25, 0.9, 1.0)
 	_fx.float_text_at_world(Vector3(center.x, 1.0, center.z), "СДУЛО!", pink, 32, 0.78, 60.0)
@@ -1992,8 +2086,9 @@ func _play_miss_fx(from: Vector2i, to: Vector2i) -> void:
 	var to_world := _board_visual.cell_to_world_global(to)
 	var midpoint := (from_world + to_world) * 0.5
 	midpoint.y = 0.95
-	_fx.float_text_at_world(midpoint, "МИМО!", Color(1.0, 0.94, 0.9, 1.0), 24, 0.62, 38.0)
-	_camera_rig.shake(0.07, 0.12)
+	_fx.float_text_at_world(midpoint, "МИМО!", Color(1.0, 0.94, 0.9, 1.0), 26, 0.66, 42.0)
+	_fx.spawn_sparkle(midpoint, Color(1.0, 0.45, 0.5, 1.0), 4)
+	_camera_rig.shake(0.09, 0.14)
 
 
 func _play_match_clear_fx(
@@ -2011,33 +2106,39 @@ func _play_match_clear_fx(
 		center /= float(match_group.cells.size())
 		center.y += 0.85
 		_fx.fly_chips(center, color, 5)
-		var font_size := 32
+		var font_size := 34
 		if match_group.tier != MatchThreeLogic.Tier.BASE:
-			font_size = 40
-		_fx.float_text_at_world(center, _match_popup_text(match_group), color, font_size, 0.82, 84.0)
+			font_size = 42
+		_fx.float_text_at_world(center, _match_popup_text(match_group), color, font_size, 0.86, 92.0)
 		var ring_scale := 1.0
 		if match_group.tier == MatchThreeLogic.Tier.ENHANCED:
-			ring_scale = 1.3
+			ring_scale = 1.35
 		elif match_group.tier == MatchThreeLogic.Tier.RARE:
-			ring_scale = 1.65
+			ring_scale = 1.75
 			rare_cleared = true
 		_fx.spawn_ring(center, color, ring_scale, 0.34)
+		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.95), ring_scale * 1.5, 0.24)
+		_fx.spawn_sparkle(center, color, 4, 1.2)
 		for cell in match_group.cells:
 			var burst_center := _board_visual.cell_to_world_global(cell)
 			burst_center.y += 0.2
-			_fx.spawn_burst(burst_center, color, 0.82)
-			_fx.spawn_burst(burst_center, Color(1.0, 0.92, 0.25, 1.0), 0.34)
-	_camera_rig.shake(0.14 + 0.07 * float(cascade_depth) + 0.012 * float(total_cells), 0.22 + 0.04 * float(cascade_depth))
-	_camera_rig.play_zoom_punch(0.16 + 0.06 * float(cascade_depth), 0.25)
-	_screen_fx.pulse_aberration(0.004 + 0.0025 * float(cascade_depth), 0.28)
-	_screen_fx.pulse_flash(Color(1.0, 0.92, 0.3, 1.0), 0.08 + 0.035 * float(cascade_depth), 0.2)
+			_fx.spawn_burst(burst_center, color, 0.95)
+			_fx.spawn_burst(burst_center, Color(1.0, 0.92, 0.25, 1.0), 0.44)
+			_fx.spawn_burst(burst_center, Color(1.0, 1.0, 1.0, 1.0), 0.22)
+			_fx.spawn_sparkle(burst_center, Color(1.0, 1.0, 1.0, 1.0), 2)
+	_camera_rig.shake(0.18 + 0.08 * float(cascade_depth) + 0.015 * float(total_cells), 0.24 + 0.045 * float(cascade_depth))
+	_camera_rig.play_zoom_punch(0.22 + 0.07 * float(cascade_depth), 0.26)
+	_screen_fx.pulse_aberration(0.005 + 0.0032 * float(cascade_depth), 0.3)
+	_screen_fx.pulse_flash(Color(1.0, 0.92, 0.3, 1.0), 0.1 + 0.04 * float(cascade_depth), 0.22)
 	if rare_cleared:
-		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.22, 0.28)
-		_screen_fx.pulse_warp(0.55, 0.42)
+		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.26, 0.3)
+		_screen_fx.pulse_warp(0.65, 0.46)
 	if cascade_depth >= 2:
-		_fx.show_banner("КАСКАД x%d" % cascade_depth, Color(1.0, 0.3, 0.95, 1.0))
-		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.2, 0.26)
-		_screen_fx.pulse_warp(0.6, 0.4)
+		_fx.show_banner("КАСКАД x%d!" % cascade_depth, Color(1.0, 0.3, 0.95, 1.0))
+		_fx.spawn_ring(Vector3(0.0, 0.55, 0.0), Color(1.0, 0.35, 0.9, 1.0), 3.0, 0.44)
+		_fx.spawn_burst(Vector3(0.0, 0.65, 0.0), Color(1.0, 0.35, 0.9, 1.0), 1.1)
+		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.24, 0.28)
+		_screen_fx.pulse_warp(0.68, 0.42)
 
 
 func _play_extra_clear_fx(diff: Dictionary) -> void:
@@ -2048,7 +2149,8 @@ func _play_extra_clear_fx(diff: Dictionary) -> void:
 		var color := PieceVisual.color_for(cleared_types[index])
 		var center := _board_visual.cell_to_world_global(cell)
 		center.y += 0.25
-		_fx.spawn_burst(center, color, 0.9)
+		_fx.spawn_burst(center, color, 0.95)
+		_fx.spawn_sparkle(center, Color(1.0, 0.96, 0.8, 1.0), 3)
 
 
 func _match_popup_text(match_group: MatchThreeLogic.MatchGroup) -> String:

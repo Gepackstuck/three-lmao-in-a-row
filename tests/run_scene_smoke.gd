@@ -90,6 +90,27 @@ func _run() -> void:
 				all_cells_roundtrip = false
 	_check(all_cells_roundtrip, "camera reprojection maps all 64 cells to themselves")
 
+	var hover_cell := Vector2i(-1, -1)
+	for y in grid.height:
+		for x in grid.width:
+			var candidate := Vector2i(x, y)
+			if not grid.is_empty(candidate) and not grid.is_immovable(candidate):
+				hover_cell = candidate
+				break
+		if hover_cell != Vector2i(-1, -1):
+			break
+	board_input.hover_changed.emit(hover_cell)
+	await process_frame
+	_check(board_visual.get_hover_cell() == hover_cell, "hovering a piece marks it as hovered")
+	var hovered_piece: PieceVisual = board_visual._piece_nodes[hover_cell]
+	_check(hovered_piece.is_hovered(), "hovered piece reacts with hover state")
+	_check(board_visual._hover_marker.visible, "hover ring marker shows under hovered piece")
+	board_input.hover_changed.emit(Vector2i(-1, -1))
+	await process_frame
+	_check(board_visual.get_hover_cell() == Vector2i(-1, -1), "leaving the board clears hover")
+	_check(not hovered_piece.is_hovered(), "piece leaves hover state")
+	_check(not board_visual._hover_marker.visible, "hover ring marker hides")
+
 	var frozen_cell := Vector2i(0, 0)
 	var frozen_from := Vector2i(1, 0)
 	grid.freeze_cell(frozen_cell, 2)
