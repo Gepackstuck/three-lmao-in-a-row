@@ -47,6 +47,7 @@ var unlocked_side_effects: Array[StringName] = []
 var discovered_mutations: Array[StringName] = []
 var mutation_observations: Dictionary = {}
 var upgrades: Dictionary = {}
+var tutorial_seen: bool = false
 
 
 func _ready() -> void:
@@ -67,6 +68,7 @@ func reset_meta() -> void:
 	discovered_mutations = []
 	mutation_observations = {}
 	upgrades = {"extra_gravity_charge": 0, "extra_max_hp": 0}
+	tutorial_seen = false
 
 
 func load_meta() -> void:
@@ -138,6 +140,13 @@ func buy_upgrade(upgrade_id: String) -> bool:
 	return true
 
 
+func mark_tutorial_seen() -> void:
+	if tutorial_seen:
+		return
+	tutorial_seen = true
+	save_meta()
+
+
 func get_starting_loadout() -> Dictionary:
 	var extra_hp := int(upgrades.get("extra_max_hp", 0)) * 5
 	var extra_charge := int(upgrades.get("extra_gravity_charge", 0))
@@ -207,6 +216,7 @@ func _default_dict() -> Dictionary:
 		"discovered_mutations": [],
 		"mutation_observations": {},
 		"upgrades": default_upgrades,
+		"tutorial_seen": false,
 	}
 
 
@@ -225,6 +235,7 @@ func _to_dict() -> Dictionary:
 		"discovered_mutations": _ids_to_strings(discovered_mutations),
 		"mutation_observations": mutation_observations.duplicate(true),
 		"upgrades": upgrades.duplicate(true),
+		"tutorial_seen": tutorial_seen,
 	}
 
 
@@ -252,6 +263,7 @@ func _apply_dict(data: Dictionary) -> void:
 		var upgrades_data: Dictionary = upgrades_value
 		for key in upgrades_data.keys():
 			upgrades[str(key)] = maxi(int(upgrades_data[key]), 0)
+	tutorial_seen = bool(data.get("tutorial_seen", false))
 
 
 static func _ids_to_strings(ids: Array[StringName]) -> Array[String]:

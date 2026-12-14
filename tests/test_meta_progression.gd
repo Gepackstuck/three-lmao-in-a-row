@@ -147,3 +147,19 @@ func test_buy_upgrade_and_starting_loadout() -> void:
 	assert_equal(meta.meta_currency, 30)
 	meta.free()
 	_cleanup()
+
+
+func test_tutorial_seen_flag_persists() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	assert_false(meta.tutorial_seen)
+	meta.tutorial_seen = false
+	meta.mark_tutorial_seen()
+	assert_true(meta.tutorial_seen)
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_true(loaded.tutorial_seen)
+	meta.free()
+	loaded.free()
+	_cleanup()

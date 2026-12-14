@@ -33,12 +33,24 @@ func _run() -> void:
 	var reward_screen: RewardScreen = main.get_node("RewardScreen")
 	var death_screen: DeathScreen = main.get_node("DeathScreen")
 	var journal_screen: RuleJournal = main.get_node("RuleJournal")
+	var tutorial_screen: TutorialScreen = main.get_node("TutorialScreen")
 	var grid: GridManager = main.get_grid()
 	var gravity: GravityController = main.get_gravity()
 	var rotate_button: Button = hud.find_child("RotateButton", true, false)
 	var direction_label: Label = hud.find_child("DirectionLabel", true, false)
 	var gravity_arrow: Node3D = board_visual.find_child("GravityArrow", true, false)
 
+	_check(tutorial_screen.is_open(), "tutorial opens automatically on first run")
+	_check(tutorial_screen.get_page_count() >= 6, "tutorial has pages")
+	tutorial_screen.next_page()
+	_check(tutorial_screen.get_page_index() == 1, "tutorial advances to next page")
+	tutorial_screen.previous_page()
+	_check(tutorial_screen.get_page_index() == 0, "tutorial goes back to previous page")
+	tutorial_screen.close()
+	await process_frame
+	await process_frame
+	_check(not tutorial_screen.is_open(), "tutorial closes")
+	_check(bool(meta.tutorial_seen), "tutorial seen flag is saved")
 	_check(grid.get_empty_cells().is_empty(), "initial floor grid is full")
 	_check(grid.width == 8 and grid.height == 8, "initial floor grid is 8x8")
 	_check(board_visual.get_piece_count() == grid.width * grid.height, "board visual matches grid pieces")
@@ -119,6 +131,13 @@ func _run() -> void:
 	await process_frame
 	_check(not journal_screen.visible, "journal closes")
 
+	hud.tutorial_requested.emit()
+	await process_frame
+	_check(tutorial_screen.is_open(), "tutorial reopens from HUD")
+	tutorial_screen.close()
+	await process_frame
+	_check(not tutorial_screen.is_open(), "tutorial closes after reopening")
+
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
@@ -165,6 +184,7 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(not death_screen.visible, "death screen closes on restart")
+	_check(not tutorial_screen.is_open(), "tutorial does not reopen on later runs")
 	_check(run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE, "new run starts on floor 1")
 	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 1, "new run has clean floor number")
 	_check(run_manager.get_run_state().hp == run_manager.get_run_state().max_hp, "new run restores HP")

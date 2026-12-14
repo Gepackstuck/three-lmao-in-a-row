@@ -19,6 +19,7 @@ const MAX_CASCADE_STEPS := 128
 @onready var _shop_screen: ShopScreen = $ShopScreen
 @onready var _event_screen: EventScreen = $EventScreen
 @onready var _sfx: SfxDirector = $SfxDirector
+@onready var _tutorial_screen: TutorialScreen = $TutorialScreen
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -95,6 +96,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_on_journal_closed()
 			else:
 				_open_journal()
+		KEY_H:
+			if _tutorial_screen.is_open():
+				_tutorial_screen.close()
+			else:
+				_open_tutorial()
 
 
 func _connect_signals() -> void:
@@ -111,6 +117,8 @@ func _connect_signals() -> void:
 	_hud.shard_stack_requested.connect(_on_shard_stack_requested)
 	_hud.journal_requested.connect(_open_journal)
 	_hud.undo_requested.connect(_request_undo)
+	_hud.tutorial_requested.connect(_open_tutorial)
+	_tutorial_screen.closed.connect(_on_tutorial_closed)
 	_board_input.cell_clicked.connect(_on_cell_clicked)
 	_board_input.swap_requested.connect(_on_swap_requested)
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
@@ -190,7 +198,9 @@ func _on_floor_started(data: FloorData) -> void:
 	_hud.update_timer(_timer_remaining, true)
 	_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
 	_sfx.play(&"match")
-	if data.floor_type == FloorData.FloorType.SHOP:
+	if data.floor_number == 1 and not bool(_meta.tutorial_seen):
+		_open_tutorial()
+	elif data.floor_type == FloorData.FloorType.SHOP:
 		_open_shop()
 	elif data.floor_type == FloorData.FloorType.EVENT:
 		_open_event()
@@ -245,6 +255,7 @@ func _on_run_ended(result: RunResult) -> void:
 	_journal_screen.hide_screen()
 	_shop_screen.hide_screen()
 	_event_screen.hide_screen()
+	_tutorial_screen.hide_screen()
 	_modal_open = true
 	_can_undo = false
 	_is_resolving = false
@@ -774,6 +785,65 @@ func _activate_shards(shards: Array[RuleShardResource]) -> void:
 	_set_resolving(false)
 
 
+func _open_tutorial() -> void:
+	if _is_resolving or _modal_open or _run_state == null:
+		return
+	if _tutorial_screen.is_open():
+		return
+	_modal_open = true
+	_clear_selection()
+	_tutorial_screen.show_tutorial(_tutorial_pages())
+	_update_input_state()
+
+
+func _on_tutorial_closed() -> void:
+	_modal_open = false
+	if _meta != null and not bool(_meta.tutorial_seen):
+		_meta.mark_tutorial_seen()
+	_update_input_state()
+
+
+func _tutorial_pages() -> Array[Dictionary]:
+	var pages: Array[Dictionary] = [
+		{
+			"title": "ЦЕЛЬ ЗАБЕГА",
+			"body": "10 ЭТАЖЕЙ. НА КАЖДОМ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ, ПОКА ЕСТЬ ХОДЫ И ВРЕМЯ. ПОСЛЕ ЭТАЖА ВЫБИРАЕШЬ ОДНУ НАГРАДУ ИЗ ТРЁХ. СМЕРТЬ КОНЕЧНА, НО МЕТА-ВАЛЮТА И ОТКРЫТИЯ ОСТАЮТСЯ НАВСЕГДА.",
+			"hint": "ПОПРОБУЙ: ЗАКРОЙ ОБУЧЕНИЕ И СДЕЛАЙ ПЕРВЫЙ ОБМЕН ФИШКАМИ.",
+		},
+		{
+			"title": "ОБМЕН И МАТЧИ",
+			"body": "КЛИКНИ ПО ФИШКЕ, ПОТОМ ПО СОСЕДНЕЙ - ИЛИ СВАЙПНИ ОТ ОДНОЙ К ДРУГОЙ. ТРОЙКА В РЯД ДАЁТ ОЧКИ И КАРТУ. 4 В ЛИНИЮ - ЖИРНЫЙ МАТЧ, 5+ И L/T - ЛЕГЕНДАРНЫЙ. ОБМЕН БЕЗ МАТЧА ВОЗВРАЩАЕТ ФИШКИ И НЕ ТРАТИТ ХОД.",
+			"hint": "ПОПРОБУЙ: СОБЕРИ ЛЮБУЮ ТРОЙКУ И ПОСМОТРИ НА КАСКАД.",
+		},
+		{
+			"title": "ГРАВИТАЦИОННЫЙ РЫЧАГ",
+			"body": "КНОПКА ПОВЕРНУТЬ НА 90 ВНИЗУ СПРАВА. ОНА ТРАТИТ 1 ЗАРЯД, ПОВОРАЧИВАЕТ ГРАВИТАЦИЮ ПО ЧАСОВОЙ СТРЕЛКЕ, СДУВАЕТ КРАЙНЮЮ ЛИНИЮ НОВОГО НИЗА, ПЕРЕСЫПАЕТ ФИШКИ И ЗАПУСКАЕТ КАСКАДЫ. БЕЗ ЗАРЯДОВ КНОПКА ГАСНЕТ.",
+			"hint": "ПОПРОБУЙ: НАЖМИ РЫЧАГ И ПОСМОТРИ, КУДА ПОЛЕТЕЛИ ФИШКИ.",
+		},
+		{
+			"title": "ОЧКИ, ХОДЫ, ТАЙМЕР, HP",
+			"body": "ЦЕЛЬ ПО ОЧКАМ - В ВЕРХНЕЙ ПАНЕЛИ. У КАЖДОГО ХОДА ЕСТЬ ТАЙМЕР 15 СЕК: ЕСЛИ НЕ УСПЕТЬ, ИГРОК ТЕРЯЕТ HP, А ТАЙМЕР СБРАСЫВАЕТСЯ. ХОДЫ СВЕРХ ЛИМИТА ТОЖЕ СНИМАЮТ HP. ПОКА ИДЁТ КАСКАД ИЛИ ОТКРЫТ ЭКРАН, ТАЙМЕР СТОИТ.",
+			"hint": "ПОПРОБУЙ: СЛЕДИ ЗА СТРОКОЙ ОЧКИ / ХОДЫ / ВРЕМЯ И НЕ ЗАЛИПАЙ.",
+		},
+		{
+			"title": "КАРТЫ И РЕЛИКВИИ",
+			"body": "ЗА КАЖДЫЙ МАТЧ В КОЛОДУ ПАДАЕТ КАРТА. КАРТЫ СРАБАТЫВАЮТ САМИ ПО ЦВЕТУ И ТИРУ МАТЧА: КРАСНЫЙ ШАР ДАЁТ ОЧКИ, СИНИЙ ЛЁД ЗАМОРАЖИВАЕТ, ЗЕЛЁНЫЙ РОСТ СПАВНИТ ФИШКИ, ФИОЛЕТОВЫЙ ВИХРЬ ВОЗВРАЩАЕТ ЗАРЯД. КАРТЫ ДВУХ ЦВЕТОВ В ОДНОМ ХОДЕ ПЕРЕМНОЖАЮТ ОЧКИ. РЕЛИКВИИ ДАЮТ ПАССИВНЫЕ БОНУСЫ.",
+			"hint": "ПОПРОБУЙ: НАЖМИ J И ЗАГЛЯНИ В ЖУРНАЛ ПРАВИЛ.",
+		},
+		{
+			"title": "ОСКОЛКИ, ПОБОЧКИ, МУТАЦИИ",
+			"body": "СЛЕВА - ОСКОЛКИ ПРАВИЛ: НАЖМИ НА ОСКОЛОК, ЧТОБЫ АКТИВИРОВАТЬ ЕГО, ИЛИ СТЕК ВСЕ - ВСЕ СРАЗУ, НО ТАЙМЕРЫ СОКРАТЯТСЯ. КОГДА ТАЙМЕР ИСТЕКАЕТ, ГРЕМИТ ВЗРЫВ. КАЖДЫЙ МАТЧ КИДАЕТ ПОБОЧНЫЙ ЭФФЕКТ: ЗЕЛЁНЫЙ ТЕКСТ - ПЛЮС, КРАСНЫЙ - МИНУС, БЕЛЫЙ - НЕЙТРАЛ. СКРЫТЫЕ МУТАЦИИ РАБОТАЮТ ОТ СОСТАВА КОЛОДЫ ВСЕГДА, НО В ЖУРНАЛЕ СКРЫТЫ ЗА ??? С ПОДСКАЗКОЙ, ПОКА НЕ ОТКРОЕШЬ.",
+			"hint": "ПОПРОБУЙ: АКТИВИРУЙ ОСКОЛОК И СДЕЛАЙ ХОД, ЧТОБЫ ТАЙМЕР ТИКНУЛ.",
+		},
+		{
+			"title": "НАГРАДЫ, ЛАВКА, ОТМЕНА",
+			"body": "ПОСЛЕ ЭТАЖА ВЫБИРАЙ 1 НАГРАДУ ИЗ 3: КАРТА, РЕЛИКВИЯ, УЛУЧШЕНИЕ, ЗОЛОТО ИЛИ ОСКОЛОК. ХОТЯ БЫ ОДНА НАГРАДА ВСЕГДА БЕЗОПАСНА (ЗОЛОТО ИЛИ HP). В ЛАВКЕ МОЖНО СЖЕЧЬ ИЛИ СЛИТЬ ДВЕ ОДИНАКОВЫЕ КАРТЫ ЗА ЗОЛОТО. Z - ОТМЕНИТЬ ПОСЛЕДНИЙ ХОД. H - ЭТО ОБУЧЕНИЕ. ПОСЛЕ СМЕРТИ МЕТА-ВАЛЮТА И ОТКРЫТИЯ СОХРАНЯЮТСЯ.",
+			"hint": "ПОПРОБУЙ: ДОЙДИ ДО НАГРАДЫ, ЗАЙДИ В ЖУРНАЛ И ПРОВЕРЬ ОТМЕНУ ХОДА.",
+		},
+	]
+	return pages
+
+
 func _open_journal() -> void:
 	if _run_state == null or _mutations == null or _shards == null or _side_effects == null:
 		return
@@ -1004,6 +1074,8 @@ func _close_all_modals_silent() -> void:
 		_shop_screen.hide_screen()
 	if _event_screen != null:
 		_event_screen.hide_screen()
+	if _tutorial_screen != null:
+		_tutorial_screen.hide_screen()
 
 
 func _can_player_act() -> bool:

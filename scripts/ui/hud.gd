@@ -6,6 +6,7 @@ signal shard_activate_requested(shard_id: StringName)
 signal shard_stack_requested
 signal journal_requested
 signal undo_requested
+signal tutorial_requested
 
 const TOAST_HOLD_SECONDS := 1.9
 const TOAST_FADE_SECONDS := 0.35
@@ -41,6 +42,7 @@ var _side_panel: PanelContainer
 var _relic_label: Label
 var _journal_button: Button
 var _undo_button: Button
+var _tutorial_button: Button
 
 
 func _ready() -> void:
@@ -203,6 +205,10 @@ func _on_journal_pressed() -> void:
 	journal_requested.emit()
 
 
+func _on_tutorial_pressed() -> void:
+	tutorial_requested.emit()
+
+
 func _on_undo_pressed() -> void:
 	undo_requested.emit()
 
@@ -306,6 +312,10 @@ func _build_extra_panels() -> void:
 	var side_spacer := Control.new()
 	side_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side_box.add_child(side_spacer)
+	_tutorial_button = _make_small_button()
+	_tutorial_button.text = "ОБУЧЕНИЕ (H)"
+	_tutorial_button.pressed.connect(_on_tutorial_pressed)
+	side_box.add_child(_tutorial_button)
 	_journal_button = _make_small_button()
 	_journal_button.text = "ЖУРНАЛ (J)"
 	_journal_button.pressed.connect(_on_journal_pressed)
