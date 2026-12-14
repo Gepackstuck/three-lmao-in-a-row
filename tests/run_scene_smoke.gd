@@ -38,7 +38,6 @@ func _run() -> void:
 	var gravity: GravityController = main.get_gravity()
 	var rotate_button: Button = hud.find_child("RotateButton", true, false)
 	var direction_label: Label = hud.find_child("DirectionLabel", true, false)
-	var gravity_arrow: Node3D = board_visual.find_child("GravityArrow", true, false)
 
 	_check(tutorial_screen.is_open(), "tutorial opens automatically on first run")
 	_check(tutorial_screen.get_page_count() >= 4, "tutorial has pages")
@@ -62,7 +61,7 @@ func _run() -> void:
 	_check(gravity.charges == 3, "gravity starts with 3 charges")
 	_check(rotate_button != null and not rotate_button.disabled, "rotate button is enabled")
 	_check(direction_label.text == "ВНИЗ", "HUD shows DOWN direction")
-	_check(gravity_arrow != null and gravity_arrow.position.z < -4.0, "3D arrow marks DOWN edge")
+	_check(board_visual.find_child("GravityArrow", true, false) == null, "3D gravity arrow is removed from rotating table")
 	_check(run_manager.get_run_state() != null, "run state is initialized")
 	_check(run_manager.get_run_state().floor_number == 1, "run starts on floor 1")
 	_check(run_manager.get_target_score() > 0, "floor has a score target")
@@ -135,8 +134,8 @@ func _run() -> void:
 	_check(grid.to_rows() != before_rotation, "lever sweep changes the board")
 	_check(gravity.current_dir == GravityController.Direction.RIGHT, "first rotation points RIGHT")
 	_check(gravity.charges == 2, "first rotation spends one charge")
-	_check(direction_label.text == "ВПРАВО", "HUD shows RIGHT direction")
-	_check(gravity_arrow.position.x < -4.0, "3D arrow moves to RIGHT edge")
+	_check(direction_label.text == "ВНИЗ", "HUD gravity stays screen-down")
+	_check(hud._gravity_indicator.get_turn_steps() == 1, "HUD gravity dial shows one table turn")
 	_check(absf(board_visual.get_table_yaw() + PI * 0.5) < 0.01, "table rotates 90 degrees clockwise on lever pull")
 	var rotated_roundtrip := true
 	for y in grid.height:

@@ -208,15 +208,44 @@ func _build_match_free_rows(rng: RandomNumberGenerator, size: Vector2i) -> Array
 	for y in size.y:
 		var row := PackedInt32Array()
 		row.resize(size.x)
+		row.fill(GridManager.EMPTY)
+		rows.append(row)
 		for x in size.x:
 			var allowed: Array[int] = []
 			for piece_type in GridManager.PIECE_TYPES:
-				if x >= 2 and row[x - 1] == piece_type and row[x - 2] == piece_type:
-					continue
-				if y >= 2 and rows[y - 1][x] == piece_type and rows[y - 2][x] == piece_type:
-					continue
-				allowed.append(piece_type)
+				if _placed_cluster_size(rows, size, Vector2i(x, y), piece_type) < MatchThreeLogic.MIN_MATCH_LENGTH:
+					allowed.append(piece_type)
+			if allowed.is_empty():
+				allowed = GridManager.PIECE_TYPES.duplicate()
 			var allowed_index := rng.randi_range(0, allowed.size() - 1)
-			row[x] = allowed[allowed_index]
-		rows.append(row)
+			rows[y][x] = allowed[allowed_index]
 	return rows
+
+
+func _placed_cluster_size(
+	rows: Array[PackedInt32Array],
+	size: Vector2i,
+	start: Vector2i,
+	piece_type: int
+) -> int:
+	var visited: Dictionary = {start: true}
+	var stack: Array[Vector2i] = [start]
+	var count := 0
+	while not stack.is_empty():
+		var cell: Vector2i = stack.pop_back()
+		count += 1
+		if count >= MatchThreeLogic.MIN_MATCH_LENGTH:
+			return count
+		for offset in MatchThreeLogic.NEIGHBOR_OFFSETS:
+			var neighbor := cell + offset
+			if neighbor.x < 0 or neighbor.x >= size.x or neighbor.y < 0 or neighbor.y > start.y:
+				continue
+			if neighbor.y == start.y and neighbor.x >= start.x:
+				continue
+			if visited.has(neighbor):
+				continue
+			if rows[neighbor.y][neighbor.x] != piece_type:
+				continue
+			visited[neighbor] = true
+			stack.append(neighbor)
+	return count

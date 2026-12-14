@@ -74,9 +74,9 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 | `small_board` | Тесная сетка | `BOARD_SIZE` | `7` | поле 7×7 |
 | `goal_red_30` | Красная цель | `COLOR_COLLECTION_GOAL` | `30`, `RED` | собрать 30 красных фишек: +60 очков |
 | `goal_yellow_30` | Жёлтая цель | `COLOR_COLLECTION_GOAL` | `30`, `YELLOW` | собрать 30 жёлтых фишек: +60 очков |
-| `gravity_starts_right` | Крен вправо | `START_GRAVITY_DIRECTION` | `RIGHT` | стартовая гравитация вправо |
-| `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стартовая гравитация вверх |
-| `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стартовая гравитация влево |
+| `gravity_starts_right` | Крен вправо | `START_GRAVITY_DIRECTION` | `RIGHT` | стол стартует повёрнутым на 90° по часовой |
+| `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стол стартует перевёрнутым на 180° |
+| `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стол стартует повёрнутым на 90° против часовой |
 | `toxic_floor` | Гниль | `TURN_DAMAGE` | `1` | каждый завершённый ход без победы на этаже снимает 1 HP (с 4-го этажа) |
 
 Совместимость: не более одного модификатора каждого семейства (`START_GRAVITY_DIRECTION`, `COLOR_COLLECTION_GOAL`, `BOARD_SIZE`), `FREE_ROTATION` не сочетается с `CASCADE_CHARGE_BONUS` (бонус зарядов бесполезен). Базовый лимит рычага — 1 поворот на этаж; `FREE_ROTATION` и реликвия `free_lever` поднимают его до 2 и делают повороты бесплатными, но не выше.

@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_gravity_left"
 display_name = "Левый крен"
-description = "Гравитация повёрнута влево, пока осколок активен."
+description = "Стол повёрнут влево, пока осколок активен."
 shard_type = 0
 effect_value = 3
 secondary_value = -1

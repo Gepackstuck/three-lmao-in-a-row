@@ -267,7 +267,7 @@ func _on_floor_started(data: FloorData) -> void:
 	if PuzzleStateValidator.is_soft_locked(_grid):
 		_ensure_playable_board()
 	_board_visual.bind(_grid)
-	_board_visual.set_gravity_direction(_gravity.current_dir, false)
+	_board_visual.set_table_rotation_for_gravity(data.initial_gravity_direction)
 	_board_visual.refresh_status_markers()
 	_board_input.configure(_camera_rig.camera, Vector2i(_grid.width, _grid.height), _board_visual)
 	_board_input.cancel_pointer()
@@ -494,7 +494,7 @@ func _on_rotate_gravity_requested() -> void:
 		for mutation in _mutations.active_mutations:
 			if mutation.mutation_type == DeckMutationResource.MutationType.GRAVITY_BIAS:
 				if not hinted and not _mutations.is_discovered(mutation.id):
-					_hud.show_message("СТРЕЛКА ГРАВИТАЦИИ ДЁРНУЛАСЬ КАК-ТО НЕ ТАК...")
+					_hud.show_message("СТОЛ КРУТАНУЛСЯ КАК-ТО НЕ ТАК...")
 					hinted = true
 				_observe_mutation_event("gravity", mutation.trigger_color, true)
 	var rotation_steps := posmod(int(_gravity.current_dir) - int(before_direction), 4)
@@ -502,7 +502,6 @@ func _on_rotate_gravity_requested() -> void:
 		rotation_steps = 4
 	_set_resolving(true)
 	_camera_rig.play_gravity_tilt(_gravity.current_dir)
-	_board_visual.set_gravity_direction(_gravity.current_dir, true)
 	var table_tween: Tween = _board_visual.animate_table_rotation(rotation_steps)
 	_play_lever_fx()
 	_sfx.play(&"lever")
@@ -685,6 +684,7 @@ func _apply_side_effects_for_matches(matches: Array[MatchThreeLogic.MatchGroup])
 	if _side_effects == null or _run_state == null:
 		return
 	var grid_changed := false
+	var gravity_changed := false
 	var applied_count := 0
 	for match_group in matches:
 		if _run_state == null:
@@ -702,13 +702,17 @@ func _apply_side_effects_for_matches(matches: Array[MatchThreeLogic.MatchGroup])
 		if not result.affected_cells.is_empty() or result.soft_lock_shuffled or result.cancelled:
 			grid_changed = true
 		if result.gravity_changed:
-			_board_visual.set_gravity_direction(_gravity.current_dir, true)
+			gravity_changed = true
 	_run_state = _run_manager.get_run_state()
 	if applied_count > 0:
 		_sync_gravity_from_state()
 		if grid_changed:
 			_board_visual.rebuild()
 			_board_visual.refresh_status_markers()
+		if gravity_changed:
+			var gravity_tween: Tween = _board_visual.animate_to_gravity(_gravity.current_dir)
+			if gravity_tween != null:
+				await gravity_tween.finished
 		if _run_state != null:
 			_mutations.recompute_from_ids(_run_state.deck)
 		_refresh_all_hud()
@@ -763,7 +767,9 @@ func _tick_shards_fx() -> void:
 	if _run_state != null:
 		_mutations.recompute_from_ids(_run_state.deck)
 	_sync_gravity_from_state()
-	_board_visual.set_gravity_direction(_gravity.current_dir, true)
+	var shard_gravity_tween: Tween = _board_visual.animate_to_gravity(_gravity.current_dir)
+	if shard_gravity_tween != null:
+		await shard_gravity_tween.finished
 	_refresh_all_hud()
 	_board_visual.refresh_status_markers()
 	await get_tree().create_timer(0.4).timeout
@@ -962,7 +968,9 @@ func _activate_shards(shards: Array[RuleShardResource]) -> void:
 		_board_visual.rebuild()
 	_board_visual.refresh_status_markers()
 	if _gravity.current_dir != before_dir:
-		_board_visual.set_gravity_direction(_gravity.current_dir, true)
+		var shard_table_tween: Tween = _board_visual.animate_to_gravity(_gravity.current_dir)
+		if shard_table_tween != null:
+			await shard_table_tween.finished
 		_camera_rig.play_gravity_tilt(_gravity.current_dir)
 	_sync_gravity_from_state()
 	_refresh_all_hud()
@@ -1009,7 +1017,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 		},
 		{
 			"title": "РЫЧАГ, ОСКОЛКИ, НАГРАДЫ",
-			"body": "РЫЧАГ СПРАВА ВНИЗУ ПОВОРАЧИВАЕТ ГРАВИТАЦИЮ, СДУВАЕТ КРАЙ ПОЛЯ И ПЕРЕСЫПАЕТ ФИШКИ. ЭТО ХОД И 1 ЗАРЯД. СЛЕВА - ОСКОЛКИ: НЕОБЯЗАТЕЛЬНЫЕ РАЗОВЫЕ УСИЛЕНИЯ, НАЖМИ, ЧТОБЫ АКТИВИРОВАТЬ. ПОСЛЕ ЭТАЖА ВЫБИРАЙ НАГРАДУ: КАРТУ, РЕЛИКВИЮ ИЛИ УЛУЧШЕНИЕ. Z - ОТМЕНА ХОДА, J - ЖУРНАЛ.",
+			"body": "РЫЧАГ СПРАВА ВНИЗУ ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ НИЖНИЙ КРАЙ И ПЕРЕСЫПАЕТ ФИШКИ ВНИЗ. ЭТО ХОД И 1 ЗАРЯД. СЛЕВА - ОСКОЛКИ: НЕОБЯЗАТЕЛЬНЫЕ РАЗОВЫЕ УСИЛЕНИЯ, НАЖМИ, ЧТОБЫ АКТИВИРОВАТЬ. ПОСЛЕ ЭТАЖА ВЫБИРАЙ НАГРАДУ: КАРТУ, РЕЛИКВИЮ ИЛИ УЛУЧШЕНИЕ. Z - ОТМЕНА ХОДА, J - ЖУРНАЛ.",
 			"hint": "ПРОБУЙ РАЗНЫЕ ЦВЕТА КАРТ - КАЖДЫЙ ЗАБЕГ СОБИРАЕТСЯ ПО-НОВОМУ.",
 		},
 	]
@@ -1273,7 +1281,6 @@ func _restore_undo_snapshot(snapshot: Dictionary) -> void:
 	_timer_remaining = turn_timer_seconds
 	_clear_selection()
 	_board_visual.set_table_yaw(float(snapshot.get("table_yaw", 0.0)))
-	_board_visual.set_gravity_direction(_gravity.current_dir, false)
 	_board_visual.refresh_status_markers()
 	_refresh_all_hud()
 	_update_input_state()

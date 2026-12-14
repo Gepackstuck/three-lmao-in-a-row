@@ -73,7 +73,8 @@ func update_gravity(
 	lever_uses_max: int = 1
 ) -> void:
 	_gravity_indicator.set_direction(direction)
-	_direction_label.text = _direction_name(direction)
+	_direction_label.text = "ВНИЗ"
+	_direction_label.tooltip_text = "Гравитация всегда тянет к нижнему краю экрана. Рычаг поворачивает стол по часовой стрелке."
 	var has_free := free_rotations > 0
 	var can_pay := charges > 0 or has_free
 	_rotate_button.disabled = is_resolving or lever_uses_left <= 0 or not can_pay
@@ -315,17 +316,6 @@ func _on_undo_pressed() -> void:
 
 func _hide_toast() -> void:
 	_toast.visible = false
-
-
-func _direction_name(direction: GravityController.Direction) -> String:
-	match direction:
-		GravityController.Direction.RIGHT:
-			return "ВПРАВО"
-		GravityController.Direction.UP:
-			return "ВВЕРХ"
-		GravityController.Direction.LEFT:
-			return "ВЛЕВО"
-	return "ВНИЗ"
 
 
 func _build_extra_panels() -> void:

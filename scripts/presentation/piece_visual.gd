@@ -63,6 +63,7 @@ var _shadow: MeshInstance3D
 var _eyes: Array[Node3D] = []
 var _eye_scales: Array[Vector3] = []
 var _drag_active := false
+var _facing_yaw := 0.0
 var _elapsed := 0.0
 var _blink_timer := 2.0
 var _bob_phase := 0.0
@@ -88,11 +89,17 @@ func _process(delta: float) -> void:
 		_play_blink()
 
 
-func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Vector3) -> void:
+func initialize(
+	p_piece_type: int,
+	p_grid_position: Vector2i,
+	world_position: Vector3,
+	facing_yaw: float = 0.0
+) -> void:
 	piece_type = p_piece_type
 	grid_position = p_grid_position
 	position = world_position
-	rotation = Vector3.ZERO
+	_facing_yaw = facing_yaw
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
 	_elapsed = 0.0
 	_bob_phase = float(p_grid_position.x * 1.7 + p_grid_position.y * 2.3)
@@ -168,7 +175,7 @@ func begin_drag_pose() -> void:
 	_drag_active = true
 	_set_flash(0.0)
 	_set_glow(0.35)
-	rotation = Vector3.ZERO
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3(1.12, 0.92, 1.12)
 	if _face != null:
 		_face.scale = Vector3(1.08, 1.08, 1.08)
@@ -181,7 +188,7 @@ func update_drag_pose(base: Vector3, offset: Vector3, lift: float, strength: flo
 	position = base + offset + Vector3.UP * lift
 	rotation = Vector3(
 		clampf(offset.z * 0.38, -0.22, 0.22),
-		0.0,
+		_facing_yaw,
 		clampf(-offset.x * 0.34, -0.28, 0.28)
 	)
 	scale = Vector3(1.12 - 0.04 * strength, 0.92 + 0.11 * strength, 1.12 - 0.04 * strength)
@@ -203,10 +210,10 @@ func end_drag_pose(snap_back: bool, base: Vector3) -> void:
 		_tween.set_trans(Tween.TRANS_BACK)
 		_tween.set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "position", base, 0.22)
-		_tween.tween_property(self, "rotation", Vector3.ZERO, 0.22)
+		_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), 0.22)
 		_tween.tween_property(self, "scale", Vector3.ONE, 0.22)
 	else:
-		rotation = Vector3.ZERO
+		rotation = Vector3(0.0, _facing_yaw, 0.0)
 		scale = Vector3.ONE
 
 
@@ -219,7 +226,7 @@ func cancel_drag_pose(base: Vector3) -> void:
 	_kill_tween()
 	_kill_highlight_tween()
 	position = base
-	rotation = Vector3.ZERO
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
 
 
@@ -229,7 +236,7 @@ func nudge_to(target: Vector3, tilt: Vector3) -> void:
 	_kill_highlight_tween()
 	_kill_tween()
 	position = target
-	rotation = tilt
+	rotation = Vector3(tilt.x, _facing_yaw, tilt.z)
 	scale = Vector3(0.96, 1.02, 0.96)
 	_set_glow(0.18)
 
@@ -242,7 +249,7 @@ func release_nudge(base: Vector3, duration: float = 0.18) -> void:
 	_tween.set_trans(Tween.TRANS_BACK)
 	_tween.set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "position", base, duration)
-	_tween.tween_property(self, "rotation", Vector3.ZERO, duration)
+	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), duration)
 	_tween.tween_property(self, "scale", Vector3.ONE, duration)
 
 
@@ -272,7 +279,7 @@ func move_to(
 			.set_trans(Tween.TRANS_BACK if absf(spin_turns) > 0.001 else Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
 	if absf(spin_turns) > 0.001:
-		_tween.tween_property(self, "rotation", Vector3(0.0, spin_turns * TAU, 0.0), duration) \
+		_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw + spin_turns * TAU, 0.0), duration) \
 			.set_trans(Tween.TRANS_BACK if arc_height > 0.001 else Tween.TRANS_CUBIC) \
 			.set_ease(Tween.EASE_OUT)
 		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
@@ -299,8 +306,8 @@ func fall_to(target: Vector3, duration: float, tilt: float = 0.0) -> Tween:
 	_tween.tween_property(self, "position", target, duration) \
 		.set_trans(Tween.TRANS_BOUNCE) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", Vector3.ZERO, duration * 0.85) \
-		.from(Vector3(0.0, 0.0, tilt)) \
+	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), duration * 0.85) \
+		.from(Vector3(0.0, _facing_yaw, tilt)) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
@@ -318,7 +325,7 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	_set_flash(0.0)
 	position = target + Vector3.UP * spawn_height
 	scale = Vector3(0.55, 1.35, 0.55)
-	rotation = Vector3(0.0, PI * 0.55, 0.22)
+	rotation = Vector3(0.0, _facing_yaw + PI * 0.55, 0.22)
 	_tween = create_tween()
 	_tween.set_parallel(true)
 	_tween.tween_property(self, "position", target, duration) \
@@ -327,7 +334,7 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.85) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", Vector3.ZERO, duration * 0.8) \
+	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw, 0.0), duration * 0.8) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	return _tween
@@ -345,8 +352,8 @@ func play_clear() -> Tween:
 		.from(Vector3.ONE) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", Vector3(0.0, PI * 1.25, 0.35), CLEAR_DURATION * 0.38) \
-		.from(Vector3.ZERO) \
+	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw + PI * 1.25, 0.35), CLEAR_DURATION * 0.38) \
+		.from(Vector3(0.0, _facing_yaw, 0.0)) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_OUT)
 	_tween.chain().tween_property(self, "scale", Vector3(0.02, 0.02, 0.02), CLEAR_DURATION * 0.62) \
@@ -383,7 +390,11 @@ func sweep_off(
 	_tween.tween_property(
 		self,
 		"rotation",
-		Vector3(spin_sign * TAU * 1.1, spin_sign * TAU * 1.5, spin_sign * TAU * 0.8),
+		Vector3(
+			spin_sign * TAU * 1.1,
+			_facing_yaw + spin_sign * TAU * 1.5,
+			spin_sign * TAU * 0.8
+		),
 		duration
 	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).set_delay(delay)
 	_tween.tween_property(self, "scale", Vector3.ONE * 0.18, duration) \
@@ -407,6 +418,65 @@ func _set_sweep_progress(
 		start.y + arc - clamped * clamped * 2.0,
 		start.z + direction.z * distance * clamped
 	)
+
+
+func set_facing_yaw(yaw: float) -> void:
+	_kill_tween()
+	_kill_highlight_tween()
+	_facing_yaw = yaw
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
+	scale = Vector3.ONE
+	_restore_drag_shadow()
+
+
+func play_jelly_spin(board: Node3D, duration: float, delay: float, hop_height: float) -> Tween:
+	_kill_tween()
+	_kill_highlight_tween()
+	_drag_active = false
+	_restore_drag_shadow()
+	_set_flash(0.0)
+	_set_glow(0.0)
+	var start_position := position
+	_tween = create_tween()
+	_tween.tween_method(
+		_set_jelly_frame.bind(start_position, board, hop_height),
+		0.0,
+		1.0,
+		duration
+	).set_delay(delay)
+	_tween.tween_callback(_finish_jelly_spin.bind(start_position, board))
+	return _tween
+
+
+func _set_jelly_frame(
+	progress: float,
+	start_position: Vector3,
+	board: Node3D,
+	hop_height: float
+) -> void:
+	var clamped := clampf(progress, 0.0, 1.0)
+	var hop := sin(clamped * PI)
+	var wobble := sin(clamped * PI * 2.0) * (1.0 - clamped * 0.55)
+	var stretch_y := 1.0 + 0.2 * wobble
+	var stretch_xz := 1.0 - 0.12 * wobble
+	var jump := hop * hop_height
+	position = start_position + Vector3.UP * jump
+	scale = Vector3(stretch_xz, stretch_y, stretch_xz)
+	var root_yaw := board.rotation.y
+	rotation = Vector3(
+		sin(clamped * PI * 2.0) * 0.1 * (1.0 - clamped),
+		-root_yaw,
+		sin(clamped * PI * 3.0) * 0.08 * (1.0 - clamped)
+	)
+	_set_drag_shadow(jump, 1.0 - 0.22 * hop)
+
+
+func _finish_jelly_spin(start_position: Vector3, board: Node3D) -> void:
+	_facing_yaw = -board.rotation.y
+	position = start_position
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
+	scale = Vector3.ONE
+	_restore_drag_shadow()
 
 
 func stop_animation() -> void:
@@ -443,7 +513,7 @@ func _kill_highlight_tween() -> void:
 
 
 func _reset_transform() -> void:
-	rotation = Vector3.ZERO
+	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
 
 

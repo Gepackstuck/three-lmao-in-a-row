@@ -39,9 +39,6 @@ var _status_mesh: BoxMesh
 var _selected_cell: Vector2i = INVALID_CELL
 var _selection_marker: MeshInstance3D
 var _selection_tween: Tween
-var _gravity_arrow: Node3D
-var _gravity_arrow_tween: Tween
-var _gravity_direction: GravityController.Direction = GravityController.Direction.DOWN
 var _drag_target_marker: MeshInstance3D
 var _drag_cell: Vector2i = INVALID_CELL
 var _drag_base_position := Vector3.ZERO
@@ -58,7 +55,6 @@ var _table_tween: Tween
 func _ready() -> void:
 	_create_selection_marker()
 	_create_drag_target_marker()
-	_create_gravity_arrow()
 	_build_tiles(GridManager.DEFAULT_SIZE)
 	_status_root = Node3D.new()
 	_status_root.name = "StatusMarkers"
@@ -230,6 +226,9 @@ func set_table_yaw(yaw: float) -> void:
 	_table_tween = null
 	_table_yaw = yaw
 	rotation.y = yaw
+	for node in _piece_nodes.values():
+		var piece: PieceVisual = node
+		piece.set_facing_yaw(-_table_yaw)
 
 
 func reset_table_rotation() -> void:
@@ -237,14 +236,46 @@ func reset_table_rotation() -> void:
 
 
 func animate_table_rotation(steps: int, duration: float = TABLE_ROTATION_DURATION) -> Tween:
+	return _animate_table_yaw(_table_yaw - float(steps) * PI * 0.5, duration)
+
+
+func set_table_rotation_for_gravity(direction: GravityController.Direction) -> void:
+	set_table_yaw(table_yaw_for_gravity(direction))
+
+
+func animate_to_gravity(
+	direction: GravityController.Direction,
+	duration: float = TABLE_ROTATION_DURATION
+) -> Tween:
+	var base_target := table_yaw_for_gravity(direction)
+	var target_yaw := base_target + roundf((_table_yaw - base_target) / TAU) * TAU
+	if absf(target_yaw - _table_yaw) < 0.001:
+		return null
+	return _animate_table_yaw(target_yaw, duration)
+
+
+static func table_yaw_for_gravity(direction: GravityController.Direction) -> float:
+	return -float(int(direction)) * PI * 0.5
+
+
+func _animate_table_yaw(target_yaw: float, duration: float) -> Tween:
 	if _table_tween != null and _table_tween.is_valid():
 		_table_tween.kill()
-	var target_yaw := _table_yaw - float(steps) * PI * 0.5
 	_table_yaw = target_yaw
 	_table_tween = create_tween()
 	_table_tween.tween_property(self, "rotation:y", target_yaw, duration) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
+	for cell_key in _piece_nodes.keys():
+		if not _piece_nodes.has(cell_key):
+			continue
+		var cell: Vector2i = cell_key
+		var piece: PieceVisual = _piece_nodes[cell_key]
+		if piece == null or not is_instance_valid(piece):
+			continue
+		var delay := float((cell.x + cell.y) % 4) * 0.012
+		var hop_height := 0.48 + float((cell.x * 3 + cell.y * 5) % 3) * 0.04
+		piece.play_jelly_spin(self, maxf(0.2, duration - delay), delay, hop_height)
 	return _table_tween
 
 
@@ -400,37 +431,6 @@ func set_selected_cell(cell: Vector2i, selected: bool) -> void:
 		.set_trans(Tween.TRANS_LINEAR)
 
 
-func set_gravity_direction(direction: GravityController.Direction, animated: bool) -> void:
-	_gravity_direction = direction
-	var world_direction := gravity_direction_to_world(direction)
-	var half_extent := maxf(float(_grid_size.x), float(_grid_size.y)) * CELL_SIZE * 0.5
-	var target_position := world_direction * (half_extent + ARROW_MARGIN) + Vector3.UP * (TILE_TOP_Y + 0.02)
-	var target_yaw := atan2(-world_direction.x, -world_direction.z)
-	if _gravity_arrow_tween != null and _gravity_arrow_tween.is_valid():
-		_gravity_arrow_tween.kill()
-	_gravity_arrow_tween = null
-	if not animated:
-		_gravity_arrow.position = target_position
-		_gravity_arrow.rotation = Vector3(0.0, target_yaw, 0.0)
-		_gravity_arrow.scale = Vector3.ONE
-		return
-	var current_yaw := _gravity_arrow.rotation.y
-	target_yaw = current_yaw + wrapf(target_yaw - current_yaw, -PI, PI)
-	_gravity_arrow_tween = create_tween()
-	_gravity_arrow_tween.set_parallel(true)
-	_gravity_arrow_tween.set_trans(Tween.TRANS_BACK)
-	_gravity_arrow_tween.set_ease(Tween.EASE_OUT)
-	_gravity_arrow_tween.tween_property(_gravity_arrow, "position", target_position, ARROW_TWEEN_DURATION)
-	_gravity_arrow_tween.tween_property(
-		_gravity_arrow,
-		"rotation",
-		Vector3(0.0, target_yaw, 0.0),
-		ARROW_TWEEN_DURATION
-	)
-	_gravity_arrow_tween.tween_property(_gravity_arrow, "scale", Vector3.ONE, ARROW_TWEEN_DURATION) \
-		.from(Vector3(0.6, 0.6, 0.6))
-
-
 static func cell_to_world(cell: Vector2i, grid_size: Vector2i, height: float = PIECE_REST_Y) -> Vector3:
 	return Vector3(
 		(float(grid_size.x - 1) * 0.5 - float(cell.x)) * CELL_SIZE,
@@ -458,7 +458,6 @@ func _set_grid_size(size: Vector2i) -> void:
 	if _tiles_size != size:
 		_build_tiles(size)
 	_build_frame(size)
-	set_gravity_direction(_gravity_direction, false)
 
 
 func _is_valid_cell(cell: Vector2i) -> bool:
@@ -502,7 +501,7 @@ func _set_drag_target(target: Vector2i) -> void:
 func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> PieceVisual:
 	var piece: PieceVisual = PIECE_SCENE.instantiate()
 	_pieces_root.add_child(piece)
-	piece.initialize(piece_type, cell, world_position)
+	piece.initialize(piece_type, cell, world_position, -_table_yaw)
 	return piece
 
 
@@ -666,35 +665,3 @@ func _create_drag_target_marker() -> void:
 	_drag_target_marker.material_override = material
 	_drag_target_marker.visible = false
 	add_child(_drag_target_marker)
-
-
-func _create_gravity_arrow() -> void:
-	_gravity_arrow = Node3D.new()
-	_gravity_arrow.name = "GravityArrow"
-	add_child(_gravity_arrow)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.82, 0.38)
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var shaft_mesh := BoxMesh.new()
-	shaft_mesh.size = Vector3(0.2, 0.09, 0.64)
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.2, 0.09, 0.56)
-	_add_arrow_part("Shaft", shaft_mesh, Vector3(0.0, 0.0, 0.14), 0.0, material)
-	_add_arrow_part("HeadLeft", head_mesh, Vector3(-0.2, 0.0, -0.27), -0.675, material)
-	_add_arrow_part("HeadRight", head_mesh, Vector3(0.2, 0.0, -0.27), 0.675, material)
-
-
-func _add_arrow_part(
-	part_name: String,
-	mesh: Mesh,
-	local_position: Vector3,
-	yaw: float,
-	material: Material
-) -> void:
-	var part := MeshInstance3D.new()
-	part.name = part_name
-	part.mesh = mesh
-	part.material_override = material
-	part.position = local_position
-	part.rotation = Vector3(0.0, yaw, 0.0)
-	_gravity_arrow.add_child(part)

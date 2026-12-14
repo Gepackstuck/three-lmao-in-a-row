@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"gravity_starts_right"
 display_name = "Крен вправо"
-description = "Гравитация уже повёрнута вправо."
+description = "Стол стартует повёрнутым на 90 градусов по часовой стрелке."
 effect_type = 5
 effect_value = 1
 color = -1
