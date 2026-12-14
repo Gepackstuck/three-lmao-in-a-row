@@ -14,6 +14,7 @@ const ARROW_MARGIN := 0.42
 const ARROW_TWEEN_DURATION := 0.28
 const SELECTION_MARKER_Y := TILE_TOP_Y + 0.09
 const DRAG_MAX_DISTANCE := 1.08
+const DRAG_BLOCKED_DISTANCE := 0.28
 const DRAG_LIFT := 0.16
 const DRAG_PREVIEW_DISTANCE := 0.16
 const NEIGHBOR_PREVIEW_SHIFT := 0.24
@@ -120,14 +121,19 @@ func update_drag(world_position: Vector3) -> void:
 		planar = planar / distance * DRAG_MAX_DISTANCE
 		distance = DRAG_MAX_DISTANCE
 	var offset := Vector3(planar.x, 0.0, planar.y)
-	var strength := clampf(distance / 0.55, 0.0, 1.0)
-	var lift := DRAG_LIFT + 0.1 * strength + sin(float(Time.get_ticks_msec()) * 0.008) * 0.015
-	_drag_piece.update_drag_pose(_drag_base_position, offset, lift, strength)
 	var next_target := INVALID_CELL
 	if distance >= DRAG_PREVIEW_DISTANCE:
 		var candidate := BoardInput.adjacent_cell_for_world_delta(_drag_cell, offset, _grid_size)
 		if _can_preview_drag_target(candidate):
 			next_target = candidate
+		else:
+			var direction := planar / maxf(distance, 0.001)
+			distance = minf(distance, DRAG_BLOCKED_DISTANCE)
+			planar = direction * distance
+			offset = Vector3(planar.x, 0.0, planar.y)
+	var strength := clampf(distance / 0.55, 0.0, 1.0)
+	var lift := DRAG_LIFT + 0.1 * strength + sin(float(Time.get_ticks_msec()) * 0.008) * 0.015
+	_drag_piece.update_drag_pose(_drag_base_position, offset, lift, strength)
 	if next_target != _drag_target_cell:
 		_set_drag_target(next_target)
 	if _drag_neighbor != null:

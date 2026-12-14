@@ -80,6 +80,28 @@ func _run() -> void:
 				all_cells_roundtrip = false
 	_check(all_cells_roundtrip, "camera reprojection maps all 64 cells to themselves")
 
+	var frozen_cell := Vector2i(0, 0)
+	var frozen_from := Vector2i(1, 0)
+	grid.freeze_cell(frozen_cell, 2)
+	var frozen_from_world := BoardVisual.cell_to_world(frozen_from, Vector2i(grid.width, grid.height))
+	var frozen_to_world := BoardVisual.cell_to_world(frozen_cell, Vector2i(grid.width, grid.height), BoardVisual.BOARD_PICK_Y)
+	main._on_drag_started(frozen_from)
+	main._on_drag_moved(frozen_to_world)
+	await process_frame
+	var frozen_dragged_piece: PieceVisual = board_visual._piece_nodes[frozen_from]
+	_check(not board_visual._drag_target_marker.visible, "drag onto frozen cell has no swap preview")
+	var frozen_planar := Vector2(
+		frozen_dragged_piece.position.x - frozen_from_world.x,
+		frozen_dragged_piece.position.z - frozen_from_world.z
+	).length()
+	_check(frozen_planar <= BoardVisual.DRAG_BLOCKED_DISTANCE + 0.05, "drag onto frozen cell is clamped")
+	main._on_swap_requested(frozen_from, frozen_cell)
+	_check(not board_visual.is_dragging(), "drag onto frozen cell cancels")
+	await create_timer(0.35).timeout
+	_check(frozen_dragged_piece.position.distance_to(frozen_from_world) <= 0.06, "piece snaps back from frozen cell")
+	grid.from_rows(grid.to_rows())
+	await process_frame
+
 	var initial_rows := grid.to_rows()
 	var swap := _find_available_swap(grid)
 	_check(swap.size() == 2, "initial board has an available swap")

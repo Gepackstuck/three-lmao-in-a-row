@@ -424,24 +424,33 @@ func _on_swap_requested(from: Vector2i, to: Vector2i) -> void:
 	if not _can_player_act():
 		_board_visual.cancel_drag()
 		return
+	if not _is_valid_swap(from, to):
+		_board_visual.end_drag(true)
+		return
 	_clear_selection()
 	if _board_visual.is_dragging():
 		_board_visual.end_drag(false)
 	_attempt_swap(from, to)
 
 
+func _is_valid_swap(from: Vector2i, to: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	if not _grid.is_valid_position(from) or not _grid.is_valid_position(to):
+		return false
+	if not _are_adjacent(from, to):
+		return false
+	if _grid.is_empty(from) or _grid.is_empty(to):
+		return false
+	if _grid.is_immovable(from) or _grid.is_immovable(to):
+		return false
+	return _grid.get_piece(from) != _grid.get_piece(to)
+
+
 func _attempt_swap(from: Vector2i, to: Vector2i) -> void:
 	if not _can_player_act():
 		return
-	if not _grid.is_valid_position(from) or not _grid.is_valid_position(to):
-		return
-	if not _are_adjacent(from, to):
-		return
-	if _grid.is_empty(from) or _grid.is_empty(to):
-		return
-	if _grid.is_immovable(from) or _grid.is_immovable(to):
-		return
-	if _grid.get_piece(from) == _grid.get_piece(to):
+	if not _is_valid_swap(from, to):
 		return
 	var before_snapshot := _capture_undo_snapshot()
 	_set_resolving(true)
