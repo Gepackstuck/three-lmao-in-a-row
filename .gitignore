@@ -1,0 +1,15 @@
+# Godot 4+
+.godot/
+/android/
+
+# Builds and exports
+/builds/
+/export/
+export_presets.cfg
+
+# OS and editor files
+.DS_Store
+*.tmp
+*.swp
+.idea/
+.vscode/

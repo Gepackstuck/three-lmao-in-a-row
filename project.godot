@@ -1,0 +1,10 @@
+config_version=5
+
+[application]
+
+config/name="3 in a Row"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[debug]
+
+gdscript/warnings/treat_warnings_as_errors=false

@@ -1,0 +1,31 @@
+extends SceneTree
+
+const TEST_SUITES: Array[GDScript] = [
+	preload("res://tests/test_grid_manager.gd"),
+	preload("res://tests/test_gravity_controller.gd"),
+	preload("res://tests/test_match_three_logic.gd"),
+	preload("res://tests/test_puzzle_state_validator.gd"),
+]
+
+
+func _initialize() -> void:
+	var total_checks := 0
+	var total_failures := 0
+	for suite_script in TEST_SUITES:
+		var suite: TestCase = suite_script.new()
+		suite.run()
+		total_checks += suite.check_count
+		total_failures += suite.failures.size()
+		var suite_name: String = suite_script.resource_path.get_file()
+		if suite.failures.is_empty():
+			print("PASS %s (%d checks)" % [suite_name, suite.check_count])
+		else:
+			print("FAIL %s (%d checks, %d failures)" % [
+				suite_name,
+				suite.check_count,
+				suite.failures.size(),
+			])
+			for failure in suite.failures:
+				print("  - %s" % failure)
+	print("%d checks, %d failures" % [total_checks, total_failures])
+	quit(1 if total_failures > 0 else 0)
