@@ -1,11 +1,18 @@
 extends Node
 
-const CURRENT_VERSION := 1
+const CURRENT_VERSION := 2
 const DEFAULT_SAVE_PATH := "user://meta.save"
 const UPGRADE_COSTS := {
+	"start_gold": 30,
 	"extra_gravity_charge": 40,
-	"extra_max_hp": 30,
+	"shop_discount": 50,
 }
+const UPGRADE_MAX_LEVELS := {
+	"start_gold": 3,
+	"extra_gravity_charge": 2,
+	"shop_discount": 3,
+}
+const ASCENSION_MAX := 5
 
 const CARD_UNLOCK_FLOORS := {
 	&"orange_ram": 2,
@@ -47,6 +54,8 @@ var unlocked_side_effects: Array[StringName] = []
 var discovered_mutations: Array[StringName] = []
 var mutation_observations: Dictionary = {}
 var upgrades: Dictionary = {}
+var ascension_level: int = 0
+var best_run_score: int = 0
 var tutorial_seen: bool = false
 
 
@@ -62,12 +71,14 @@ func reset_meta() -> void:
 	best_floor = 0
 	total_floors_cleared = 0
 	total_gold = 0
-	unlocked_cards = [&"red_orb", &"blue_ice", &"green_growth"]
+	unlocked_cards = CardCatalog.get_card_ids()
 	unlocked_shards = BASE_SHARD_IDS.duplicate()
 	unlocked_side_effects = BASE_SIDE_EFFECT_IDS.duplicate()
 	discovered_mutations = []
 	mutation_observations = {}
-	upgrades = {"extra_gravity_charge": 0, "extra_max_hp": 0}
+	upgrades = {"start_gold": 0, "extra_gravity_charge": 0, "shop_discount": 0}
+	ascension_level = 0
+	best_run_score = 0
 	tutorial_seen = false
 
 
@@ -112,6 +123,7 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 	best_floor = maxi(best_floor, result.floors_cleared)
 	total_floors_cleared += maxi(result.floors_cleared, 0)
 	total_gold += maxi(result.final_gold, 0)
+	best_run_score = maxi(best_run_score, maxi(result.final_score, 0))
 	for mutation_id in result.discovered_mutations:
 		if not discovered_mutations.has(mutation_id):
 			discovered_mutations.append(mutation_id)
@@ -131,11 +143,47 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 func buy_upgrade(upgrade_id: String) -> bool:
 	if not UPGRADE_COSTS.has(upgrade_id):
 		return false
-	var cost := int(UPGRADE_COSTS[upgrade_id])
+	var level := int(upgrades.get(upgrade_id, 0))
+	var max_level := int(UPGRADE_MAX_LEVELS.get(upgrade_id, 0))
+	if level >= max_level:
+		return false
+	var cost := upgrade_cost(upgrade_id)
 	if meta_currency < cost:
 		return false
 	meta_currency -= cost
-	upgrades[upgrade_id] = int(upgrades.get(upgrade_id, 0)) + 1
+	upgrades[upgrade_id] = level + 1
+	save_meta()
+	return true
+
+
+func upgrade_cost(upgrade_id: String) -> int:
+	if not UPGRADE_COSTS.has(upgrade_id):
+		return 0
+	var level := int(upgrades.get(upgrade_id, 0))
+	return int(UPGRADE_COSTS[upgrade_id]) * (level + 1)
+
+
+func upgrade_level(upgrade_id: String) -> int:
+	return int(upgrades.get(upgrade_id, 0))
+
+
+func upgrade_max_level(upgrade_id: String) -> int:
+	return int(UPGRADE_MAX_LEVELS.get(upgrade_id, 0))
+
+
+func ascension_unlocked() -> bool:
+	return wins > 0
+
+
+func get_daily_seed() -> int:
+	var date := Time.get_date_dict_from_system()
+	return absi(hash([date.get("year", 2026), date.get("month", 1), date.get("day", 1), "daily"]))
+
+
+func set_ascension_level(level: int) -> bool:
+	if not ascension_unlocked() and level > 0:
+		return false
+	ascension_level = clampi(level, 0, ASCENSION_MAX)
 	save_meta()
 	return true
 
@@ -148,11 +196,14 @@ func mark_tutorial_seen() -> void:
 
 
 func get_starting_loadout() -> Dictionary:
-	var extra_hp := int(upgrades.get("extra_max_hp", 0)) * 5
 	var extra_charge := int(upgrades.get("extra_gravity_charge", 0))
+	var start_gold := int(upgrades.get("start_gold", 0)) * 10
 	return {
-		"max_hp": RunState.DEFAULT_MAX_HP + extra_hp,
+		"max_hp": RunState.DEFAULT_MAX_HP,
 		"gravity_charges": RunState.DEFAULT_GRAVITY_CHARGES + extra_charge,
+		"gold": start_gold,
+		"shop_discount_percent": int(upgrades.get("shop_discount", 0)) * 5,
+		"ascension": ascension_level,
 		"unlocked_cards": unlocked_cards.duplicate(),
 	}
 
@@ -170,14 +221,7 @@ func get_mutation_observations() -> Dictionary:
 
 
 func _evaluate_unlocks() -> Array[StringName]:
-	var new_unlocks: Array[StringName] = []
-	for card_id in CARD_UNLOCK_FLOORS.keys():
-		if unlocked_cards.has(card_id):
-			continue
-		if best_floor >= int(CARD_UNLOCK_FLOORS[card_id]):
-			unlocked_cards.append(card_id)
-			new_unlocks.append(card_id)
-	return new_unlocks
+	return []
 
 
 func _migrate(old_version: int, data: Dictionary) -> Dictionary:
@@ -191,6 +235,23 @@ func _migrate(old_version: int, data: Dictionary) -> Dictionary:
 				if not migrated.has("upgrades"):
 					migrated["upgrades"] = {"extra_gravity_charge": 0, "extra_max_hp": 0}
 				migrating_version = 1
+			1:
+				var upgrade_defaults := {
+					"start_gold": 0,
+					"extra_gravity_charge": 0,
+					"shop_discount": 0,
+				}
+				if migrated.get("upgrades") is Dictionary:
+					var old_upgrades: Dictionary = migrated["upgrades"]
+					var merged_upgrades := upgrade_defaults.duplicate()
+					for upgrade_key in old_upgrades.keys():
+						if merged_upgrades.has(str(upgrade_key)):
+							merged_upgrades[str(upgrade_key)] = old_upgrades[upgrade_key]
+					migrated["upgrades"] = merged_upgrades
+				else:
+					migrated["upgrades"] = upgrade_defaults
+				migrated["unlocked_cards"] = _ids_to_strings(CardCatalog.get_card_ids())
+				migrating_version = 2
 			_:
 				migrating_version = CURRENT_VERSION
 		migrated["version"] = migrating_version
@@ -201,7 +262,7 @@ func _migrate(old_version: int, data: Dictionary) -> Dictionary:
 
 
 func _default_dict() -> Dictionary:
-	var default_upgrades := {"extra_gravity_charge": 0, "extra_max_hp": 0}
+	var default_upgrades := {"start_gold": 0, "extra_gravity_charge": 0, "shop_discount": 0}
 	return {
 		"version": CURRENT_VERSION,
 		"meta_currency": 0,
@@ -210,12 +271,14 @@ func _default_dict() -> Dictionary:
 		"best_floor": 0,
 		"total_floors_cleared": 0,
 		"total_gold": 0,
-		"unlocked_cards": [&"red_orb", &"blue_ice", &"green_growth"],
+		"unlocked_cards": CardCatalog.get_card_ids(),
 		"unlocked_shards": BASE_SHARD_IDS.duplicate(),
 		"unlocked_side_effects": BASE_SIDE_EFFECT_IDS.duplicate(),
 		"discovered_mutations": [],
 		"mutation_observations": {},
 		"upgrades": default_upgrades,
+		"ascension_level": 0,
+		"best_run_score": 0,
 		"tutorial_seen": false,
 	}
 
@@ -235,6 +298,8 @@ func _to_dict() -> Dictionary:
 		"discovered_mutations": _ids_to_strings(discovered_mutations),
 		"mutation_observations": mutation_observations.duplicate(true),
 		"upgrades": upgrades.duplicate(true),
+		"ascension_level": ascension_level,
+		"best_run_score": best_run_score,
 		"tutorial_seen": tutorial_seen,
 	}
 
@@ -247,7 +312,7 @@ func _apply_dict(data: Dictionary) -> void:
 	best_floor = maxi(int(data.get("best_floor", 0)), 0)
 	total_floors_cleared = maxi(int(data.get("total_floors_cleared", 0)), 0)
 	total_gold = maxi(int(data.get("total_gold", 0)), 0)
-	unlocked_cards = _strings_to_ids(data.get("unlocked_cards", [&"red_orb", &"blue_ice", &"green_growth"]))
+	unlocked_cards = _strings_to_ids(data.get("unlocked_cards", CardCatalog.get_card_ids()))
 	unlocked_shards = _strings_to_ids(data.get("unlocked_shards", BASE_SHARD_IDS))
 	unlocked_side_effects = _strings_to_ids(data.get("unlocked_side_effects", BASE_SIDE_EFFECT_IDS))
 	discovered_mutations = _strings_to_ids(data.get("discovered_mutations", []))
@@ -257,12 +322,14 @@ func _apply_dict(data: Dictionary) -> void:
 		var observation_data: Dictionary = observations
 		for key in observation_data.keys():
 			mutation_observations[str(key)] = maxi(int(observation_data[key]), 0)
-	upgrades = {"extra_gravity_charge": 0, "extra_max_hp": 0}
+	upgrades = {"start_gold": 0, "extra_gravity_charge": 0, "shop_discount": 0}
 	var upgrades_value: Variant = data.get("upgrades", {})
 	if upgrades_value is Dictionary:
 		var upgrades_data: Dictionary = upgrades_value
 		for key in upgrades_data.keys():
 			upgrades[str(key)] = maxi(int(upgrades_data[key]), 0)
+	ascension_level = clampi(int(data.get("ascension_level", 0)), 0, ASCENSION_MAX)
+	best_run_score = maxi(int(data.get("best_run_score", 0)), 0)
 	tutorial_seen = bool(data.get("tutorial_seen", false))
 
 

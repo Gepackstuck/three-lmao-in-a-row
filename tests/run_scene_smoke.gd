@@ -223,6 +223,14 @@ func _run() -> void:
 	_check(run_manager.get_turns_used() == 0 and run_manager.get_floor_score() == 0, "new run resets floor progress")
 	_check(main.get_grid().get_empty_cells().is_empty(), "new run builds a full board")
 	_check(meta.runs_played == 1, "meta progression persists across runs")
+	main._open_workshop()
+	await process_frame
+	var workshop: WorkshopScreen = main.get_node("WorkshopScreen")
+	_check(workshop.visible, "workshop opens from run")
+	_check(workshop._upgrades_box.get_child_count() == 3, "workshop shows three upgrades")
+	main._on_workshop_closed()
+	await process_frame
+	_check(not workshop.visible, "workshop closes")
 
 	main.queue_free()
 	await process_frame

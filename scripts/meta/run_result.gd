@@ -8,6 +8,7 @@ var run_seed: int = 0
 var victory: bool = false
 var floors_cleared: int = 0
 var final_gold: int = 0
+var final_score: int = 0
 var meta_currency_gained: int = 0
 var unlocked_ids: Array[StringName] = []
 var discovered_mutations: Array[StringName] = []
@@ -22,6 +23,7 @@ func _init(p_run_state: RunState = null, p_victory: bool = false) -> void:
 	victory = p_victory
 	floors_cleared = p_run_state.floors_cleared
 	final_gold = p_run_state.gold
+	final_score = p_run_state.run_score
 	meta_currency_gained = calculate_meta_currency(final_gold, floors_cleared, victory)
 	final_state = p_run_state.to_dict()
 
@@ -49,6 +51,7 @@ func to_dict() -> Dictionary:
 		"victory": victory,
 		"floors_cleared": floors_cleared,
 		"final_gold": final_gold,
+		"final_score": final_score,
 		"meta_currency_gained": meta_currency_gained,
 		"unlocked_ids": unlocked_strings,
 		"discovered_mutations": discovered_strings,

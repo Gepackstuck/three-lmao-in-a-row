@@ -7,6 +7,7 @@ signal shard_stack_requested
 signal journal_requested
 signal undo_requested
 signal tutorial_requested
+signal workshop_requested
 
 const TOAST_HOLD_SECONDS := 2.2
 const TOAST_FADE_SECONDS := 0.35
@@ -39,6 +40,7 @@ var _score_label: Label
 var _turns_label: Label
 var _formula_label: Label
 var _rules_panel: PanelContainer
+var _rules_header_label: Label
 var _rules_label: Label
 var _side_panel: PanelContainer
 var _deck_header_label: Label
@@ -47,6 +49,7 @@ var _card_rows: Dictionary = {}
 var _card_pulse_tweens: Dictionary = {}
 var _undo_button: Button
 var _tutorial_button: Button
+var _workshop_button: Button
 
 
 func _ready() -> void:
@@ -215,10 +218,14 @@ func hide_score_preview() -> void:
 func update_floor_rules(
 	modifiers: Array[FloorModifier],
 	color_goal_progress: int = 0,
-	color_goal_target: int = 0
+	color_goal_target: int = 0,
+	act: int = 1,
+	max_acts: int = 3
 ) -> void:
 	if _rules_label == null:
 		return
+	if _rules_header_label != null:
+		_rules_header_label.text = "АКТ %d/%d - ПРАВИЛА ЭТАЖА" % [act, max_acts]
 	var lines: Array[String] = []
 	for modifier in modifiers:
 		var line := "%s: %s" % [modifier.display_name, modifier.description]
@@ -334,6 +341,10 @@ func _on_tutorial_pressed() -> void:
 	tutorial_requested.emit()
 
 
+func _on_workshop_pressed() -> void:
+	workshop_requested.emit()
+
+
 func _on_undo_pressed() -> void:
 	undo_requested.emit()
 
@@ -386,7 +397,8 @@ func _build_extra_panels() -> void:
 	var rules_box := VBoxContainer.new()
 	rules_box.add_theme_constant_override("separation", 6)
 	_rules_panel.add_child(rules_box)
-	rules_box.add_child(_make_label("ПРАВИЛА ЭТАЖА", 18, COLOR_CYAN))
+	_rules_header_label = _make_label("АКТ 1/3 - ПРАВИЛА ЭТАЖА", 17, COLOR_CYAN)
+	rules_box.add_child(_rules_header_label)
 	var rules_scroll := ScrollContainer.new()
 	rules_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rules_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -424,6 +436,10 @@ func _build_extra_panels() -> void:
 	_deck_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_deck_content.add_theme_constant_override("separation", 4)
 	deck_scroll.add_child(_deck_content)
+	_workshop_button = _make_small_button()
+	_workshop_button.text = "МАСТЕРСКАЯ (M)"
+	_workshop_button.pressed.connect(_on_workshop_pressed)
+	side_box.add_child(_workshop_button)
 	_tutorial_button = _make_small_button()
 	_tutorial_button.text = "ОБУЧЕНИЕ (H)"
 	_tutorial_button.pressed.connect(_on_tutorial_pressed)

@@ -93,11 +93,19 @@ func _build_offer_card(entry: Dictionary, index: int) -> PanelContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
-	var kind_label := UiStyle.make_label(str(entry.get("kind", "")), 14, accent.lightened(0.2))
-	box.add_child(kind_label)
-	var name_label := UiStyle.make_label(str(entry.get("name", "")).to_upper(), 22, UiStyle.COLOR_WHITE)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	box.add_child(top_row)
+	var icon_color := int(entry.get("icon_color", -1))
+	top_row.add_child(CardIcon.new().setup(icon_color, 46.0))
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 0)
+	top_row.add_child(title_box)
+	title_box.add_child(UiStyle.make_label(str(entry.get("kind", "")), 14, accent.lightened(0.2)))
+	var name_label := UiStyle.make_label(str(entry.get("name", "")).to_upper(), 21, UiStyle.COLOR_WHITE)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_label)
+	title_box.add_child(name_label)
 	var badges := str(entry.get("badges", ""))
 	if not badges.is_empty():
 		box.add_child(UiStyle.make_label(badges, 16, UiStyle.COLOR_CYAN))

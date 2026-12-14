@@ -10,6 +10,8 @@ enum EffectType {
 	START_GRAVITY_DIRECTION,
 	TURN_DAMAGE,
 	BANE_COLOR,
+	BLOCK_LEVER,
+	MIN_GROUP_FOUR,
 }
 
 @export var id: StringName

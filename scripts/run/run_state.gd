@@ -18,6 +18,7 @@ var shard_ids: Array[StringName] = []
 var unlocked_cards: Array[StringName] = []
 var cheat_death_used: bool = false
 var free_rotations_remaining: int = 0
+var run_score: int = 0
 
 
 func add_gold(amount: int) -> void:
@@ -162,6 +163,7 @@ func to_dict() -> Dictionary:
 		"unlocked_cards": _ids_to_strings(unlocked_cards),
 		"cheat_death_used": cheat_death_used,
 		"free_rotations_remaining": free_rotations_remaining,
+		"run_score": run_score,
 	}
 
 
@@ -181,6 +183,7 @@ func restore_from_dict(data: Dictionary) -> void:
 	unlocked_cards = restored.unlocked_cards
 	cheat_death_used = restored.cheat_death_used
 	free_rotations_remaining = restored.free_rotations_remaining
+	run_score = restored.run_score
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -206,6 +209,7 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.unlocked_cards = _strings_to_ids(data.get("unlocked_cards", []))
 	state.cheat_death_used = bool(data.get("cheat_death_used", false))
 	state.free_rotations_remaining = maxi(int(data.get("free_rotations_remaining", 0)), 0)
+	state.run_score = maxi(int(data.get("run_score", 0)), 0)
 	return state
 
 

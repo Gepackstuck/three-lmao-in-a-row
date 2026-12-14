@@ -40,7 +40,7 @@ func _find_log(logs: Array[Dictionary], event_name: String) -> Dictionary:
 
 func test_card_catalog_and_match_lookup() -> void:
 	var cards := CardCatalog.all_cards()
-	assert_equal(cards.size(), 13)
+	assert_equal(cards.size(), 26)
 	var ids: Array[StringName] = []
 	for card in cards:
 		assert_false(card.id == &"")
@@ -223,3 +223,41 @@ func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_zero() -> voi
 	var score_log := _find_log(logs, "score_calculated")
 	assert_true(bool(score_log["banned"]))
 	assert_equal(score_log["score"], 0)
+
+
+func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
+	var state := RunState.new()
+	state.deck = [&"yellow_coin", &"yellow_spark"]
+	var scores: Array[int] = []
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
+	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
+	assert_equal(scores, [95])
+	var mirror_state := RunState.new()
+	mirror_state.deck = [&"red_mirror"]
+	var mirror_scores: Array[int] = []
+	var mirror_manager := _manager(GridManager.new(Vector2i(4, 4)), mirror_state, mirror_scores)
+	var four_group := _group(GridManager.PieceType.RED, MatchThreeLogic.Tier.ENHANCED, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	])
+	mirror_manager.resolve_match_group(four_group)
+	mirror_manager.resolve_match_group(four_group, 2)
+	assert_equal(mirror_scores, [240, 360])
+	var tide_state := RunState.new()
+	tide_state.deck = [&"blue_tide", &"purple_vortex", &"purple_maelstrom"]
+	var tide_scores: Array[int] = []
+	var tide_manager := _manager(GridManager.new(Vector2i(4, 4)), tide_state, tide_scores)
+	var tide_group := _group(GridManager.PieceType.BLUE, MatchThreeLogic.Tier.ENHANCED, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	])
+	tide_manager.resolve_match_group(tide_group)
+	assert_equal(tide_scores, [320])
+	var stone_state := RunState.new()
+	stone_state.deck = [&"yellow_spark"]
+	var stone_scores: Array[int] = []
+	var stone_manager := _manager(GridManager.new(Vector2i(4, 4)), stone_state, stone_scores)
+	stone_manager.min_group_size = 4
+	var preview := stone_manager.preview_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
+	assert_equal(preview["score"], 0)
+	assert_true(bool(preview["blocked"]))
+	stone_manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
+	assert_equal(stone_scores.size(), 0)

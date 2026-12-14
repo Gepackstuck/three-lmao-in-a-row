@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"chromatic_bomb"
+display_name = "Хроматическая бомба"
+description = "5+ в группе или сложная форма: +30 чипов, +3 к множителю и снимает 2 случайные фишки."
+color = -2
+tier = 2
+effect_type = &"remove_random"
+effect_value = 2
+chips_bonus = 30
+mult_bonus = 3
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

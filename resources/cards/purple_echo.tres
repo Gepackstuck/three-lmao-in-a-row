@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"purple_echo"
+display_name = "Фиолетовое эхо"
+description = "4+ фиолетовых: +2 к множителю, +1 заряд рычага. Каскад 2+ даёт ещё +2 к множителю."
+color = 4
+tier = 1
+effect_type = &"restore_charge"
+effect_value = 1
+chips_bonus = 0
+mult_bonus = 2
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 2
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

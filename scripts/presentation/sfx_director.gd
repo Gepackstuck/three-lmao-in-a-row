@@ -12,6 +12,7 @@ const TIMBRE_PAD := 3
 var _players: Array[AudioStreamPlayer] = []
 var _next_player := 0
 var _sounds: Dictionary = {}
+var _muted := false
 
 
 func _ready() -> void:
@@ -32,12 +33,23 @@ func _exit_tree() -> void:
 
 
 func play(sound_name: StringName) -> void:
-	if _players.is_empty() or not _sounds.has(sound_name):
+	if _muted or _players.is_empty() or not _sounds.has(sound_name):
 		return
 	var player := _players[_next_player]
 	_next_player = (_next_player + 1) % _players.size()
 	player.stream = _sounds[sound_name]
 	player.play()
+
+
+func set_muted(value: bool) -> void:
+	_muted = value
+	if value:
+		for player in _players:
+			player.stop()
+
+
+func is_muted() -> bool:
+	return _muted
 
 
 func _build_sounds() -> void:

@@ -66,10 +66,19 @@ func _build_offer_card(
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
 	panel.add_child(box)
-	box.add_child(UiStyle.make_label(_type_label(offer.type), 15, accent))
-	var name_label := UiStyle.make_label(offer.display_name.to_upper(), 24, UiStyle.COLOR_WHITE)
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 10)
+	box.add_child(top_row)
+	var icon_color := _offer_icon_color(offer)
+	top_row.add_child(CardIcon.new().setup(icon_color, 46.0))
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 0)
+	top_row.add_child(title_box)
+	title_box.add_child(UiStyle.make_label(_type_label(offer.type), 15, accent))
+	var name_label := UiStyle.make_label(offer.display_name.to_upper(), 23, UiStyle.COLOR_WHITE)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(name_label)
+	title_box.add_child(name_label)
 	var badges := _offer_badges(offer)
 	if not badges.is_empty():
 		box.add_child(UiStyle.make_label(badges, 16, UiStyle.COLOR_CYAN))
@@ -136,7 +145,7 @@ func _synergy_text(offer: RewardOffer, deck_ids: Array[StringName]) -> String:
 				if owned != null and owned.color == card.color:
 					matches += 1
 			if matches > 0:
-				return "СИНЕРГИЯ: В КОЛОДЕ УЖЕ %d %s" % [matches, _color_name(card.color)]
+				return "СИНЕРГИЯ: В КОЛОДЕ ЕСТЬ %s (%d ШТ.)" % [_color_name(card.color), matches]
 		return "НОВЫЙ ЦВЕТ ДЛЯ КОЛОДЫ"
 	if offer.type == RewardOffer.Type.UPGRADE:
 		return "УСИЛИТ КАРТУ В ТВОЕЙ КОЛОДЕ"
@@ -149,6 +158,19 @@ func _offer_accent(offer: RewardOffer) -> Color:
 		if card != null and card.color >= 0:
 			return PieceVisual.color_for(card.color).lightened(0.18)
 	return _rarity_color(offer.rarity)
+
+
+func _offer_icon_color(offer: RewardOffer) -> int:
+	if offer.type == RewardOffer.Type.CARD:
+		var card := CardCatalog.get_card(offer.id)
+		if card != null:
+			return card.color
+	elif offer.type == RewardOffer.Type.UPGRADE:
+		var from_id := StringName(str(offer.payload.get("from", "")))
+		var from_card := CardCatalog.get_card(from_id)
+		if from_card != null:
+			return from_card.color
+	return -1
 
 
 func _offer_badges(offer: RewardOffer) -> String:

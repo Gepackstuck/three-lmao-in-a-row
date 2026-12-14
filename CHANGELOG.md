@@ -6,6 +6,25 @@
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-14
+
+### Added
+- Контент карт расширен с 13 до **26**: `red_ember`, `red_mirror`, `yellow_coin`, `yellow_storm`, `blue_tide`, `blue_storm`, `green_spore`, `green_vine`, `purple_echo`, `purple_battery`, `orange_slam`, `orange_barrel`, `chromatic_bomb`. В `CardResource` добавлены `scale_chips/scale_mult` (скейл от числа карт цвета), `cascade_chips/cascade_mult`, `enhanced_mult`, `synergy_color/synergy_count/synergy_chips/synergy_mult`; `DeckManager._card_contribution()` учитывает всё это в preview и основном счёте.
+- Реликвии расширены с 8 до **14**: `red_pulse`, `yellow_glow`, `iron_ingot`, `lucky_coin`, `haggler`, `overtime`; в `RelicResource` добавлено поле `color`, в `RelicEffects` — `color_mult_bonus`, `color_chips_bonus`, `flat_chips_bonus`, `shop_discount_multiplier`, `extra_turns_per_floor`, `global_mult_bonus`.
+- Боссовые правила: `bane_blue`, `bane_purple`, `min_group_four` («Слабые тройки»), `block_lever` («Заклинивший рычаг»); `DeckManager.min_group_size` блокирует очки/карты для слабых групп с сообщением «СЛАБО: 0», рычаг 0/0 при блокировке.
+- Структура **3 акта по 4 этажа**: акт отображается в заголовке «АКТ N/3 - ПРАВИЛА ЭТАЖА», в акте 1 правила-брейкеры отключены, с акта 2 подключаются; боссы 4/8/12.
+- Мастерская (`WorkshopScreen`, кнопка «МАСТЕРСКАЯ (M)» / клавиша `M`): постоянные улучшения за мета-валюту `start_gold` (+10 золота, 3 ур.), `extra_gravity_charge` (+1 макс. заряд, 2 ур.), `shop_discount` (-5% цен, 3 ур.); растущая цена уровня; переключатель звука (`F2` / кнопка).
+- Испытание (Ascension 0–5): открывается после первой победы, `MetaProgression.set_ascension_level`; на уровне N цель ×(1+0.08N), с 3 уровня -1 ход; отображается в мастерской.
+- Дейли-забег: `MetaProgression.get_daily_seed()` по системной дате, кнопка «ДЕЙЛИ-ЗАБЕГ» на экране итогов; `best_run_score` и `RunState.run_score`/`RunResult.final_score` — очки за весь забег и рекорд в мете.
+- Экран итогов (`DeathScreen`): очки за забег, колода и реликвии, кнопки «МАСТЕРСКАЯ», «ДЕЙЛИ-ЗАБЕГ», «НОВЫЙ ЗАБЕГ».
+- Визуал: `CardIcon` (процедурные иконки-силуэты фишек цвета) в награде и магазине; `FxDirector.fly_chips()` — полёт чипов из матча к верхнему счётчику.
+- `MetaProgression` версия 2 с миграцией v0/v1, все 26 карт доступны сразу; `MetaProgression.ASCENSION_MAX`, `upgrade_cost/level/max_level`, `ascension_unlocked`.
+- Тесты: обновлены `test_cards_deck`, `test_relics`, `test_meta_progression`, `test_floor_generator`, `test_reward_table`, `test_run_manager` (ascension), smoke (мастерская: 105 проверок); итого 18 827 юнит-проверок и 105 smoke-проверок, 0 падений.
+
+### Fixed
+- Убраны отсутствующие в шрифте символы `;`, `•`, `—` из описаний карт/правил и заголовка правил; исправлена грамматика тега синергии в награде.
+- Версия проекта и экспортных пресетов — `0.16.0`; standalone-приложения пересобраны.
+
 ## [0.15.1] - 2026-12-14
 
 ### Fixed

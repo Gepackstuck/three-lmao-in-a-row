@@ -15,6 +15,19 @@ const CARD_PATHS: Array[String] = [
 	"res://resources/cards/orange_ram.tres",
 	"res://resources/cards/orange_avalanche.tres",
 	"res://resources/cards/rainbow_bridge.tres",
+	"res://resources/cards/red_ember.tres",
+	"res://resources/cards/red_mirror.tres",
+	"res://resources/cards/yellow_coin.tres",
+	"res://resources/cards/yellow_storm.tres",
+	"res://resources/cards/blue_tide.tres",
+	"res://resources/cards/blue_storm.tres",
+	"res://resources/cards/green_spore.tres",
+	"res://resources/cards/green_vine.tres",
+	"res://resources/cards/purple_echo.tres",
+	"res://resources/cards/purple_battery.tres",
+	"res://resources/cards/orange_slam.tres",
+	"res://resources/cards/orange_barrel.tres",
+	"res://resources/cards/chromatic_bomb.tres",
 ]
 
 static var _cards_by_id: Dictionary = {}

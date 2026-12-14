@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RelicResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/relic_resource.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"haggler"
+display_name = "Торгаш"
+description = "Цены в магазине ниже на 20%."
+rarity = 2
+effect_type = 12
+effect_value = 20
+color = -1
+icon = ""

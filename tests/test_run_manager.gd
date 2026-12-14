@@ -414,3 +414,20 @@ func test_loadout_applies_and_snapshot_restore() -> void:
 	assert_equal(manager.get_run_state().hp, 40)
 	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
 	manager.free()
+
+
+func test_ascension_scales_target_and_turns() -> void:
+	var normal = _new_manager()
+	normal.start_run(4242)
+	var normal_floor: FloorData = normal.get_current_floor()
+	var normal_target: int = normal.get_target_score()
+	var normal_limit: int = normal.get_turn_limit()
+	normal.free()
+	var hard = _new_manager()
+	hard.start_run(4242, {"ascension": 4})
+	var hard_floor: FloorData = hard.get_current_floor()
+	assert_equal(hard.ascension_level, 4)
+	assert_true(hard_floor.target_score > normal_target)
+	assert_equal(hard.get_target_score(), int(round(float(normal_target) * (1.0 + 0.08 * 4.0) / 10.0)) * 10)
+	assert_equal(hard.get_turn_limit(), maxi(normal_limit - 1, 3))
+	hard.free()

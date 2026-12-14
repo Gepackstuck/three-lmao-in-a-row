@@ -10,6 +10,12 @@ enum EffectType {
 	CHEAT_DEATH,
 	RAINBOW_BRIDGE_DOUBLE,
 	GLOBAL_MULT_BONUS,
+	COLOR_MULT_BONUS,
+	COLOR_CHIPS_BONUS,
+	FLAT_CHIPS_BONUS,
+	START_GOLD,
+	SHOP_DISCOUNT,
+	EXTRA_TURN,
 }
 
 @export var id: StringName
@@ -18,4 +24,5 @@ enum EffectType {
 @export var rarity: int = 1
 @export var effect_type: EffectType = EffectType.MAX_GRAVITY_CHARGES
 @export var effect_value: int = 0
+@export var color: int = -1
 @export var icon: String = ""

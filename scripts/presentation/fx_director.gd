@@ -147,6 +147,51 @@ func show_banner(text: String, color: Color = Color(1.0, 0.93, 0.15, 1.0)) -> vo
 	)
 
 
+func fly_chips(world_position: Vector3, color: Color, count: int = 5) -> void:
+	if _camera == null:
+		return
+	var start_position := _camera.unproject_position(world_position)
+	var viewport_size := get_viewport().get_visible_rect().size
+	var target := Vector2(viewport_size.x * 0.5, viewport_size.y * 0.12)
+	for index in count:
+		var chip := ColorRect.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.color = color
+		chip.size = Vector2(10.0, 10.0)
+		var spread := Vector2(randf_range(-26.0, 26.0), randf_range(-16.0, 16.0))
+		chip.position = start_position + spread - chip.size * 0.5
+		add_child(chip)
+		var control := Vector2(
+			randf_range(start_position.x, target.x),
+			minf(start_position.y, target.y) - randf_range(40.0, 110.0)
+		)
+		var tween := create_tween()
+		tween.set_parallel(true)
+		tween.tween_method(
+			_fly_chip_step.bind(chip, chip.position, control, target),
+			0.0,
+			1.0,
+				randf_range(0.38, 0.52)
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_property(chip, "scale", Vector2(0.35, 0.35), 0.5)
+		tween.tween_property(chip, "modulate:a", 0.0, 0.5).set_delay(0.15)
+		tween.chain().tween_callback(chip.queue_free)
+
+
+func _fly_chip_step(
+	progress: float,
+	chip: ColorRect,
+	start: Vector2,
+	control: Vector2,
+	target: Vector2
+) -> void:
+	if not is_instance_valid(chip):
+		return
+	var t := clampf(progress, 0.0, 1.0)
+	var inv := 1.0 - t
+	chip.position = inv * inv * start + 2.0 * inv * t * control + t * t * target
+
+
 func _make_square_texture() -> ImageTexture:
 	var image := Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	image.fill(Color(0.0, 0.0, 0.0, 0.0))

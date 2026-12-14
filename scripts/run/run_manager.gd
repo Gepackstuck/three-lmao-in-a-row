@@ -15,6 +15,7 @@ const DEFAULT_MAX_FLOORS := 12
 const SHARD_POOL_PATHS: Array[String] = RuleShardManager.DEFAULT_SHARD_PATHS
 
 var max_floors: int = DEFAULT_MAX_FLOORS
+var ascension_level: int = 0
 
 var _phase: RunPhase = RunPhase.IDLE
 var _run_state: RunState
@@ -73,6 +74,7 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 		seed_rng.randomize()
 		chosen_seed = seed_rng.randi()
 	_run_state = RunState.new()
+	ascension_level = clampi(int(loadout.get("ascension", 0)), 0, 5)
 	_run_state.run_seed = chosen_seed
 	_run_state.floor_number = 1
 	_run_state.floors_cleared = 0
@@ -126,6 +128,12 @@ func advance_floor() -> FloorData:
 		_run_state.floor_number,
 		_run_state
 	)
+	if ascension_level > 0:
+		data.target_score = int(round(
+			float(data.target_score) * (1.0 + 0.08 * float(ascension_level)) / 10.0
+		)) * 10
+		if ascension_level >= 3:
+			data.turn_limit = maxi(data.turn_limit - 1, 3)
 	_current_floor = data
 	_reward_chosen = false
 	floor_score = 0
@@ -144,6 +152,8 @@ func add_score(points: int) -> void:
 	if _run_state == null or points == 0 or not _is_floor_phase():
 		return
 	floor_score = maxi(floor_score + points, 0)
+	if _run_state != null:
+		_run_state.run_score = maxi(_run_state.run_score + points, 0)
 	score_changed.emit(floor_score, target_score)
 
 

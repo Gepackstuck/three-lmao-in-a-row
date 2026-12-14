@@ -22,6 +22,10 @@ const MODIFIER_PATHS: Array[String] = [
 	"res://resources/floor_modifiers/gravity_starts_left.tres",
 	"res://resources/floor_modifiers/bane_red.tres",
 	"res://resources/floor_modifiers/bane_yellow.tres",
+	"res://resources/floor_modifiers/bane_blue.tres",
+	"res://resources/floor_modifiers/bane_purple.tres",
+	"res://resources/floor_modifiers/block_lever.tres",
+	"res://resources/floor_modifiers/min_group_four.tres",
 ]
 
 var _modifier_pool: Array[FloorModifier] = []
@@ -85,9 +89,13 @@ func _pick_floor_type(rng: RandomNumberGenerator, floor_number: int) -> FloorDat
 
 func _pick_modifiers(rng: RandomNumberGenerator, floor_number: int) -> Array[FloorModifier]:
 	var candidates: Array[FloorModifier] = []
+	var act := (floor_number - 1) / 4 + 1
 	for modifier in _modifier_pool:
-		if modifier.min_floor <= floor_number and modifier.weight > 0.0:
-			candidates.append(modifier)
+		if modifier.min_floor > floor_number or modifier.weight <= 0.0:
+			continue
+		if act == 1 and _is_rule_breaker(modifier):
+			continue
+		candidates.append(modifier)
 	var selected: Array[FloorModifier] = []
 	if candidates.is_empty():
 		return selected
@@ -123,12 +131,19 @@ func _is_compatible_with_selected(modifier: FloorModifier, selected: Array[Floor
 		if chosen.effect_type == FloorModifier.EffectType.TURN_DAMAGE \
 				and modifier.effect_type == FloorModifier.EffectType.TURN_DAMAGE:
 			return false
-		if chosen.effect_type == FloorModifier.EffectType.BANE_COLOR \
-				and modifier.effect_type == FloorModifier.EffectType.BANE_COLOR:
+		if _is_rule_breaker(chosen) and _is_rule_breaker(modifier):
 			return false
 		if _is_free_rotation_charge_pair(chosen, modifier):
 			return false
 	return true
+
+
+func _is_rule_breaker(modifier: FloorModifier) -> bool:
+	if modifier == null:
+		return false
+	return modifier.effect_type == FloorModifier.EffectType.BANE_COLOR \
+		or modifier.effect_type == FloorModifier.EffectType.BLOCK_LEVER \
+		or modifier.effect_type == FloorModifier.EffectType.MIN_GROUP_FOUR
 
 
 func _is_free_rotation_charge_pair(first: FloorModifier, second: FloorModifier) -> bool:

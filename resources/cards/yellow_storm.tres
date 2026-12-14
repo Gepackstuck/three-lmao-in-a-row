@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_storm"
+display_name = "Жёлтый шквал"
+description = "4+ жёлтых: +40 чипов. Каскад 2+ даёт ещё +40 чипов."
+color = 3
+tier = 1
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 40
+mult_bonus = 0
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 40
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

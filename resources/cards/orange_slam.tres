@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"orange_slam"
+display_name = "Оранжевый таран"
+description = "4+ оранжевых: +35 чипов, снимает 3 фишки и даёт +10 чипов за каждую оранжевую карту в колоде."
+color = 5
+tier = 1
+effect_type = &"remove_random"
+effect_value = 3
+chips_bonus = 35
+mult_bonus = 0
+scale_chips = 10
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

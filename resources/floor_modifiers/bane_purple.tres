@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"bane_purple"
+display_name = "Фиолетовое табу"
+description = "Фиолетовые фишки не дают очков и не активируют карты."
+effect_type = 7
+effect_value = 0
+color = 4
+weight = 0.6
+min_floor = 4

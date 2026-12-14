@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"blue_tide"
+display_name = "Синий прилив"
+description = "4+ синих: +20 чипов, +1 к множителю и заморозка 1. С 2+ фиолетовыми картами ещё +2 к множителю."
+color = 1
+tier = 1
+effect_type = &"freeze_random"
+effect_value = 1
+chips_bonus = 20
+mult_bonus = 1
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+synergy_color = 4
+synergy_count = 2
+synergy_chips = 0
+synergy_mult = 2
+upgrade_id = &""
+icon = ""

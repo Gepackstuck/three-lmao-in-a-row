@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"green_vine"
+display_name = "Зелёная лоза"
+description = "4+ зелёных: +15 чипов, 2 новые фишки. Каскад 2+ даёт ещё +2 к множителю."
+color = 2
+tier = 1
+effect_type = &"spawn_pieces"
+effect_value = 2
+chips_bonus = 15
+mult_bonus = 0
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 2
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

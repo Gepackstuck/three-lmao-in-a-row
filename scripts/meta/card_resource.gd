@@ -14,5 +14,14 @@ enum TierValue { BASE, ENHANCED, RARE }
 @export var effect_value: int = 0
 @export var chips_bonus: int = 0
 @export var mult_bonus: int = 0
+@export var scale_chips: int = 0
+@export var scale_mult: int = 0
+@export var cascade_chips: int = 0
+@export var cascade_mult: int = 0
+@export var enhanced_mult: int = 0
+@export var synergy_color: int = -1
+@export var synergy_count: int = 1
+@export var synergy_chips: int = 0
+@export var synergy_mult: int = 0
 @export var icon: String = ""
 @export var upgrade_id: StringName = &""

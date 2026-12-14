@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"min_group_four"
+display_name = "Слабые тройки"
+description = "Группы из 3 фишек не дают очков - только 4+."
+effect_type = 9
+effect_value = 4
+color = -1
+weight = 0.6
+min_floor = 4

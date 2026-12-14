@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"red_mirror"
+display_name = "Красное зеркало"
+description = "4+ красных: +3 к множителю. Каскад 2+ даёт ещё +2 к множителю."
+color = 0
+tier = 1
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 0
+mult_bonus = 3
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 2
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"orange_barrel"
+display_name = "Оранжевая бочка"
+description = "Тройка оранжевых: +15 чипов, снимает 2 фишки. Каскад 2+ даёт ещё +25 чипов."
+color = 5
+tier = 0
+effect_type = &"remove_random"
+effect_value = 2
+chips_bonus = 15
+mult_bonus = 0
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 25
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

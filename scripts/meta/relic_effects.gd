@@ -10,6 +10,12 @@ const RELIC_PATHS: Array[String] = [
 	"res://resources/relics/red_lens.tres",
 	"res://resources/relics/second_wind.tres",
 	"res://resources/relics/rainbow_prism.tres",
+	"res://resources/relics/red_pulse.tres",
+	"res://resources/relics/yellow_glow.tres",
+	"res://resources/relics/iron_ingot.tres",
+	"res://resources/relics/lucky_coin.tres",
+	"res://resources/relics/haggler.tres",
+	"res://resources/relics/overtime.tres",
 ]
 
 const FREE_ROTATIONS_PER_FLOOR := 2
@@ -122,6 +128,48 @@ static func global_mult_bonus(run_state: RunState) -> int:
 	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.GLOBAL_MULT_BONUS), 0)
 
 
+static func color_effect_total(
+	run_state: RunState,
+	effect_type: RelicResource.EffectType,
+	color: int
+) -> int:
+	if run_state == null:
+		return 0
+	var total := 0
+	for relic_id in run_state.relic_ids:
+		var relic := get_relic(relic_id)
+		if relic != null and relic.effect_type == effect_type and relic.color == color:
+			total += relic.effect_value
+	return maxi(total, 0)
+
+
+static func color_mult_bonus(run_state: RunState, color: int) -> int:
+	return color_effect_total(run_state, RelicResource.EffectType.COLOR_MULT_BONUS, color)
+
+
+static func color_chips_bonus(run_state: RunState, color: int) -> int:
+	return color_effect_total(run_state, RelicResource.EffectType.COLOR_CHIPS_BONUS, color)
+
+
+static func flat_chips_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.FLAT_CHIPS_BONUS), 0)
+
+
+static func shop_discount_multiplier(run_state: RunState) -> float:
+	if run_state == null:
+		return 1.0
+	var percent := total_effect(run_state.relic_ids, RelicResource.EffectType.SHOP_DISCOUNT)
+	return clampf(1.0 - float(maxi(percent, 0)) / 100.0, 0.5, 1.0)
+
+
+static func extra_turns_per_floor(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.EXTRA_TURN), 0)
+
+
 static func try_cheat_death(run_state: RunState) -> bool:
 	if run_state == null or run_state.cheat_death_used:
 		return false
@@ -151,5 +199,19 @@ static func _apply_effect(relic: RelicResource, run_state: RunState, on_acquire:
 		RelicResource.EffectType.RAINBOW_BRIDGE_DOUBLE:
 			return true
 		RelicResource.EffectType.GLOBAL_MULT_BONUS:
+			return true
+		RelicResource.EffectType.COLOR_MULT_BONUS:
+			return true
+		RelicResource.EffectType.COLOR_CHIPS_BONUS:
+			return true
+		RelicResource.EffectType.FLAT_CHIPS_BONUS:
+			return true
+		RelicResource.EffectType.START_GOLD:
+			if on_acquire:
+				run_state.add_gold(relic.effect_value)
+			return true
+		RelicResource.EffectType.SHOP_DISCOUNT:
+			return true
+		RelicResource.EffectType.EXTRA_TURN:
 			return true
 	return false

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_coin"
+display_name = "Жёлтая монета"
+description = "Тройка жёлтых: +10 чипов и ещё +15 чипов за каждую жёлтую карту в колоде."
+color = 3
+tier = 0
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 10
+mult_bonus = 0
+scale_chips = 15
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

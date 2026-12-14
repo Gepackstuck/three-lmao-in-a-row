@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"red_ember"
+display_name = "Красный уголь"
+description = "4+ красных: +2 к множителю и ещё +1 за каждую красную карту в колоде."
+color = 0
+tier = 1
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 0
+mult_bonus = 2
+scale_chips = 0
+scale_mult = 1
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+upgrade_id = &""
+icon = ""

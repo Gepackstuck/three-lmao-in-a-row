@@ -43,6 +43,7 @@ var _shop_offers: Array[RewardOffer] = []
 var _shop_reroll_count := 0
 var _reward_table := RewardTable.new()
 var _floor_banned_color := -1
+var _floor_min_group_size := 3
 var _lever_uses_left := 0
 var _lever_uses_max := 0
 var _floor_cascade_bonus := 0
@@ -53,11 +54,19 @@ var _color_goal_progress := 0
 var _color_goal_rewarded := false
 var _run_manager
 var _meta
+var _workshop_screen: WorkshopScreen
 
 
 func _ready() -> void:
 	_run_manager = get_node("/root/RunManager")
 	_meta = get_node("/root/MetaProgression")
+	_workshop_screen = WorkshopScreen.new()
+	_workshop_screen.name = "WorkshopScreen"
+	add_child(_workshop_screen)
+	_workshop_screen.buy_requested.connect(_on_workshop_buy_requested)
+	_workshop_screen.ascension_changed.connect(_on_workshop_ascension_changed)
+	_workshop_screen.sound_toggled.connect(_on_workshop_sound_toggled)
+	_workshop_screen.closed.connect(_on_workshop_closed)
 	_undo_redo = UndoRedo.new()
 	_undo_redo.clear_history()
 	_load_shard_catalog()
@@ -103,6 +112,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open_tutorial()
 		KEY_F11:
 			_toggle_fullscreen()
+		KEY_M:
+			if _workshop_screen.visible:
+				_on_workshop_closed()
+				_workshop_screen.hide_screen()
+			else:
+				_open_workshop()
+		KEY_F2:
+			_sfx.set_muted(not _sfx.is_muted())
+			_hud.show_message("ЗВУК: ВЫКЛ" if _sfx.is_muted() else "ЗВУК: ВКЛ")
 
 
 func _connect_signals() -> void:
@@ -120,6 +138,9 @@ func _connect_signals() -> void:
 	_hud.journal_requested.connect(_open_journal)
 	_hud.undo_requested.connect(_request_undo)
 	_hud.tutorial_requested.connect(_open_tutorial)
+	_hud.workshop_requested.connect(_open_workshop)
+	_death_screen.workshop_requested.connect(_open_workshop)
+	_death_screen.daily_requested.connect(_on_daily_requested)
 	_tutorial_screen.closed.connect(_on_tutorial_closed)
 	_board_input.cell_clicked.connect(_on_cell_clicked)
 	_board_input.swap_requested.connect(_on_swap_requested)
@@ -144,9 +165,10 @@ func _toggle_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
-func _start_new_run() -> void:
+func _start_new_run(seed_override: int = -1) -> void:
 	var loadout: Dictionary = _meta.get_starting_loadout()
-	_run_manager.start_run(start_seed, loadout)
+	var chosen_seed := start_seed if seed_override < 0 else seed_override
+	_run_manager.start_run(chosen_seed, loadout)
 
 
 func _on_run_started(state: RunState) -> void:
@@ -162,9 +184,11 @@ func _on_run_started(state: RunState) -> void:
 
 func _apply_floor_modifiers(data: FloorData) -> void:
 	var floor_free_rotation := false
+	var lever_blocked := false
 	_floor_cascade_bonus = 0
 	_floor_turn_damage = 0
 	_floor_banned_color = -1
+	_floor_min_group_size = MatchThreeLogic.MIN_MATCH_LENGTH
 	_color_goal_color = -1
 	_color_goal_target = 0
 	_color_goal_progress = 0
@@ -256,6 +280,7 @@ func _on_floor_started(data: FloorData) -> void:
 		_mutations
 	)
 	_deck.banned_color = _floor_banned_color
+	_deck.min_group_size = _floor_min_group_size
 	if PuzzleStateValidator.is_soft_locked(_grid):
 		_ensure_playable_board()
 	_board_visual.bind(_grid)
@@ -274,6 +299,9 @@ func _on_floor_started(data: FloorData) -> void:
 	_gravity.set_resolving(false)
 	_refresh_all_hud()
 	_hud.update_timer(_timer_remaining, true)
+	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state)
+	if extra_moves > 0:
+		_run_manager.grant_extra_turns(extra_moves)
 	_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
 	_sfx.play(&"match")
 	if data.floor_number == 1 and not bool(_meta.tutorial_seen):
@@ -336,6 +364,7 @@ func _on_run_ended(result: RunResult) -> void:
 	_shop_screen.hide_screen()
 	_event_screen.hide_screen()
 	_tutorial_screen.hide_screen()
+	_workshop_screen.hide_screen()
 	_modal_open = true
 	_can_undo = false
 	_is_resolving = false
@@ -349,8 +378,56 @@ func _on_run_ended(result: RunResult) -> void:
 
 func _on_restart_requested() -> void:
 	_death_screen.hide_screen()
+	_workshop_screen.hide_screen()
 	_modal_open = false
 	_start_new_run()
+
+
+func _on_daily_requested() -> void:
+	_death_screen.hide_screen()
+	_workshop_screen.hide_screen()
+	_modal_open = false
+	_start_new_run(_meta.get_daily_seed())
+	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
+
+
+func _open_workshop() -> void:
+	if _is_resolving or _workshop_screen == null or _meta == null:
+		return
+	if _modal_open and not _death_screen.visible and not _workshop_screen.visible:
+		return
+	_modal_open = true
+	_clear_selection()
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_update_input_state()
+
+
+func _on_workshop_closed() -> void:
+	_workshop_screen.hide_screen()
+	if not _death_screen.visible:
+		_modal_open = false
+	_update_input_state()
+
+
+func _on_workshop_buy_requested(upgrade_id: String) -> void:
+	if _meta == null:
+		return
+	if _meta.buy_upgrade(upgrade_id):
+		_sfx.play(&"reward")
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+
+
+func _on_workshop_ascension_changed(level: int) -> void:
+	if _meta == null:
+		return
+	if _meta.set_ascension_level(level):
+		_sfx.play(&"swap")
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+
+
+func _on_workshop_sound_toggled() -> void:
+	_sfx.set_muted(not _sfx.is_muted())
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
 
 
 func _on_shards_granted(shard_ids: Array[StringName]) -> void:
@@ -876,6 +953,10 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 		_fx.float_text_at_world(center, "ТАБУ: 0", Color(1.0, 0.45, 0.5, 1.0), 30, 0.9, 70.0)
 		_hud.show_formula(0, 0, 0, 0)
 		return
+	if bool(score_data.get("blocked", false)):
+		_fx.float_text_at_world(center, "СЛАБО: 0", Color(1.0, 0.55, 0.35, 1.0), 30, 0.9, 70.0)
+		_hud.show_formula(0, 0, 0, 0)
+		return
 	if score_data.is_empty():
 		return
 	var chips := int(score_data.get("chips", 0))
@@ -1108,7 +1189,7 @@ func _refresh_shop_screen() -> void:
 		return
 	var entries: Array[Dictionary] = []
 	for offer in _shop_offers:
-		var price := RewardTable.offer_price(offer, _floor_data.floor_number)
+		var price := _discounted_shop_price(offer)
 		entries.append(_build_shop_offer_entry(offer, price))
 	_shop_screen.show_shop(
 		entries,
@@ -1119,15 +1200,25 @@ func _refresh_shop_screen() -> void:
 	)
 
 
+func _discounted_shop_price(offer: RewardOffer) -> int:
+	if _run_state == null or _floor_data == null:
+		return RewardTable.offer_price(offer, 1)
+	var base_price := RewardTable.offer_price(offer, _floor_data.floor_number)
+	var discounted := floori(float(base_price) * RelicEffects.shop_discount_multiplier(_run_state))
+	return maxi(discounted, 1)
+
+
 func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 	var accent := Color(1.0, 0.81, 0.46, 1.0)
 	var kind := "НАГРАДА"
 	var badges := ""
 	var synergy := ""
+	var icon_color := -1
 	if offer.type == RewardOffer.Type.CARD:
 		kind = "КАРТА"
 		var card := CardCatalog.get_card(offer.id)
 		if card != null:
+			icon_color = card.color
 			if card.color >= 0:
 				accent = PieceVisual.color_for(card.color).lightened(0.18)
 				var matches := 0
@@ -1148,6 +1239,10 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 		kind = "УЛУЧШЕНИЕ КАРТЫ"
 		accent = Color(1.0, 0.86, 0.5, 1.0)
 		synergy = "УСИЛИТ КАРТУ В ТВОЕЙ КОЛОДЕ"
+		var from_id := StringName(str(offer.payload.get("from", "")))
+		var from_card := CardCatalog.get_card(from_id)
+		if from_card != null:
+			icon_color = from_card.color
 	return {
 		"kind": kind,
 		"name": offer.display_name,
@@ -1155,6 +1250,7 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 		"badges": badges,
 		"synergy": synergy,
 		"accent": accent,
+		"icon_color": icon_color,
 		"price": price,
 		"can_buy": _run_state.gold >= price,
 	}
@@ -1181,7 +1277,7 @@ func _on_shop_buy_requested(offer_index: int) -> void:
 	if offer_index < 0 or offer_index >= _shop_offers.size():
 		return
 	var offer := _shop_offers[offer_index]
-	var price := RewardTable.offer_price(offer, _floor_data.floor_number)
+	var price := _discounted_shop_price(offer)
 	if not _run_state.spend_gold(price):
 		return
 	if not _run_manager.apply_reward(offer):
@@ -1504,7 +1600,9 @@ func _refresh_relics_hud() -> void:
 func _refresh_floor_rules_hud() -> void:
 	if _floor_data == null:
 		return
-	_hud.update_floor_rules(_floor_data.modifiers, _color_goal_progress, _color_goal_target)
+	var act: int = (_floor_data.floor_number - 1) / 4 + 1
+	var max_acts: int = (int(_run_manager.max_floors) + 3) / 4
+	_hud.update_floor_rules(_floor_data.modifiers, _color_goal_progress, _color_goal_target, act, max_acts)
 
 
 func _floor_type_label(floor_type: FloorData.FloorType) -> String:
@@ -1664,6 +1762,7 @@ func _play_match_clear_fx(
 			center += _board_visual.cell_to_world_global(cell)
 		center /= float(match_group.cells.size())
 		center.y += 0.85
+		_fx.fly_chips(center, color, 5)
 		var font_size := 32
 		if match_group.tier != MatchThreeLogic.Tier.BASE:
 			font_size = 40
