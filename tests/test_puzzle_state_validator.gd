@@ -24,15 +24,15 @@ func test_goal_and_move_checks() -> void:
 	assert_false(PuzzleStateValidator.is_out_of_moves(1))
 
 
-func test_has_available_move_detects_swap_creating_match() -> void:
+func test_has_valid_move_detects_swap_creating_match() -> void:
 	var grid := BoardFixture.from_layout(active_layout)
 	assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
-	assert_true(PuzzleStateValidator.has_available_move(grid))
+	assert_true(PuzzleStateValidator.has_valid_move(grid))
 	assert_false(PuzzleStateValidator.is_soft_locked(grid))
 	assert_equal(BoardFixture.layout_of(grid), active_layout)
 
 
-func test_has_available_move_detects_swap_creating_vertical_match() -> void:
+func test_has_valid_move_detects_swap_creating_vertical_match() -> void:
 	var grid := BoardFixture.from_layout(PackedStringArray([
 		"RGBY",
 		"BRYB",
@@ -40,7 +40,7 @@ func test_has_available_move_detects_swap_creating_vertical_match() -> void:
 		"YBGR",
 	]))
 	assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
-	assert_true(PuzzleStateValidator.has_available_move(grid))
+	assert_true(PuzzleStateValidator.has_valid_move(grid))
 	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
 		"RGBY",
 		"BRYB",
@@ -52,16 +52,16 @@ func test_has_available_move_detects_swap_creating_vertical_match() -> void:
 func test_board_without_available_moves_is_soft_locked() -> void:
 	var grid := BoardFixture.from_layout(dead_layout)
 	assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
-	assert_false(PuzzleStateValidator.has_available_move(grid))
+	assert_false(PuzzleStateValidator.has_valid_move(grid))
 	assert_true(PuzzleStateValidator.is_soft_locked(grid))
 
 
-func test_has_available_move_ignores_empty_cells() -> void:
+func test_has_valid_move_ignores_empty_cells() -> void:
 	var grid := BoardFixture.from_layout(PackedStringArray([
 		"RB",
 		".R",
 	]))
-	assert_false(PuzzleStateValidator.has_available_move(grid))
+	assert_false(PuzzleStateValidator.has_valid_move(grid))
 
 
 func test_get_state_prioritizes_win_then_moves_then_soft_lock() -> void:

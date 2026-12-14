@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"cascade_charge"
+display_name = "Зарядный каскад"
+description = "Каждый каскад даёт +1 заряд рычага."
+effect_type = 2
+effect_value = 1
+color = -1
+weight = 1.0
+min_floor = 1

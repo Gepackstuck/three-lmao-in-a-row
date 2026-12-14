@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+### Added
+- Ядро roguelike-петли (этап 1 дополнения):
+  - `scripts/run/run_state.gd` — состояние забега (seed, этаж, HP, золото, колода, реликвии, заряды рычага), операции и сериализация в `Dictionary` без записи на диск.
+  - `scripts/meta/run_result.gd` — итог забега, конвертация золота в мета-валюту, снимок состояния.
+  - `scripts/run/floor_generator.gd`, `floor_data.gd`, `floor_modifier.gd`, `resources/floor_modifiers/*.tres` — детерминированная генерация этажа от `hash([seed, floor])`: тип этажа, 1–2 совместимых модификатора, раскладка без стартовых матчей с проверкой `PuzzleStateValidator.has_valid_move`, стартовая гравитация, награды.
+  - `scripts/run/reward_table.gd`, `reward_offer.gd` — 3 уникальные награды на выбор, минимум одна безопасная (золото/HP), отдельные веса для босса, фильтрация полученных реликвий и улучшение карты из колоды.
+  - `scripts/run/run_manager.gd` — Autoload с `RunPhase`, сигналами `run_started`, `floor_started`, `floor_cleared`, `run_ended`, `hp_changed`, методами `start_run`, `advance_floor`, `complete_floor`, `choose_reward`, `apply_reward`, `apply_damage`, `end_run`.
+- Тесты: `test_run_state.gd`, `test_run_result.gd`, `test_reward_table.gd`, `test_floor_generator.gd`, `test_run_manager.gd`. Всего 20 250 проверок в юнит-тестах и 49 в smoke-тесте, 0 падений.
+- Документация `docs/roguelike.md`: слои состояния, схема `FloorData`, правила генерации, модификаторы, награды, lifecycle `RunManager`.
+
+### Changed
+- `PuzzleStateValidator.has_available_move()` переименован в `has_valid_move()` — единая проверка наличия хода для рантайма и генератора этажей.
+- В `project.godot` зарегистрирован Autoload `RunManager`.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

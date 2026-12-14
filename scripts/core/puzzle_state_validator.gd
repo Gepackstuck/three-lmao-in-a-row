@@ -14,7 +14,7 @@ static func is_out_of_moves(moves_left: int) -> bool:
 	return moves_left <= 0
 
 
-static func has_available_move(grid: GridManager) -> bool:
+static func has_valid_move(grid: GridManager) -> bool:
 	var probe := grid.copy()
 	for y in grid.height:
 		for x in grid.width:
@@ -39,7 +39,7 @@ static func has_available_move(grid: GridManager) -> bool:
 
 
 static func is_soft_locked(grid: GridManager) -> bool:
-	return not has_available_move(grid)
+	return not has_valid_move(grid)
 
 
 static func get_state(score: int, target_score: int, moves_left: int, grid: GridManager) -> State:

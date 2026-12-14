@@ -1,0 +1,126 @@
+# Roguelike-структура: ядро петли (этап 1)
+
+Документ описывает первый этап roguelike-дополнения: `RunState`, `RunManager`, `FloorGenerator`, `FloorData`, таблицу наград и модификаторы этажей. Мета-прогресс, реликвии и UI (`reward_screen`, `death_screen`, `run_hud`) идут следующими этапами и здесь только запроектированы в интерфейсах.
+
+## 1. Два слоя состояния
+
+| Слой | Где живёт | Что хранит | Сброс |
+|---|---|---|---|
+| Run State | `RunManager` (Autoload) → `RunState` | seed, этаж, HP/max HP, золото, колода (ID карт), реликвии (ID), заряды рычага | `start_run()` создаёт новый `RunState`; при `end_run()` ссылка на состояние очищается |
+| Meta State | `MetaProgression` (Autoload, этап 2) | разблокировки, стартовые наборы, постоянные улучшения, статистика | никогда, только по воле игрока; единственный слой, пишущий на диск |
+
+**Развязка `RunManager` и меты.** `end_run()` формирует `RunResult` (снимок состояния, золото, конвертированная мета-валюта, флаг победы) и испускает `run_ended(result)`. `RunManager` не ссылается на `MetaProgression` и не вызывает его: подписчик верхнего уровня (интеграционный слой/UI) вызывает `MetaProgression.apply_run_result(result)`. После применения `MetaProgression` дописывает в `result.unlocked_ids` новые разблокировки. Это позволяет тестировать конвертацию отдельно и исключает обратную зависимость; отсутствие `FileAccess` и упоминаний `meta_progression` в `scripts/run/` проверяется тестом.
+
+Run State нигде не сохраняется на диск. `RunState.to_dict()` / `RunResult.final_state` — снимок в памяти для итогового экрана, а не файл сохранения.
+
+## 2. `RunState` (`scripts/run/run_state.gd`)
+
+| Поле | Тип | Начало забега |
+|---|---|---|
+| `run_seed` | `int` | переданный seed или случайный неотрицательный |
+| `floor_number` | `int` | `1` |
+| `floors_cleared` | `int` | `0` |
+| `hp` / `max_hp` | `int` | `30 / 30` |
+| `gold` | `int` | `0` |
+| `gravity_charges` / `max_gravity_charges` | `int` | `3 / 3` |
+| `deck` | `Array[StringName]` | стартовая колода: `red_orb`, `blue_ice`, `green_growth` |
+| `relic_ids` | `Array[StringName]` | пусто |
+
+Методы: `add_gold`, `spend_gold`, `heal`, `increase_max_hp`, `take_damage`, `is_dead`, `add_card`, `replace_card`, `add_relic`, `add_gravity_charges`, `increase_max_gravity_charges`, `to_dict`, `static from_dict`.
+
+`to_dict()` использует ключ `"seed"` (в коде поле называется `run_seed`, чтобы не перекрывать встроенную функцию `seed()`), массивы ID сериализуются в `Array[String]`. `from_dict()` восстанавливает состояние с клампингом значений и пропуском пустых/некорректных ID; используется для снимков и тестов, не для диска.
+
+## 3. `FloorData` (`scripts/run/floor_data.gd`)
+
+Схема данных этажа и потребители:
+
+| Поле | Тип | Как читают `board`/`main` и HUD |
+|---|---|---|
+| `seed_value` | `int` | seed забега; для отладки и логов |
+| `floor_number` | `int` | `RunManager`/HUD: номер этажа |
+| `floor_type` | `FloorData.FloorType` (`NORMAL`, `ELITE`, `BOSS`, `SHOP`, `EVENT`) | `RunManager` выбирает фазу (`FLOOR_ACTIVE`/`SHOP`/`EVENT`); UI выбирает экран этажа |
+| `board_size` | `Vector2i` | `board`: размер `GridManager`/`BoardVisual` (8×8 или 7×7 по модификатору) |
+| `layout` | `Array[PackedInt32Array]` | `board`: `FloorData.create_grid()` → `GridManager.from_rows(layout)`; визуал строит фишки по `GridManager` |
+| `modifiers` | `Array[FloorModifier]` | `board`/логика читают `effect_type`, `effect_value`, `color`; HUD показывает `display_name`/`description` |
+| `initial_gravity_direction` | `GravityController.Direction` | `board`: стартовое направление гравитации (`DOWN`, если модификатор не задаёт другое) |
+| `reward_options` | `Array[RewardOffer]` | `reward_screen`: три карточки выбора; `RunManager.choose_reward(index)` применяет выбранную награду |
+
+Методы: `create_grid() -> GridManager`, `get_modifier_ids() -> Array[StringName]`, `has_modifier(effect_type) -> bool`, `get_modifier(effect_type) -> FloorModifier`.
+
+## 4. Генерация этажа (`scripts/run/floor_generator.gd`)
+
+`generate(seed_value, floor_number, run_state) -> FloorData`:
+
+1. `rng := RandomNumberGenerator.new(); rng.seed = hash([seed_value, floor_number])` — только явный seed, без глобальных `randi()`/`randf()`.
+2. `floor_type`: этаж 1 — `NORMAL`; каждый 5-й этаж — `BOSS`; остальные — взвешенный выбор `NORMAL/ELITE/SHOP/EVENT` (веса зависят от номера этажа).
+3. `modifiers`: 1–2 штуки из пула `resources/floor_modifiers/*.tres` (вес, `min_floor`, правила совместимости).
+4. `board_size`: 8×8 или 7×7 при модификаторе `BOARD_SIZE`.
+5. `layout`: построчная генерация без готовых матчей (запрет третьего одинакового цвета в строке/столбце) + проверка `PuzzleStateValidator.has_valid_move(grid)`; при отсутствии хода — повтор с тем же потоком RNG. Это тот же метод, что использует рантайм в `is_soft_locked()`.
+6. `initial_gravity_direction`: из модификатора `START_GRAVITY_DIRECTION`, иначе `DOWN`.
+7. `reward_options`: `RewardTable.generate_options(rng, floor_number, floor_type, run_state)` — 3 предложения, минимум одно безопасное (золото или HP).
+
+Порядок вызовов RNG фиксирован, поэтому одинаковые `seed_value` + `floor_number` + стартовое состояние дают идентичную раскладку, модификаторы, тип этажа и награды. Раскладка и модификаторы зависят только от seed и этажа; награды дополнительно фильтруются по текущему `RunState` (уже полученные реликвии не предлагаются, улучшение карты берётся из колоды).
+
+### Пул модификаторов этажа
+
+`FloorModifier` (`scripts/run/floor_modifier.gd`) — `Resource` с полями `id`, `display_name`, `description`, `effect_type`, `effect_value`, `color`, `weight`, `min_floor`.
+
+| ID | Название | `EffectType` | Параметры | Правило |
+|---|---|---|---|---|
+| `free_rotation` | Свободный рычаг | `FREE_ROTATION` | — | поворот гравитации не тратит заряды |
+| `immovable_red` | Красный лёд | `IMMOVABLE_COLOR` | `color = RED` | красные фишки не падают при гравитации |
+| `cascade_charge` | Зарядный каскад | `CASCADE_CHARGE_BONUS` | `+1` | каждый каскад даёт +1 заряд рычага |
+| `small_board` | Тесная сетка | `BOARD_SIZE` | `7` | поле 7×7 |
+| `goal_red_30` | Красная цель | `COLOR_COLLECTION_GOAL` | `30`, `RED` | собрать 30 красных фишек |
+| `goal_yellow_30` | Жёлтая цель | `COLOR_COLLECTION_GOAL` | `30`, `YELLOW` | собрать 30 жёлтых фишек |
+| `gravity_starts_right` | Крен вправо | `START_GRAVITY_DIRECTION` | `RIGHT` | стартовая гравитация вправо |
+| `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стартовая гравитация вверх |
+| `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стартовая гравитация влево |
+
+Совместимость: не более одного модификатора каждого семейства (`START_GRAVITY_DIRECTION`, `COLOR_COLLECTION_GOAL`, `BOARD_SIZE`), `FREE_ROTATION` не сочетается с `CASCADE_CHARGE_BONUS` (бонус зарядов бесполезен).
+
+## 5. Награды (`scripts/run/reward_table.gd`, `reward_offer.gd`)
+
+`RewardOffer`: `type` (`CARD`, `RELIC`, `UPGRADE`, `GOLD`), `id`, `display_name`, `description`, `value`, `rarity` (`COMMON`, `UNCOMMON`, `RARE`), `payload` (например, `from`/`to` для улучшения карты), `is_safe()`, `to_dict()`.
+
+`RewardTable.generate_options(rng, floor_number, floor_type, run_state)`:
+
+- всегда возвращает ровно 3 предложения с уникальными ID;
+- первым выбирается безопасное предложение (золото, `heal` или `max_hp`) — гарантия «минимум одна безопасная награда»;
+- остальные слоты — карты, реликвии, улучшения; для `BOSS` второй слот гарантированно реликвия (если есть доступные), остальные веса смещены в сторону редких наград и реликвий;
+- учитываются `min_floor`, редкость (`COMMON/UNCOMMON/RARE` с ростом веса редких на этажах выше), уже имеющиеся реликвии и наличие улучшаемой карты в колоде;
+- золото растёт с этажом; на боссе — по отдельной формуле.
+
+ID и описания реликвий в `RewardTable` сейчас провизорные (совпадают с планируемой таблицей реликвий); на этапе 2 они будут синхронизированы с `resources/relics/*.tres` и `relic_effects.gd`.
+
+## 6. `RunManager` (`scripts/run/run_manager.gd`, Autoload)
+
+`enum RunPhase { IDLE, FLOOR_ACTIVE, FLOOR_CLEARED, REWARD_PICK, SHOP, EVENT, RUN_OVER }`
+
+Сигналы: `run_started(run_state)`, `floor_started(floor_data)`, `floor_cleared(floor_number)`, `run_ended(result)`, `hp_changed(current, maximum)`.
+
+| Метод | Поведение |
+|---|---|
+| `start_run(seed = -1)` | seed < 0 → случайный; создаёт чистый `RunState` (HP 30, золото 0, стартовая колода, 3 заряда, этаж 1), испускает `run_started`, `hp_changed`, затем `advance_floor()` для этажа 1 |
+| `advance_floor()` | допустим в `IDLE` (первый этаж) или в `REWARD_PICK` после выбора награды; увеличивает `floor_number` (кроме первого этажа), генерирует `FloorData`, выставляет фазу по типу этажа, испускает `floor_started` |
+| `complete_floor()` | только в активной фазе этажа; увеличивает `floors_cleared`, испускает `floor_cleared`; на финальном этаже (`max_floors = 10`) вызывает `end_run(true)`, иначе переводит в `REWARD_PICK` |
+| `choose_reward(index)` | только в `REWARD_PICK` и один раз; применяет `reward_options[index]` через `apply_reward` |
+| `apply_reward(offer)` | применяет награду к `RunState`: золото, карта, реликвия, `heal`, `max_hp`, `gravity_charge`, `upgrade_card` (замена карты из `payload`) |
+| `apply_damage(amount)` | уменьшает HP, испускает `hp_changed`; при HP ≤ 0 вызывает `end_run(false)` |
+| `end_run(victory)` | формирует `RunResult`, очищает Run State, переводит в `RUN_OVER`, испускает `run_ended(result)` |
+
+Финальный этаж завершает забег победой сразу после `complete_floor()` (экран награды для него не открывается). В `RunPhase` также есть `SHOP`/`EVENT`: в эти фазы менеджер переходит для этажей типа `SHOP`/`EVENT`; их завершение идёт через `complete_floor()`.
+
+## 7. `RunResult` (`scripts/meta/run_result.gd`)
+
+Поля: `run_seed`, `victory`, `floors_cleared`, `final_gold`, `meta_currency_gained`, `unlocked_ids: Array[StringName]`, `final_state: Dictionary` (снимок `RunState.to_dict()`).
+
+Формула мета-валюты: `max(final_gold, 0) + floors_cleared * 5 + (victory ? 25 : 0)`. `unlocked_ids` заполняется на этапе 2 в `MetaProgression.apply_run_result(result)`.
+
+## 8. Тесты этапа
+
+- `tests/test_run_state.gd` — начальные значения, операции, клампинг, сериализация/десериализация и независимость копий.
+- `tests/test_run_result.gd` — формула мета-валюты и снимок состояния.
+- `tests/test_reward_table.gd` — всегда 3 награды с уникальными ID и безопасным вариантом, детерминизм, босс-стол, фильтрация полученных реликвий и улучшение карты из колоды.
+- `tests/test_floor_generator.gd` — детерминизм, валидность раскладок (нет матчей, есть ход через общий `PuzzleStateValidator.has_valid_move`), состав и совместимость модификаторов, типы этажей, награды.
+- `tests/test_run_manager.gd` — сигналы и старт забега, одинаковый первый этаж при одинаковом seed, полный цикл этапа и награды, все типы наград, урон/смерть/`RunResult`, победа после финального этажа, сброс состояния новым забегом, запрет записей на диск и ссылок на мету в `scripts/run/`.

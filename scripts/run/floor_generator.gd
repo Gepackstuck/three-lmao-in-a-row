@@ -1,0 +1,204 @@
+class_name FloorGenerator
+extends RefCounted
+
+const BOSS_FLOOR_INTERVAL := 5
+const MAX_LAYOUT_ATTEMPTS := 256
+const MIN_MODIFIERS := 1
+const MAX_MODIFIERS := 2
+
+const MODIFIER_PATHS: Array[String] = [
+	"res://resources/floor_modifiers/free_rotation.tres",
+	"res://resources/floor_modifiers/immovable_red.tres",
+	"res://resources/floor_modifiers/cascade_charge.tres",
+	"res://resources/floor_modifiers/small_board.tres",
+	"res://resources/floor_modifiers/goal_red_30.tres",
+	"res://resources/floor_modifiers/goal_yellow_30.tres",
+	"res://resources/floor_modifiers/gravity_starts_right.tres",
+	"res://resources/floor_modifiers/gravity_starts_up.tres",
+	"res://resources/floor_modifiers/gravity_starts_left.tres",
+]
+
+var _modifier_pool: Array[FloorModifier] = []
+var _reward_table: RewardTable
+
+
+func _init(reward_table: RewardTable = null) -> void:
+	_reward_table = reward_table if reward_table != null else RewardTable.new()
+	_load_modifier_pool()
+
+
+func generate(seed_value: int, floor_number: int, run_state: RunState) -> FloorData:
+	assert(floor_number >= 1, "Floor number must be positive.")
+	assert(run_state != null, "Floor generation requires RunState.")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, floor_number])
+	var data := FloorData.new()
+	data.seed_value = seed_value
+	data.floor_number = floor_number
+	data.floor_type = _pick_floor_type(rng, floor_number)
+	data.modifiers = _pick_modifiers(rng, floor_number)
+	data.board_size = _board_size_from_modifiers(data.modifiers)
+	data.layout = _generate_layout(rng, data.board_size)
+	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
+	data.reward_options = _reward_table.generate_options(
+		rng,
+		floor_number,
+		data.floor_type,
+		run_state
+	)
+	return data
+
+
+func _load_modifier_pool() -> void:
+	for path in MODIFIER_PATHS:
+		var resource: Resource = load(path)
+		if resource is FloorModifier:
+			var modifier: FloorModifier = resource
+			_modifier_pool.append(modifier)
+		else:
+			push_error("Failed to load floor modifier: %s" % path)
+
+
+func _pick_floor_type(rng: RandomNumberGenerator, floor_number: int) -> FloorData.FloorType:
+	if floor_number % BOSS_FLOOR_INTERVAL == 0:
+		return FloorData.FloorType.BOSS
+	if floor_number == 1:
+		return FloorData.FloorType.NORMAL
+	var types: Array[FloorData.FloorType] = [
+		FloorData.FloorType.NORMAL,
+		FloorData.FloorType.ELITE,
+		FloorData.FloorType.SHOP,
+		FloorData.FloorType.EVENT,
+	]
+	var weights: Array[float] = [60.0, 15.0, 15.0, 10.0]
+	if floor_number > 3:
+		weights = [45.0, 20.0, 20.0, 15.0]
+	var total_weight := 0.0
+	for weight in weights:
+		total_weight += weight
+	var roll := rng.randf() * total_weight
+	var accumulated := 0.0
+	for index in types.size():
+		accumulated += weights[index]
+		if roll <= accumulated:
+			return types[index]
+	return types[0]
+
+
+func _pick_modifiers(rng: RandomNumberGenerator, floor_number: int) -> Array[FloorModifier]:
+	var candidates: Array[FloorModifier] = []
+	for modifier in _modifier_pool:
+		if modifier.min_floor <= floor_number and modifier.weight > 0.0:
+			candidates.append(modifier)
+	var selected: Array[FloorModifier] = []
+	if candidates.is_empty():
+		return selected
+	var target_count := MIN_MODIFIERS
+	if floor_number > 1:
+		target_count = rng.randi_range(MIN_MODIFIERS, MAX_MODIFIERS)
+	for pick_index in target_count:
+		var compatible: Array[FloorModifier] = []
+		for modifier in candidates:
+			if _is_compatible_with_selected(modifier, selected):
+				compatible.append(modifier)
+		if compatible.is_empty():
+			break
+		selected.append(_pick_weighted_modifier(rng, compatible))
+	return selected
+
+
+func _is_compatible_with_selected(modifier: FloorModifier, selected: Array[FloorModifier]) -> bool:
+	for chosen in selected:
+		if chosen.id == modifier.id:
+			return false
+		if chosen.effect_type == FloorModifier.EffectType.START_GRAVITY_DIRECTION \
+				and modifier.effect_type == FloorModifier.EffectType.START_GRAVITY_DIRECTION:
+			return false
+		if chosen.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL \
+				and modifier.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL:
+			return false
+		if chosen.effect_type == FloorModifier.EffectType.BOARD_SIZE \
+				and modifier.effect_type == FloorModifier.EffectType.BOARD_SIZE:
+			return false
+		if _is_free_rotation_charge_pair(chosen, modifier):
+			return false
+	return true
+
+
+func _is_free_rotation_charge_pair(first: FloorModifier, second: FloorModifier) -> bool:
+	var first_free := first.effect_type == FloorModifier.EffectType.FREE_ROTATION
+	var second_free := second.effect_type == FloorModifier.EffectType.FREE_ROTATION
+	var first_charge := first.effect_type == FloorModifier.EffectType.CASCADE_CHARGE_BONUS
+	var second_charge := second.effect_type == FloorModifier.EffectType.CASCADE_CHARGE_BONUS
+	return (first_free and second_charge) or (second_free and first_charge)
+
+
+func _pick_weighted_modifier(
+	rng: RandomNumberGenerator,
+	candidates: Array[FloorModifier]
+) -> FloorModifier:
+	var total_weight := 0.0
+	for modifier in candidates:
+		total_weight += modifier.weight
+	var roll := rng.randf() * total_weight
+	var accumulated := 0.0
+	for modifier in candidates:
+		accumulated += modifier.weight
+		if roll <= accumulated:
+			return modifier
+	return candidates[candidates.size() - 1]
+
+
+func _board_size_from_modifiers(modifiers: Array[FloorModifier]) -> Vector2i:
+	for modifier in modifiers:
+		if modifier.effect_type == FloorModifier.EffectType.BOARD_SIZE and modifier.effect_value > 0:
+			return Vector2i(modifier.effect_value, modifier.effect_value)
+	return GridManager.DEFAULT_SIZE
+
+
+func _initial_gravity_direction(modifiers: Array[FloorModifier]) -> GravityController.Direction:
+	for modifier in modifiers:
+		if modifier.effect_type == FloorModifier.EffectType.START_GRAVITY_DIRECTION:
+			return _direction_from_value(modifier.effect_value)
+	return GravityController.Direction.DOWN
+
+
+func _direction_from_value(value: int) -> GravityController.Direction:
+	match value:
+		1:
+			return GravityController.Direction.RIGHT
+		2:
+			return GravityController.Direction.UP
+		3:
+			return GravityController.Direction.LEFT
+	return GravityController.Direction.DOWN
+
+
+func _generate_layout(rng: RandomNumberGenerator, size: Vector2i) -> Array[PackedInt32Array]:
+	for attempt in MAX_LAYOUT_ATTEMPTS:
+		var rows := _build_match_free_rows(rng, size)
+		var grid := GridManager.new(size)
+		grid.from_rows(rows)
+		if MatchThreeLogic.find_matches(grid).is_empty() and PuzzleStateValidator.has_valid_move(grid):
+			return rows
+	push_error("Failed to generate a playable layout for size %s." % size)
+	return _build_match_free_rows(rng, size)
+
+
+func _build_match_free_rows(rng: RandomNumberGenerator, size: Vector2i) -> Array[PackedInt32Array]:
+	var rows: Array[PackedInt32Array] = []
+	for y in size.y:
+		var row := PackedInt32Array()
+		row.resize(size.x)
+		for x in size.x:
+			var allowed: Array[int] = []
+			for piece_type in GridManager.PIECE_TYPES:
+				if x >= 2 and row[x - 1] == piece_type and row[x - 2] == piece_type:
+					continue
+				if y >= 2 and rows[y - 1][x] == piece_type and rows[y - 2][x] == piece_type:
+					continue
+				allowed.append(piece_type)
+			var allowed_index := rng.randi_range(0, allowed.size() - 1)
+			row[x] = allowed[allowed_index]
+		rows.append(row)
+	return rows

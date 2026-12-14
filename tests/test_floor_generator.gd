@@ -1,0 +1,165 @@
+extends TestCase
+
+const TEST_SEEDS: Array[int] = [0, 1, 2, 7, 42, 777, 12345]
+
+
+func _fresh_state() -> RunState:
+	var state := RunState.new()
+	state.deck = [&"red_orb", &"blue_ice", &"green_growth"]
+	return state
+
+
+func _reward_snapshot(data: FloorData) -> Array[Dictionary]:
+	var snapshot: Array[Dictionary] = []
+	for offer in data.reward_options:
+		snapshot.append(offer.to_dict())
+	return snapshot
+
+
+func _assert_same_floor(actual: FloorData, expected: FloorData) -> void:
+	assert_equal(actual.floor_number, expected.floor_number)
+	assert_equal(actual.floor_type, expected.floor_type)
+	assert_equal(actual.board_size, expected.board_size)
+	assert_equal(actual.layout, expected.layout)
+	assert_equal(actual.initial_gravity_direction, expected.initial_gravity_direction)
+	assert_equal(actual.get_modifier_ids(), expected.get_modifier_ids())
+	assert_equal(_reward_snapshot(actual), _reward_snapshot(expected))
+
+
+func test_generate_is_deterministic_for_same_seed_and_floor() -> void:
+	var generator := FloorGenerator.new()
+	var first := generator.generate(12345, 1, _fresh_state())
+	var second := generator.generate(12345, 1, _fresh_state())
+	_assert_same_floor(first, second)
+	var third := generator.generate(12345, 6, _fresh_state())
+	var fourth := generator.generate(12345, 6, _fresh_state())
+	_assert_same_floor(third, fourth)
+
+
+func test_different_seed_or_floor_changes_generated_floor() -> void:
+	var generator := FloorGenerator.new()
+	var base := generator.generate(12345, 1, _fresh_state())
+	var other_seed := generator.generate(54321, 1, _fresh_state())
+	var other_floor := generator.generate(12345, 2, _fresh_state())
+	assert_true(base.layout != other_seed.layout or base.get_modifier_ids() != other_seed.get_modifier_ids())
+	assert_true(base.layout != other_floor.layout or base.get_modifier_ids() != other_floor.get_modifier_ids())
+	assert_equal(base.seed_value, 12345)
+	assert_equal(base.floor_number, 1)
+	assert_equal(other_floor.floor_number, 2)
+
+
+func test_layout_is_playable_for_many_seeds_and_floors() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		for floor_number in range(1, 13):
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			assert_true(data.board_size == Vector2i(8, 8) or data.board_size == Vector2i(7, 7))
+			assert_equal(data.layout.size(), data.board_size.y)
+			for row in data.layout:
+				assert_equal(row.size(), data.board_size.x)
+				for piece_type in row:
+					assert_true(GridManager.PIECE_TYPES.has(piece_type))
+			var grid := data.create_grid()
+			assert_equal(MatchThreeLogic.find_matches(grid).size(), 0)
+			assert_true(PuzzleStateValidator.has_valid_move(grid))
+			assert_false(PuzzleStateValidator.is_soft_locked(grid))
+
+
+func test_modifiers_respect_count_and_compatibility_rules() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		for floor_number in range(1, 13):
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			assert_true(data.modifiers.size() >= 1 and data.modifiers.size() <= 2)
+			var ids: Array[StringName] = []
+			var direction_modifiers := 0
+			var goal_modifiers := 0
+			var size_modifiers := 0
+			var has_free_rotation := false
+			var has_charge_bonus := false
+			for modifier in data.modifiers:
+				assert_false(ids.has(modifier.id))
+				ids.append(modifier.id)
+				assert_true(modifier.min_floor <= floor_number)
+				match modifier.effect_type:
+					FloorModifier.EffectType.START_GRAVITY_DIRECTION:
+						direction_modifiers += 1
+					FloorModifier.EffectType.COLOR_COLLECTION_GOAL:
+						goal_modifiers += 1
+					FloorModifier.EffectType.BOARD_SIZE:
+						size_modifiers += 1
+					FloorModifier.EffectType.FREE_ROTATION:
+						has_free_rotation = true
+					FloorModifier.EffectType.CASCADE_CHARGE_BONUS:
+						has_charge_bonus = true
+			assert_true(direction_modifiers <= 1)
+			assert_true(goal_modifiers <= 1)
+			assert_true(size_modifiers <= 1)
+			assert_false(has_free_rotation and has_charge_bonus)
+			var size_modifier := data.get_modifier(FloorModifier.EffectType.BOARD_SIZE)
+			if size_modifier == null:
+				assert_equal(data.board_size, GridManager.DEFAULT_SIZE)
+			else:
+				assert_equal(data.board_size, Vector2i(7, 7))
+			var direction_modifier := data.get_modifier(FloorModifier.EffectType.START_GRAVITY_DIRECTION)
+			if direction_modifier == null:
+				assert_equal(data.initial_gravity_direction, GravityController.Direction.DOWN)
+			else:
+				assert_equal(data.initial_gravity_direction, _expected_direction(direction_modifier.effect_value))
+
+
+func test_floor_type_weights_follow_floor_number() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		assert_equal(
+			generator.generate(seed_value, 1, _fresh_state()).floor_type,
+			FloorData.FloorType.NORMAL
+		)
+		for boss_floor in [5, 10, 15]:
+			assert_equal(
+				generator.generate(seed_value, boss_floor, _fresh_state()).floor_type,
+				FloorData.FloorType.BOSS
+			)
+		for floor_number in [2, 3, 4, 6, 7, 8, 9]:
+			var floor_type := generator.generate(seed_value, floor_number, _fresh_state()).floor_type
+			assert_false(floor_type == FloorData.FloorType.BOSS)
+
+
+func test_reward_options_are_three_with_safe_option() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		for floor_number in range(1, 13):
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			assert_equal(data.reward_options.size(), RewardTable.REWARD_OPTION_COUNT)
+			var safe_count := 0
+			for offer in data.reward_options:
+				if offer.is_safe():
+					safe_count += 1
+			assert_true(safe_count >= 1)
+
+
+func test_floor_data_helpers_and_create_grid() -> void:
+	var generator := FloorGenerator.new()
+	var data := generator.generate(4242, 2, _fresh_state())
+	var grid := data.create_grid()
+	assert_equal(grid.width, data.board_size.x)
+	assert_equal(grid.height, data.board_size.y)
+	assert_equal(grid.to_rows(), data.layout)
+	assert_equal(data.get_modifier_ids().size(), data.modifiers.size())
+	for modifier in data.modifiers:
+		assert_true(data.has_modifier(modifier.effect_type))
+		assert_equal(data.get_modifier(modifier.effect_type), modifier)
+	var empty := FloorData.new()
+	assert_false(empty.has_modifier(FloorModifier.EffectType.FREE_ROTATION))
+	assert_equal(empty.get_modifier(FloorModifier.EffectType.FREE_ROTATION), null)
+
+
+func _expected_direction(value: int) -> GravityController.Direction:
+	match value:
+		1:
+			return GravityController.Direction.RIGHT
+		2:
+			return GravityController.Direction.UP
+		3:
+			return GravityController.Direction.LEFT
+	return GravityController.Direction.DOWN

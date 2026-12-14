@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"small_board"
+display_name = "Тесная сетка"
+description = "Поле 7×7."
+effect_type = 3
+effect_value = 7
+color = -1
+weight = 0.9
+min_floor = 2

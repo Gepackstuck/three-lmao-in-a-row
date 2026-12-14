@@ -1,0 +1,151 @@
+extends TestCase
+
+const RED := GridManager.PieceType.RED
+
+
+func test_default_state_values() -> void:
+	var state := RunState.new()
+	assert_equal(state.run_seed, 0)
+	assert_equal(state.floor_number, 1)
+	assert_equal(state.floors_cleared, 0)
+	assert_equal(state.max_hp, RunState.DEFAULT_MAX_HP)
+	assert_equal(state.hp, state.max_hp)
+	assert_equal(state.gold, 0)
+	assert_equal(state.gravity_charges, RunState.DEFAULT_GRAVITY_CHARGES)
+	assert_equal(state.max_gravity_charges, RunState.DEFAULT_GRAVITY_CHARGES)
+	assert_equal(state.deck.size(), 0)
+	assert_equal(state.relic_ids.size(), 0)
+	assert_false(state.is_dead())
+
+
+func test_gold_add_and_spend_with_bounds() -> void:
+	var state := RunState.new()
+	state.add_gold(25)
+	assert_equal(state.gold, 25)
+	state.add_gold(-10)
+	assert_equal(state.gold, 25)
+	assert_true(state.spend_gold(10))
+	assert_equal(state.gold, 15)
+	assert_false(state.spend_gold(20))
+	assert_false(state.spend_gold(-1))
+	assert_equal(state.gold, 15)
+
+
+func test_heal_and_damage_are_clamped() -> void:
+	var state := RunState.new()
+	state.hp = 20
+	assert_equal(state.heal(5), 5)
+	assert_equal(state.hp, 25)
+	assert_equal(state.heal(100), 5)
+	assert_equal(state.hp, state.max_hp)
+	assert_equal(state.take_damage(10), 10)
+	assert_equal(state.hp, 20)
+	assert_equal(state.take_damage(0), 0)
+	assert_equal(state.take_damage(-5), 0)
+	assert_equal(state.take_damage(100), 20)
+	assert_equal(state.hp, 0)
+	assert_true(state.is_dead())
+
+
+func test_max_hp_increase_heals_by_same_amount() -> void:
+	var state := RunState.new()
+	state.hp = 10
+	assert_equal(state.increase_max_hp(5), 5)
+	assert_equal(state.max_hp, 35)
+	assert_equal(state.hp, 15)
+	assert_equal(state.increase_max_hp(0), 0)
+	assert_equal(state.increase_max_hp(-3), 0)
+
+
+func test_gravity_charge_upgrades_clamp_to_maximum() -> void:
+	var state := RunState.new()
+	state.gravity_charges = 1
+	assert_equal(state.add_gravity_charges(1), 1)
+	assert_equal(state.gravity_charges, 2)
+	assert_equal(state.add_gravity_charges(10), 1)
+	assert_equal(state.gravity_charges, 3)
+	assert_equal(state.increase_max_gravity_charges(2), 2)
+	assert_equal(state.max_gravity_charges, 5)
+	assert_equal(state.gravity_charges, 5)
+	assert_equal(state.increase_max_gravity_charges(-1), 0)
+
+
+func test_deck_and_relic_mutations() -> void:
+	var state := RunState.new()
+	assert_false(state.add_card(&""))
+	assert_true(state.add_card(&"red_orb"))
+	assert_true(state.add_card(&"red_orb"))
+	assert_equal(state.deck, [&"red_orb", &"red_orb"])
+	assert_true(state.replace_card(&"red_orb", &"red_laser"))
+	assert_equal(state.deck, [&"red_laser", &"red_orb"])
+	assert_false(state.replace_card(&"blue_ice", &"blue_glacier"))
+	assert_false(state.replace_card(&"red_orb", &""))
+	assert_true(state.add_relic(&"free_lever"))
+	assert_false(state.add_relic(&"free_lever"))
+	assert_false(state.add_relic(&""))
+	assert_equal(state.relic_ids, [&"free_lever"])
+
+
+func test_dict_roundtrip_preserves_state_and_is_independent() -> void:
+	var state := RunState.new()
+	state.run_seed = 987654
+	state.floor_number = 4
+	state.floors_cleared = 3
+	state.max_hp = 40
+	state.hp = 27
+	state.gold = 66
+	state.max_gravity_charges = 5
+	state.gravity_charges = 4
+	state.deck = [&"red_orb", &"blue_ice"]
+	state.relic_ids = [&"charge_core"]
+	var data := state.to_dict()
+	assert_equal(data["seed"], 987654)
+	assert_equal(data["floor_number"], 4)
+	assert_equal(data["hp"], 27)
+	assert_equal(data["max_hp"], 40)
+	assert_equal(data["gold"], 66)
+	assert_equal(data["gravity_charges"], 4)
+	assert_equal(data["max_gravity_charges"], 5)
+	assert_equal(data["deck"], ["red_orb", "blue_ice"])
+	assert_equal(data["relic_ids"], ["charge_core"])
+	var restored := RunState.from_dict(data)
+	assert_equal(restored.run_seed, state.run_seed)
+	assert_equal(restored.floor_number, state.floor_number)
+	assert_equal(restored.floors_cleared, state.floors_cleared)
+	assert_equal(restored.max_hp, state.max_hp)
+	assert_equal(restored.hp, state.hp)
+	assert_equal(restored.gold, state.gold)
+	assert_equal(restored.max_gravity_charges, state.max_gravity_charges)
+	assert_equal(restored.gravity_charges, state.gravity_charges)
+	assert_equal(restored.deck, state.deck)
+	assert_equal(restored.relic_ids, state.relic_ids)
+	restored.deck.append(&"green_growth")
+	restored.relic_ids.append(&"stone_heart")
+	assert_equal(state.deck, [&"red_orb", &"blue_ice"])
+	assert_equal(state.relic_ids, [&"charge_core"])
+
+
+func test_from_dict_clamps_invalid_values_and_handles_missing_keys() -> void:
+	var restored := RunState.from_dict({
+		"hp": 999,
+		"max_hp": 20,
+		"gold": -5,
+		"floor_number": 0,
+		"floors_cleared": -2,
+		"gravity_charges": 99,
+		"max_gravity_charges": 4,
+		"deck": ["red_orb", "", 5],
+		"relic_ids": "not-an-array",
+	})
+	assert_equal(restored.hp, 20)
+	assert_equal(restored.max_hp, 20)
+	assert_equal(restored.gold, 0)
+	assert_equal(restored.floor_number, 1)
+	assert_equal(restored.floors_cleared, 0)
+	assert_equal(restored.gravity_charges, 4)
+	assert_equal(restored.max_gravity_charges, 4)
+	assert_equal(restored.deck, [&"red_orb", &"5"])
+	assert_equal(restored.relic_ids.size(), 0)
+	var empty := RunState.from_dict({})
+	assert_equal(empty.max_hp, RunState.DEFAULT_MAX_HP)
+	assert_equal(empty.floor_number, 1)

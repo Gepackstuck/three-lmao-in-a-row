@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"free_rotation"
+display_name = "Свободный рычаг"
+description = "Поворот гравитации не тратит заряды."
+effect_type = 0
+effect_value = 0
+color = -1
+weight = 0.5
+min_floor = 2

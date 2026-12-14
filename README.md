@@ -13,9 +13,12 @@
 - Шаг 2 — 3D-презентация: фишки с уникальными силуэтами, ортографическая камера, ввод кликом/свайпом, анимации обмена, очистки, падения и спавна.
 - Шаг 3 — HUD с индикатором направления и зарядами, кнопка поворота гравитации, наклон камеры, 3D-стрелка на краю поля.
 
-Шаги 4–5 (deck-building, уровни, Undo, звук) впереди. Открытый вопрос по механике рычага на полном поле описан в [docs/design.md](docs/design.md).
+Также реализован первый этап roguelike-дополнения — ядро петли забега: `RunState`, `RunManager` (Autoload), `FloorGenerator`, `FloorData`, модификаторы этажей, таблица наград `1 из 3` с гарантией безопасного варианта и `RunResult`. Мета-прогресс, реликвии и roguelike-UI — следующие этапы.
+
+Шаги 4–5 основного промпта (deck-building, интеграция, Undo, звук) и интеграция `RunManager` с `main.tscn` впереди. Открытый вопрос по механике рычага на полном поле описан в [docs/design.md](docs/design.md).
 
 - Дизайн-документ: [docs/design.md](docs/design.md)
+- Roguelike-ядро: [docs/roguelike.md](docs/roguelike.md)
 - История изменений: [CHANGELOG.md](CHANGELOG.md)
 
 ## Управление
@@ -55,9 +58,21 @@ res://
 │   │   └── camera_rig.gd
 │   ├── input/
 │   │   └── board_input.gd
-│   └── ui/
-│       ├── hud.gd
-│       └── gravity_indicator.gd
+│   ├── ui/
+│   │   ├── hud.gd
+│   │   └── gravity_indicator.gd
+│   ├── run/
+│   │   ├── run_manager.gd             # Autoload: жизненный цикл забега
+│   │   ├── run_state.gd               # состояние забега (только в памяти)
+│   │   ├── floor_generator.gd         # детерминированная генерация этажа
+│   │   ├── floor_data.gd              # данные этажа
+│   │   ├── floor_modifier.gd          # Resource модификатора этажа
+│   │   ├── reward_table.gd            # награды 1 из 3
+│   │   └── reward_offer.gd            # предложение награды
+│   └── meta/
+│       └── run_result.gd              # итог забега для мета-прогресса
+├── resources/
+│   └── floor_modifiers/               # .tres модификаторов этажа
 └── tests/
     ├── run_tests.gd               # headless-раннер юнит-тестов
     ├── run_scene_smoke.gd         # headless smoke-тест главной сцены
