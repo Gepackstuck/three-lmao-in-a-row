@@ -163,3 +163,19 @@ func _expected_direction(value: int) -> GravityController.Direction:
 		3:
 			return GravityController.Direction.LEFT
 	return GravityController.Direction.DOWN
+
+
+func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
+	var generator := FloorGenerator.new()
+	var first := generator.generate(12345, 1, _fresh_state())
+	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
+	assert_equal(first.target_score, 130)
+	assert_equal(first.turn_limit, 4)
+	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
+	assert_equal(final_floor.floor_type, FloorData.FloorType.BOSS)
+	assert_true(final_floor.target_score >= 3000)
+	assert_true(final_floor.target_score > first.target_score * 20)
+	assert_equal(final_floor.turn_limit, 4 + (FloorGenerator.FINAL_FLOOR - 1) / 2)
+	for floor_number in range(4, FloorGenerator.FINAL_FLOOR + 1):
+		var data := generator.generate(777, floor_number, _fresh_state())
+		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)

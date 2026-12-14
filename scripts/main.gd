@@ -43,6 +43,7 @@ var _shop_offers: Array[RewardOffer] = []
 var _lever_uses_left := 0
 var _lever_uses_max := 0
 var _floor_cascade_bonus := 0
+var _floor_turn_damage := 0
 var _color_goal_color := -1
 var _color_goal_target := 0
 var _color_goal_progress := 0
@@ -172,6 +173,7 @@ func _on_run_started(state: RunState) -> void:
 func _apply_floor_modifiers(data: FloorData) -> void:
 	var floor_free_rotation := false
 	_floor_cascade_bonus = 0
+	_floor_turn_damage = 0
 	_color_goal_color = -1
 	_color_goal_target = 0
 	_color_goal_progress = 0
@@ -187,6 +189,8 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 				_color_goal_target = maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.IMMOVABLE_COLOR:
 				_apply_immovable_floor_color(modifier.color)
+			FloorModifier.EffectType.TURN_DAMAGE:
+				_floor_turn_damage = maxi(modifier.effect_value, 1)
 	var has_free_rotation := RelicEffects.has_free_rotation(_run_state) or floor_free_rotation
 	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0)
 	_lever_uses_left = _lever_uses_max
@@ -515,8 +519,13 @@ func _finish_turn_effects(before_snapshot: Dictionary) -> void:
 	_run_manager.finish_turn()
 	_run_state = _run_manager.get_run_state()
 	if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
-		_timer_remaining = turn_timer_seconds
-		_push_undo(before_snapshot)
+		if _floor_turn_damage > 0:
+			var toxic_damage: int = _floor_turn_damage
+			_run_manager.apply_damage(toxic_damage)
+			_run_state = _run_manager.get_run_state()
+		if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
+			_timer_remaining = turn_timer_seconds
+			_push_undo(before_snapshot)
 	_set_resolving(false)
 
 
@@ -972,7 +981,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 	var pages: Array[Dictionary] = [
 		{
 			"title": "ЦЕЛЬ ЗАБЕГА",
-			"body": "У ТЕБЯ 10 ЭТАЖЕЙ. НА КАЖДОМ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ ЗА ОТВЕДЁННЫЕ ХОДЫ. НЕ УСПЕЛ - ТЕРЯЕШЬ HP, А ЗА ПРОСРОЧЕННЫЕ ХОДЫ ПЛАТИШЬ HP. КОГДА HP КОНЧАЕТСЯ, ЗАБЕГ ЗАВЕРШЁН. ЗА КАЖДЫЙ ПРОЙДЕННЫЙ ЭТАЖ ВЫБИРАЕШЬ ОДНУ НАГРАДУ ИЗ ТРЁХ.",
+			"body": "У ТЕБЯ 12 ЭТАЖЕЙ. НА КАЖДОМ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ ЗА ОТВЕДЁННЫЕ ХОДЫ. НЕ УСПЕЛ - ТЕРЯЕШЬ HP, А ЗА ПРОСРОЧЕННЫЕ ХОДЫ ПЛАТИШЬ HP. КОГДА HP КОНЧАЕТСЯ, ЗАБЕГ ЗАВЕРШЁН. ЗА КАЖДЫЙ ПРОЙДЕННЫЙ ЭТАЖ ВЫБИРАЕШЬ ОДНУ НАГРАДУ ИЗ ТРЁХ.",
 			"hint": "ПОСМОТРИ ВВЕРХ: ТАМ ЦЕЛЬ ПО ОЧКАМ, ОСТАТОК ХОДОВ И HP.",
 		},
 		{

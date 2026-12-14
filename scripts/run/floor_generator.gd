@@ -2,6 +2,10 @@ class_name FloorGenerator
 extends RefCounted
 
 const BOSS_FLOOR_INTERVAL := 5
+const FINAL_FLOOR := 12
+const ELITE_TARGET_MULTIPLIER := 1.12
+const BOSS_TARGET_MULTIPLIER := 1.2
+const MODIFIER_POOL_LATE := 4
 const MAX_LAYOUT_ATTEMPTS := 256
 const MIN_MODIFIERS := 1
 const MAX_MODIFIERS := 2
@@ -16,6 +20,7 @@ const MODIFIER_PATHS: Array[String] = [
 	"res://resources/floor_modifiers/gravity_starts_right.tres",
 	"res://resources/floor_modifiers/gravity_starts_up.tres",
 	"res://resources/floor_modifiers/gravity_starts_left.tres",
+	"res://resources/floor_modifiers/toxic_floor.tres",
 ]
 
 var _modifier_pool: Array[FloorModifier] = []
@@ -40,7 +45,13 @@ func generate(seed_value: int, floor_number: int, run_state: RunState) -> FloorD
 	data.board_size = _board_size_from_modifiers(data.modifiers)
 	data.layout = _generate_layout(rng, data.board_size)
 	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
-	data.target_score = 140 + (floor_number - 1) * 90
+	var base_target := 130 + (floor_number - 1) * 70 + (floor_number - 1) * (floor_number - 1) * 16
+	var target_multiplier := 1.0
+	if data.floor_type == FloorData.FloorType.ELITE:
+		target_multiplier = ELITE_TARGET_MULTIPLIER
+	elif data.floor_type == FloorData.FloorType.BOSS:
+		target_multiplier = BOSS_TARGET_MULTIPLIER
+	data.target_score = int(round(base_target * target_multiplier / 10.0)) * 10
 	data.turn_limit = 4 + (floor_number - 1) / 2
 	data.reward_options = _reward_table.generate_options(
 		rng,
@@ -62,7 +73,7 @@ func _load_modifier_pool() -> void:
 
 
 func _pick_floor_type(rng: RandomNumberGenerator, floor_number: int) -> FloorData.FloorType:
-	if floor_number % BOSS_FLOOR_INTERVAL == 0:
+	if floor_number == FINAL_FLOOR or floor_number % BOSS_FLOOR_INTERVAL == 0:
 		return FloorData.FloorType.BOSS
 	if floor_number == 1:
 		return FloorData.FloorType.NORMAL
@@ -96,7 +107,9 @@ func _pick_modifiers(rng: RandomNumberGenerator, floor_number: int) -> Array[Flo
 	if candidates.is_empty():
 		return selected
 	var target_count := MIN_MODIFIERS
-	if floor_number > 1:
+	if floor_number >= MODIFIER_POOL_LATE:
+		target_count = MAX_MODIFIERS
+	elif floor_number > 1:
 		target_count = rng.randi_range(MIN_MODIFIERS, MAX_MODIFIERS)
 	for pick_index in target_count:
 		var compatible: Array[FloorModifier] = []
@@ -121,6 +134,9 @@ func _is_compatible_with_selected(modifier: FloorModifier, selected: Array[Floor
 			return false
 		if chosen.effect_type == FloorModifier.EffectType.BOARD_SIZE \
 				and modifier.effect_type == FloorModifier.EffectType.BOARD_SIZE:
+			return false
+		if chosen.effect_type == FloorModifier.EffectType.TURN_DAMAGE \
+				and modifier.effect_type == FloorModifier.EffectType.TURN_DAMAGE:
 			return false
 		if _is_free_rotation_charge_pair(chosen, modifier):
 			return false

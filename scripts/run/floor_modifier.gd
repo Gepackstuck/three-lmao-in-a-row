@@ -8,6 +8,7 @@ enum EffectType {
 	BOARD_SIZE,
 	COLOR_COLLECTION_GOAL,
 	START_GRAVITY_DIRECTION,
+	TURN_DAMAGE,
 }
 
 @export var id: StringName

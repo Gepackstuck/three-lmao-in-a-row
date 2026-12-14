@@ -11,7 +11,7 @@ signal score_changed(score: int, target_score: int)
 signal turns_changed(turns_used: int, turn_limit: int)
 signal shards_granted(shard_ids: Array[StringName])
 
-const DEFAULT_MAX_FLOORS := 10
+const DEFAULT_MAX_FLOORS := 12
 const SHARD_POOL_PATHS: Array[String] = RuleShardManager.DEFAULT_SHARD_PATHS
 
 var max_floors: int = DEFAULT_MAX_FLOORS
@@ -63,7 +63,7 @@ func get_turn_limit() -> int:
 func get_timeout_damage() -> int:
 	if _run_state == null:
 		return 0
-	return 3 + maxi(_run_state.floor_number - 1, 0) / 2
+	return 4 + maxi(_run_state.floor_number, 1)
 
 
 func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:

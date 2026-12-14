@@ -57,7 +57,8 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 4. `board_size`: 8×8 или 7×7 при модификаторе `BOARD_SIZE`.
 5. `layout`: построчная генерация без готовых матчей (запрет третьего одинакового цвета в строке/столбце) + проверка `PuzzleStateValidator.has_valid_move(grid)`; при отсутствии хода — повтор с тем же потоком RNG. Это тот же метод, что использует рантайм в `is_soft_locked()`.
 6. `initial_gravity_direction`: из модификатора `START_GRAVITY_DIRECTION`, иначе `DOWN`.
-7. `reward_options`: `RewardTable.generate_options(rng, floor_number, floor_type, run_state)` — 3 предложения, минимум одно безопасное (золото или HP).
+7. `target_score`: `round10((130 + (floor-1)*70 + (floor-1)^2*16) * type_multiplier)`, где `ELITE=1.12`, `BOSS=1.2`; `turn_limit = 4 + (floor_number - 1) / 2`; финальный этаж `FINAL_FLOOR = 12` — босс.
+8. `reward_options`: `RewardTable.generate_options(rng, floor_number, floor_type, run_state)` — 3 предложения, минимум одно безопасное (золото или HP).
 
 Порядок вызовов RNG фиксирован, поэтому одинаковые `seed_value` + `floor_number` + стартовое состояние дают идентичную раскладку, модификаторы, тип этажа и награды. Раскладка и модификаторы зависят только от seed и этажа; награды дополнительно фильтруются по текущему `RunState` (уже полученные реликвии не предлагаются, улучшение карты берётся из колоды).
 
@@ -76,6 +77,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 | `gravity_starts_right` | Крен вправо | `START_GRAVITY_DIRECTION` | `RIGHT` | стартовая гравитация вправо |
 | `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стартовая гравитация вверх |
 | `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стартовая гравитация влево |
+| `toxic_floor` | Гниль | `TURN_DAMAGE` | `1` | каждый завершённый ход без победы на этаже снимает 1 HP (с 4-го этажа) |
 
 Совместимость: не более одного модификатора каждого семейства (`START_GRAVITY_DIRECTION`, `COLOR_COLLECTION_GOAL`, `BOARD_SIZE`), `FREE_ROTATION` не сочетается с `CASCADE_CHARGE_BONUS` (бонус зарядов бесполезен). Базовый лимит рычага — 1 поворот на этаж; `FREE_ROTATION` и реликвия `free_lever` поднимают его до 2 и делают повороты бесплатными, но не выше.
 
@@ -104,7 +106,7 @@ ID и описания реликвий в `RewardTable` сейчас прови
 |---|---|
 | `start_run(seed = -1)` | seed < 0 → случайный; создаёт чистый `RunState` (HP 30, золото 0, стартовая колода, 3 заряда, этаж 1), испускает `run_started`, `hp_changed`, затем `advance_floor()` для этажа 1 |
 | `advance_floor()` | допустим в `IDLE` (первый этаж) или в `REWARD_PICK` после выбора награды; увеличивает `floor_number` (кроме первого этажа), генерирует `FloorData`, выставляет фазу по типу этажа, испускает `floor_started` |
-| `complete_floor()` | только в активной фазе этажа; увеличивает `floors_cleared`, испускает `floor_cleared`; на финальном этаже (`max_floors = 10`) вызывает `end_run(true)`, иначе переводит в `REWARD_PICK` |
+| `complete_floor()` | только в активной фазе этажа; увеличивает `floors_cleared`, испускает `floor_cleared`; на финальном этаже (`max_floors = 12`, `FINAL_FLOOR = 12`) вызывает `end_run(true)`, иначе переводит в `REWARD_PICK` |
 | `choose_reward(index)` | только в `REWARD_PICK` и один раз; применяет `reward_options[index]` через `apply_reward` |
 | `apply_reward(offer)` | применяет награду к `RunState`: золото, карта, реликвия, `heal`, `max_hp`, `gravity_charge`, `upgrade_card` (замена карты из `payload`) |
 | `apply_damage(amount)` | уменьшает HP, испускает `hp_changed`; при HP ≤ 0 вызывает `end_run(false)` |
@@ -134,4 +136,4 @@ ID и описания реликвий в `RewardTable` сейчас прови
 - **`RunManager`**: добавлены `add_score`, `finish_turn` (лимит ходов и урон за просрочку), `apply_timeout_damage`, `target_score`/`turn_limit`/`floor_score`/`turns_used`, `unlocked_cards`/`shard_ids`/`cheat_death_used` в `RunState`, выдача 1–2 осколков при входе на этаж, награда-осколок (`RewardOffer.Type.SHARD`), бонус золота от реликвии, спасение «Вторым дыханием», `capture_snapshot`/`restore_snapshot` для Undo.
 - **UI**: расширен `hud.tscn`/`hud.gd` (RunPanel: HP, золото, этаж, очки/цель, ходы/лимит, таймер; панель осколков и активных таймеров; панель реликвий, кнопки журнала и отмены); добавлены `reward_screen.tscn`, `death_screen.tscn`, `rule_journal.tscn`, `shop_screen.tscn`, `event_screen.tscn`.
 - **`main.gd`**: полная интеграция — запуск забега, применение `FloorData` (размер поля, раскладка, стартовое направление гравитации), карты, побочные эффекты, мутации, осколки, магазин/событие, награды, смерть/победа, мета-конвертация, таймер хода, Undo через `UndoRedo`, SFX; `MetaProgression.apply_run_result` вызывается из обработчика `run_ended` (не из `RunManager`).
-- **Таймер и урон**: `Main.turn_timer_seconds = 15.0`; таймер тикает только в активной фазе этажа и не во время анимаций/модальных экранов. Таймаут и ходы сверх лимита наносят `3 + (floor_number - 1) / 2` урона. Подробнее — `docs/gameplay.md`.
+- **Таймер и урон**: `Main.turn_timer_seconds = 15.0`; таймер тикает только в активной фазе этажа и не во время анимаций/модальных экранов. Таймаут и ходы сверх лимита наносят `4 + floor_number` урона. Подробнее — `docs/gameplay.md`.

@@ -251,14 +251,17 @@ func test_victory_after_final_floor() -> void:
 		assert_equal(manager.get_phase(), RunPhase.REWARD_PICK)
 		assert_true(manager.choose_reward(0) != null)
 		assert_true(manager.advance_floor() != null)
-	assert_equal(safety, 10)
-	assert_equal(started_floors, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+	assert_equal(safety, RunManagerScript.DEFAULT_MAX_FLOORS)
+	var expected_floors: Array[int] = []
+	for floor_number in range(1, RunManagerScript.DEFAULT_MAX_FLOORS + 1):
+		expected_floors.append(floor_number)
+	assert_equal(started_floors, expected_floors)
 	assert_equal(results.size(), 1)
 	var result := results[0]
 	assert_true(result.victory)
-	assert_equal(result.floors_cleared, 10)
+	assert_equal(result.floors_cleared, RunManagerScript.DEFAULT_MAX_FLOORS)
 	assert_equal(result.run_seed, 999)
-	assert_equal(result.meta_currency_gained, result.final_gold + 10 * 5 + 25)
+	assert_equal(result.meta_currency_gained, result.final_gold + RunManagerScript.DEFAULT_MAX_FLOORS * 5 + 25)
 	assert_equal(manager.get_phase(), RunPhase.RUN_OVER)
 	assert_equal(manager.get_run_state(), null)
 	assert_equal(manager.get_last_result(), result)
