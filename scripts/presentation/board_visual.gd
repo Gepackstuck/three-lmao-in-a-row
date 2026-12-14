@@ -330,10 +330,21 @@ func _build_tiles(size: Vector2i) -> void:
 	_tiles_root = Node3D.new()
 	_tiles_root.name = "Tiles"
 	add_child(_tiles_root)
+	var underlay_mesh := PlaneMesh.new()
+	underlay_mesh.size = Vector2(float(size.x) * CELL_SIZE, float(size.y) * CELL_SIZE)
+	var underlay_material := StandardMaterial3D.new()
+	underlay_material.albedo_color = Color(0.3, 0.11, 0.58, 1.0)
+	underlay_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var underlay := MeshInstance3D.new()
+	underlay.name = "GlowUnderlay"
+	underlay.mesh = underlay_mesh
+	underlay.material_override = underlay_material
+	underlay.position = Vector3(0.0, TILE_TOP_Y - 0.018, 0.0)
+	_tiles_root.add_child(underlay)
 	var tile_mesh := BoxMesh.new()
 	tile_mesh.size = Vector3(0.9, 0.05, 0.9)
-	var material_a := _make_tile_material(Color(0.075, 0.04, 0.18))
-	var material_b := _make_tile_material(Color(0.125, 0.06, 0.28))
+	var material_a := _make_tile_material(Color(0.055, 0.045, 0.13))
+	var material_b := _make_tile_material(Color(0.088, 0.068, 0.195))
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)
@@ -350,8 +361,8 @@ func _make_tile_material(color: Color) -> StandardMaterial3D:
 	material.roughness = 0.68
 	material.metallic = 0.0
 	material.emission_enabled = true
-	material.emission = Color(color.r * 0.55, color.g * 0.35, color.b * 0.8)
-	material.emission_energy_multiplier = 0.45
+	material.emission = Color(color.r * 0.5, color.g * 0.32, color.b * 0.85)
+	material.emission_energy_multiplier = 0.3
 	return material
 
 
@@ -378,15 +389,15 @@ func _build_frame(size: Vector2i) -> void:
 	_frame_root.name = "NeonFrame"
 	add_child(_frame_root)
 	var rail_material := StandardMaterial3D.new()
-	rail_material.albedo_color = Color(1.0, 0.94, 0.16)
+	rail_material.albedo_color = Color(1.0, 0.78, 0.34)
 	rail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var corner_material := StandardMaterial3D.new()
-	corner_material.albedo_color = Color(1.0, 0.1, 0.92)
+	corner_material.albedo_color = Color(0.95, 0.22, 0.58)
 	corner_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var half_x := float(size.x) * CELL_SIZE * 0.5 + 0.08
 	var half_z := float(size.y) * CELL_SIZE * 0.5 + 0.08
-	var thickness := 0.12
-	var height := 0.13
+	var thickness := 0.1
+	var height := 0.11
 	var horizontal_mesh := BoxMesh.new()
 	horizontal_mesh.size = Vector3(float(size.x) * CELL_SIZE + 0.28, height, thickness)
 	var vertical_mesh := BoxMesh.new()
@@ -396,10 +407,10 @@ func _build_frame(size: Vector2i) -> void:
 	_add_frame_part(vertical_mesh, Vector3(half_x, 0.1, 0.0), rail_material)
 	_add_frame_part(vertical_mesh, Vector3(-half_x, 0.1, 0.0), rail_material)
 	var corner_mesh := BoxMesh.new()
-	corner_mesh.size = Vector3(0.3, 0.22, 0.3)
+	corner_mesh.size = Vector3(0.24, 0.2, 0.24)
 	for corner_x in [-half_x, half_x]:
 		for corner_z in [-half_z, half_z]:
-			_add_frame_part(corner_mesh, Vector3(corner_x, 0.12, corner_z), corner_material)
+			_add_frame_part(corner_mesh, Vector3(corner_x, 0.11, corner_z), corner_material)
 
 
 func _add_frame_part(mesh: Mesh, local_position: Vector3, material: Material) -> void:
@@ -417,11 +428,11 @@ func _create_selection_marker() -> void:
 	mesh.rings = 20
 	mesh.ring_segments = 8
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.0, 0.95, 1.0)
+	material.albedo_color = Color(0.5, 0.92, 1.0)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled = true
-	material.emission = Color(0.0, 0.9, 1.0)
-	material.emission_energy_multiplier = 2.0
+	material.emission = Color(0.4, 0.85, 1.0)
+	material.emission_energy_multiplier = 1.6
 	_selection_marker = MeshInstance3D.new()
 	_selection_marker.name = "SelectionMarker"
 	_selection_marker.mesh = mesh
@@ -435,7 +446,7 @@ func _create_gravity_arrow() -> void:
 	_gravity_arrow.name = "GravityArrow"
 	add_child(_gravity_arrow)
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.94, 0.16)
+	material.albedo_color = Color(1.0, 0.82, 0.38)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var shaft_mesh := BoxMesh.new()
 	shaft_mesh.size = Vector3(0.2, 0.09, 0.64)

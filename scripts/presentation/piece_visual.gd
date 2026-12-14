@@ -6,30 +6,30 @@ const PIECE_SHADER: Shader = preload("res://assets/shaders/ink_toon_piece.gdshad
 const OUTLINE_SHADER: Shader = preload("res://assets/shaders/ink_outline.gdshader")
 
 const COLORS := {
-	GridManager.PieceType.RED: Color(1.0, 0.18, 0.28),
-	GridManager.PieceType.BLUE: Color(0.12, 0.62, 1.0),
-	GridManager.PieceType.GREEN: Color(0.25, 1.0, 0.3),
-	GridManager.PieceType.YELLOW: Color(1.0, 0.92, 0.12),
-	GridManager.PieceType.PURPLE: Color(0.72, 0.26, 1.0),
-	GridManager.PieceType.ORANGE: Color(1.0, 0.45, 0.08),
+	GridManager.PieceType.RED: Color(1.0, 0.16, 0.26),
+	GridManager.PieceType.BLUE: Color(0.1, 0.52, 1.0),
+	GridManager.PieceType.GREEN: Color(0.16, 0.92, 0.38),
+	GridManager.PieceType.YELLOW: Color(1.0, 0.8, 0.14),
+	GridManager.PieceType.PURPLE: Color(0.62, 0.26, 1.0),
+	GridManager.PieceType.ORANGE: Color(1.0, 0.42, 0.08),
 }
 
 const SHADES := {
-	GridManager.PieceType.RED: Color(0.42, 0.03, 0.22),
-	GridManager.PieceType.BLUE: Color(0.04, 0.1, 0.48),
-	GridManager.PieceType.GREEN: Color(0.02, 0.3, 0.2),
-	GridManager.PieceType.YELLOW: Color(0.56, 0.2, 0.04),
-	GridManager.PieceType.PURPLE: Color(0.2, 0.04, 0.42),
-	GridManager.PieceType.ORANGE: Color(0.48, 0.1, 0.04),
+	GridManager.PieceType.RED: Color(0.36, 0.02, 0.16),
+	GridManager.PieceType.BLUE: Color(0.025, 0.07, 0.36),
+	GridManager.PieceType.GREEN: Color(0.015, 0.24, 0.14),
+	GridManager.PieceType.YELLOW: Color(0.46, 0.14, 0.02),
+	GridManager.PieceType.PURPLE: Color(0.16, 0.025, 0.36),
+	GridManager.PieceType.ORANGE: Color(0.4, 0.07, 0.02),
 }
 
 const RIMS := {
-	GridManager.PieceType.RED: Color(1.0, 0.72, 0.22),
-	GridManager.PieceType.BLUE: Color(0.35, 0.95, 1.0),
-	GridManager.PieceType.GREEN: Color(0.9, 1.0, 0.3),
-	GridManager.PieceType.YELLOW: Color(1.0, 0.95, 0.72),
-	GridManager.PieceType.PURPLE: Color(1.0, 0.4, 0.92),
-	GridManager.PieceType.ORANGE: Color(1.0, 0.82, 0.3),
+	GridManager.PieceType.RED: Color(1.0, 0.68, 0.32),
+	GridManager.PieceType.BLUE: Color(0.42, 0.88, 1.0),
+	GridManager.PieceType.GREEN: Color(0.82, 1.0, 0.48),
+	GridManager.PieceType.YELLOW: Color(1.0, 0.94, 0.62),
+	GridManager.PieceType.PURPLE: Color(1.0, 0.44, 0.94),
+	GridManager.PieceType.ORANGE: Color(1.0, 0.8, 0.4),
 }
 
 const EYE_DEPTHS := {
@@ -46,8 +46,11 @@ static var _material_cache: Dictionary = {}
 static var _outline_material: ShaderMaterial
 static var _eye_white_mesh: SphereMesh
 static var _eye_pupil_mesh: SphereMesh
+static var _eye_glint_mesh: SphereMesh
 static var _eye_white_material: StandardMaterial3D
 static var _eye_pupil_material: StandardMaterial3D
+static var _shadow_mesh: CylinderMesh
+static var _shadow_material: StandardMaterial3D
 
 var grid_position: Vector2i = Vector2i.ZERO
 var piece_type: int = GridManager.EMPTY
@@ -60,6 +63,7 @@ var _face: Node3D
 
 
 func _ready() -> void:
+	_build_shadow()
 	_build_face()
 
 
@@ -223,8 +227,18 @@ func _build_face() -> void:
 	_face = Node3D.new()
 	_face.name = "Face"
 	add_child(_face)
-	_face.add_child(_make_eye(Vector3(-0.15, 0.1, 0.0), 1.16))
-	_face.add_child(_make_eye(Vector3(0.15, 0.05, -0.02), 0.92))
+	_face.add_child(_make_eye(Vector3(-0.145, 0.1, 0.0), 1.06))
+	_face.add_child(_make_eye(Vector3(0.145, 0.055, -0.02), 0.84))
+
+
+func _build_shadow() -> void:
+	_ensure_eye_resources()
+	var shadow := MeshInstance3D.new()
+	shadow.name = "BlobShadow"
+	shadow.mesh = _shadow_mesh
+	shadow.material_override = _shadow_material
+	shadow.position = Vector3(0.0, -0.43, 0.0)
+	add_child(shadow)
 
 
 func _make_eye(local_position: Vector3, eye_scale: float) -> Node3D:
@@ -235,13 +249,18 @@ func _make_eye(local_position: Vector3, eye_scale: float) -> Node3D:
 	var white := MeshInstance3D.new()
 	white.mesh = _eye_white_mesh
 	white.material_override = _eye_white_material
-	white.scale = Vector3(1.0, 1.12, 0.72)
+	white.scale = Vector3(1.0, 1.06, 0.7)
 	eye.add_child(white)
 	var pupil := MeshInstance3D.new()
 	pupil.mesh = _eye_pupil_mesh
 	pupil.material_override = _eye_pupil_material
-	pupil.position = Vector3(0.018, -0.015, -0.082)
+	pupil.position = Vector3(0.016, -0.012, -0.076)
 	eye.add_child(pupil)
+	var glint := MeshInstance3D.new()
+	glint.mesh = _eye_glint_mesh
+	glint.material_override = _eye_white_material
+	glint.position = Vector3(0.036, 0.008, -0.108)
+	eye.add_child(glint)
 	return eye
 
 
@@ -249,28 +268,43 @@ static func _ensure_eye_resources() -> void:
 	if _eye_white_mesh != null:
 		return
 	_eye_white_mesh = SphereMesh.new()
-	_eye_white_mesh.radius = 0.1
-	_eye_white_mesh.height = 0.2
-	_eye_white_mesh.radial_segments = 8
-	_eye_white_mesh.rings = 4
+	_eye_white_mesh.radius = 0.092
+	_eye_white_mesh.height = 0.184
+	_eye_white_mesh.radial_segments = 10
+	_eye_white_mesh.rings = 5
 	_eye_pupil_mesh = SphereMesh.new()
-	_eye_pupil_mesh.radius = 0.05
-	_eye_pupil_mesh.height = 0.1
-	_eye_pupil_mesh.radial_segments = 8
-	_eye_pupil_mesh.rings = 4
+	_eye_pupil_mesh.radius = 0.046
+	_eye_pupil_mesh.height = 0.092
+	_eye_pupil_mesh.radial_segments = 10
+	_eye_pupil_mesh.rings = 5
+	_eye_glint_mesh = SphereMesh.new()
+	_eye_glint_mesh.radius = 0.015
+	_eye_glint_mesh.height = 0.03
+	_eye_glint_mesh.radial_segments = 6
+	_eye_glint_mesh.rings = 3
 	_eye_white_material = StandardMaterial3D.new()
-	_eye_white_material.albedo_color = Color(1.0, 0.98, 0.92)
+	_eye_white_material.albedo_color = Color(1.0, 0.96, 0.88)
 	_eye_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_eye_pupil_material = StandardMaterial3D.new()
-	_eye_pupil_material.albedo_color = Color(0.02, 0.01, 0.035)
+	_eye_pupil_material.albedo_color = Color(0.015, 0.01, 0.03)
 	_eye_pupil_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shadow_mesh = CylinderMesh.new()
+	_shadow_mesh.top_radius = 0.31
+	_shadow_mesh.bottom_radius = 0.31
+	_shadow_mesh.height = 0.012
+	_shadow_mesh.radial_segments = 18
+	_shadow_mesh.rings = 1
+	_shadow_material = StandardMaterial3D.new()
+	_shadow_material.albedo_color = Color(0.0, 0.0, 0.025, 0.36)
+	_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
 static func _outline_material_for() -> ShaderMaterial:
 	if _outline_material == null:
 		_outline_material = ShaderMaterial.new()
 		_outline_material.shader = OUTLINE_SHADER
-		_outline_material.set_shader_parameter(&"width", 0.058)
+		_outline_material.set_shader_parameter(&"width", 0.052)
 		_outline_material.set_shader_parameter(&"ink_color", Color(0.02, 0.01, 0.035))
 	return _outline_material
 
@@ -347,6 +381,6 @@ static func _material_for(type_value: int) -> ShaderMaterial:
 	material.set_shader_parameter(&"shade_color", SHADES[type_value])
 	material.set_shader_parameter(&"rim_color", RIMS[type_value])
 	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
-	material.set_shader_parameter(&"light_dir", Vector3(-0.35, 0.8, 0.45))
+	material.set_shader_parameter(&"light_dir", Vector3(-0.35, 0.78, 0.52))
 	_material_cache[type_value] = material
 	return material

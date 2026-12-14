@@ -48,11 +48,11 @@ func _build_offer_card(offer: RewardOffer, index: int) -> PanelContainer:
 	var border := _rarity_color(offer.rarity)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(300.0, 250.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(border, 16, 14))
+	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(border, 16))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
-	box.add_child(UiStyle.make_label(_type_label(offer.type), 16, border))
+	box.add_child(UiStyle.make_label(_type_label(offer.type), 16, border.lightened(0.18)))
 	var name_label := UiStyle.make_label(offer.display_name.to_upper(), 24, UiStyle.COLOR_WHITE)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(name_label)
@@ -96,5 +96,5 @@ func _rarity_color(rarity: RewardOffer.Rarity) -> Color:
 		RewardOffer.Rarity.UNCOMMON:
 			return UiStyle.COLOR_CYAN
 		RewardOffer.Rarity.RARE:
-			return UiStyle.COLOR_PINK
-	return UiStyle.COLOR_WHITE
+			return UiStyle.COLOR_YELLOW
+	return Color(0.66, 0.62, 0.86, 1.0)

@@ -19,12 +19,12 @@ func _ready() -> void:
 	root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900.0, 540.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 20, 18))
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 20))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
-	box.add_child(UiStyle.make_label("ЖУРНАЛ ПРАВИЛ", 32, UiStyle.COLOR_CYAN))
+	box.add_child(UiStyle.make_label("ЖУРНАЛ ПРАВИЛ", 32, UiStyle.COLOR_YELLOW))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -35,7 +35,7 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	var close_button := Button.new()
 	close_button.text = "ЗАКРЫТЬ (J)"
-	UiStyle.style_button(close_button, 24)
+	UiStyle.style_button(close_button, 24, UiStyle.COLOR_YELLOW)
 	close_button.pressed.connect(_on_close_pressed)
 	box.add_child(close_button)
 

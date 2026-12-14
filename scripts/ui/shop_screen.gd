@@ -26,7 +26,7 @@ func _ready() -> void:
 	root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(820.0, 540.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 20, 18))
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 20))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -69,13 +69,13 @@ func show_shop(cards: Array[Dictionary], gold: int) -> void:
 		if bool(entry.get("can_burn", false)):
 			var burn_button := Button.new()
 			burn_button.text = "СЖЕЧЬ %d" % BURN_COST
-			UiStyle.style_button(burn_button, 16)
+			UiStyle.style_button(burn_button, 16, Color(0.86, 0.38, 0.44, 1.0))
 			burn_button.pressed.connect(_on_burn_pressed.bind(card_id))
 			row.add_child(burn_button)
 		if bool(entry.get("can_merge", false)):
 			var merge_button := Button.new()
 			merge_button.text = "СЛИТЬ %d" % MERGE_COST
-			UiStyle.style_button(merge_button, 16)
+			UiStyle.style_button(merge_button, 16, UiStyle.COLOR_YELLOW)
 			merge_button.pressed.connect(_on_merge_pressed.bind(card_id))
 			row.add_child(merge_button)
 		_cards_box.add_child(row)

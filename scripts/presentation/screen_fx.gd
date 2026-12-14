@@ -2,7 +2,7 @@ class_name ScreenFx
 extends CanvasLayer
 
 const POST_SHADER: Shader = preload("res://assets/shaders/acid_post.gdshader")
-const DEFAULT_ABERRATION := 0.0016
+const DEFAULT_ABERRATION := 0.0009
 
 var _rect: ColorRect
 var _material: ShaderMaterial

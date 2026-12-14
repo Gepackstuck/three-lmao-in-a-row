@@ -10,15 +10,15 @@ signal tutorial_requested
 
 const TOAST_HOLD_SECONDS := 1.9
 const TOAST_FADE_SECONDS := 0.35
-const CHARGES_EMPTY_COLOR := Color(1.0, 0.3, 0.4)
-const CHARGES_DEFAULT_COLOR := Color(1.0, 0.94, 0.16)
-const COLOR_CYAN := Color(0.0, 0.88, 1.0, 1.0)
-const COLOR_PINK := Color(1.0, 0.12, 0.9, 1.0)
-const COLOR_YELLOW := Color(1.0, 0.94, 0.16, 1.0)
-const COLOR_WHITE := Color(0.95, 0.93, 1.0, 1.0)
-const COLOR_MUTED := Color(0.7, 0.66, 0.86, 1.0)
-const COLOR_GREEN := Color(0.3, 1.0, 0.4, 1.0)
-const COLOR_RED := Color(1.0, 0.3, 0.4, 1.0)
+const CHARGES_EMPTY_COLOR := Color(1.0, 0.4, 0.45)
+const CHARGES_DEFAULT_COLOR := Color(0.97, 0.78, 0.42)
+const COLOR_CYAN := Color(0.48, 0.82, 1.0, 1.0)
+const COLOR_PINK := Color(1.0, 0.46, 0.8, 1.0)
+const COLOR_YELLOW := Color(0.97, 0.78, 0.42, 1.0)
+const COLOR_WHITE := Color(0.94, 0.92, 1.0, 1.0)
+const COLOR_MUTED := Color(0.62, 0.59, 0.8, 1.0)
+const COLOR_GREEN := Color(0.58, 0.92, 0.64, 1.0)
+const COLOR_RED := Color(1.0, 0.42, 0.47, 1.0)
 
 @onready var _gravity_indicator: GravityIndicator = %GravityIndicator
 @onready var _direction_label: Label = %DirectionLabel
@@ -93,7 +93,7 @@ func update_run(
 	if _run_panel == null or run_state == null:
 		return
 	_hp_label.text = "HP %d/%d" % [run_state.hp, run_state.max_hp]
-	_hp_label.add_theme_color_override("font_color", COLOR_GREEN if run_state.hp > run_state.max_hp / 3 else COLOR_RED)
+	_hp_label.add_theme_color_override("font_color", Color(0.92, 0.76, 0.86, 1.0) if run_state.hp > run_state.max_hp / 3 else COLOR_RED)
 	_gold_label.text = "ЗОЛОТО %d" % run_state.gold
 	_floor_label.text = "ЭТАЖ %d/%d %s" % [floor_number, max_floors, floor_type_label]
 
@@ -237,7 +237,7 @@ func _build_extra_panels() -> void:
 	_run_panel.offset_right = 252.0
 	_run_panel.offset_top = 12.0
 	_run_panel.offset_bottom = 96.0
-	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 10))
+	_run_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_YELLOW, 14, 12))
 	add_child(_run_panel)
 	var run_box := VBoxContainer.new()
 	run_box.add_theme_constant_override("separation", 2)
@@ -245,7 +245,7 @@ func _build_extra_panels() -> void:
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 14)
 	run_box.add_child(top_row)
-	_hp_label = _make_label("HP 30/30", 16, COLOR_GREEN)
+	_hp_label = _make_label("HP 30/30", 16, COLOR_RED)
 	_gold_label = _make_label("ЗОЛОТО 0", 16, COLOR_YELLOW)
 	_floor_label = _make_label("ЭТАЖ 1/10", 16, COLOR_CYAN)
 	top_row.add_child(_hp_label)
@@ -254,7 +254,7 @@ func _build_extra_panels() -> void:
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 14)
 	run_box.add_child(bottom_row)
-	_score_label = _make_label("ОЧКИ 0/120", 16, COLOR_YELLOW)
+	_score_label = _make_label("ОЧКИ 0/120", 24, COLOR_YELLOW)
 	_turns_label = _make_label("ХОДЫ 0/11", 16, COLOR_WHITE)
 	_timer_label = _make_label("ВРЕМЯ 15.0", 16, COLOR_CYAN)
 	bottom_row.add_child(_score_label)
@@ -267,12 +267,13 @@ func _build_extra_panels() -> void:
 	_shard_panel.offset_right = 264.0
 	_shard_panel.offset_top = 126.0
 	_shard_panel.offset_bottom = 492.0
-	_shard_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_PINK, 12, 10))
+	_shard_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.9, 0.55, 0.78), 14, 12))
 	add_child(_shard_panel)
 	var shard_box := VBoxContainer.new()
 	shard_box.add_theme_constant_override("separation", 6)
 	_shard_panel.add_child(shard_box)
-	shard_box.add_child(_make_label("ОСКОЛКИ", 16, COLOR_PINK))
+	shard_box.add_child(_make_label("ОСКОЛКИ", 16, Color(0.96, 0.68, 0.86)))
+	shard_box.add_child(_make_label("АКТИВИРУЙ ИЛИ СТЕКНИ", 12, COLOR_MUTED))
 	var shard_scroll := ScrollContainer.new()
 	shard_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shard_scroll.custom_minimum_size = Vector2(0.0, 150.0)
@@ -299,12 +300,13 @@ func _build_extra_panels() -> void:
 	_side_panel.offset_right = -24.0
 	_side_panel.offset_top = 126.0
 	_side_panel.offset_bottom = 492.0
-	_side_panel.add_theme_stylebox_override("panel", _make_panel_style(COLOR_CYAN, 12, 10))
+	_side_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.48, 0.72, 1.0), 14, 12))
 	add_child(_side_panel)
 	var side_box := VBoxContainer.new()
 	side_box.add_theme_constant_override("separation", 6)
 	_side_panel.add_child(side_box)
 	side_box.add_child(_make_label("РЕЛИКВИИ", 16, COLOR_YELLOW))
+	side_box.add_child(_make_label("ПАССИВНЫЕ БОНУСЫ ЗАБЕГА", 12, COLOR_MUTED))
 	_relic_label = _make_label("ПОКА НИЧЕГО", 16, COLOR_MUTED)
 	_relic_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_relic_label.custom_minimum_size = Vector2(190.0, 0.0)
@@ -337,19 +339,19 @@ func _make_label(text: String, font_size: int, color: Color) -> Label:
 
 func _make_panel_style(border_color: Color, radius: int, margin: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.075, 0.03, 0.16, 0.94)
-	style.border_color = border_color
-	style.border_width_left = 2
-	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
+	style.bg_color = Color(0.058, 0.05, 0.125, 0.95)
+	style.border_color = Color(border_color.r, border_color.g, border_color.b, 0.42)
+	style.border_width_left = 1
+	style.border_width_top = 1
+	style.border_width_right = 1
+	style.border_width_bottom = 1
 	style.corner_radius_top_left = radius
-	style.corner_radius_top_right = 4
+	style.corner_radius_top_right = radius
 	style.corner_radius_bottom_right = radius
-	style.corner_radius_bottom_left = 4
-	style.shadow_color = Color(0.01, 0.0, 0.04, 0.75)
-	style.shadow_size = 1
-	style.shadow_offset = Vector2(4, 4)
+	style.corner_radius_bottom_left = radius
+	style.shadow_color = Color(0.0, 0.0, 0.025, 0.62)
+	style.shadow_size = 6
+	style.shadow_offset = Vector2(0, 5)
 	style.content_margin_left = float(margin)
 	style.content_margin_right = float(margin)
 	style.content_margin_top = float(margin - 2)
@@ -360,34 +362,35 @@ func _make_panel_style(border_color: Color, radius: int, margin: int) -> StyleBo
 func _make_small_button() -> Button:
 	var button := Button.new()
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0.0, 38.0)
+	button.custom_minimum_size = Vector2(0.0, 36.0)
 	button.add_theme_font_size_override("font_size", 16)
-	button.add_theme_color_override("font_color", COLOR_WHITE)
-	button.add_theme_color_override("font_hover_color", Color(0.07, 0.03, 0.15, 1.0))
-	button.add_theme_color_override("font_pressed_color", Color(0.07, 0.03, 0.15, 1.0))
-	button.add_theme_color_override("font_disabled_color", Color(0.5, 0.45, 0.65, 1.0))
+	button.add_theme_color_override("font_color", Color(0.9, 0.88, 0.98, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.87, 0.58, 1.0))
+	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.87, 0.58, 1.0))
+	button.add_theme_color_override("font_disabled_color", Color(0.44, 0.41, 0.6, 1.0))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.16, 0.07, 0.3, 1.0)
-	normal.border_color = COLOR_YELLOW
+	normal.bg_color = Color(0.085, 0.07, 0.17, 1.0)
+	normal.border_color = Color(0.33, 0.29, 0.54, 1.0)
 	normal.border_width_left = 1
 	normal.border_width_top = 1
 	normal.border_width_right = 1
 	normal.border_width_bottom = 1
-	normal.corner_radius_top_left = 8
-	normal.corner_radius_top_right = 8
-	normal.corner_radius_bottom_right = 8
-	normal.corner_radius_bottom_left = 8
-	normal.content_margin_left = 8.0
-	normal.content_margin_right = 8.0
-	normal.content_margin_top = 5.0
-	normal.content_margin_bottom = 5.0
+	normal.corner_radius_top_left = 9
+	normal.corner_radius_top_right = 9
+	normal.corner_radius_bottom_right = 9
+	normal.corner_radius_bottom_left = 9
+	normal.content_margin_left = 10.0
+	normal.content_margin_right = 10.0
+	normal.content_margin_top = 6.0
+	normal.content_margin_bottom = 6.0
 	var hover := normal.duplicate()
-	hover.bg_color = COLOR_CYAN
+	hover.bg_color = Color(0.14, 0.115, 0.27, 1.0)
+	hover.border_color = Color(0.97, 0.78, 0.42, 0.7)
 	var pressed := normal.duplicate()
-	pressed.bg_color = COLOR_GREEN
+	pressed.bg_color = Color(0.06, 0.05, 0.12, 1.0)
 	var disabled := normal.duplicate()
-	disabled.bg_color = Color(0.12, 0.1, 0.22, 1.0)
-	disabled.border_color = Color(0.35, 0.3, 0.5, 1.0)
+	disabled.bg_color = Color(0.065, 0.058, 0.13, 1.0)
+	disabled.border_color = Color(0.2, 0.18, 0.32, 1.0)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)

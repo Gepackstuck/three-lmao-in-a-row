@@ -1,10 +1,10 @@
 shader_type sky;
 
-uniform vec3 color_deep : source_color = vec3(0.04, 0.015, 0.1);
-uniform vec3 color_violet : source_color = vec3(0.28, 0.06, 0.55);
-uniform vec3 color_pink : source_color = vec3(1.0, 0.06, 0.85);
-uniform vec3 color_cyan : source_color = vec3(0.0, 0.85, 1.0);
-uniform vec3 color_yellow : source_color = vec3(1.0, 0.9, 0.15);
+uniform vec3 color_deep : source_color = vec3(0.024, 0.02, 0.066);
+uniform vec3 color_violet : source_color = vec3(0.125, 0.065, 0.27);
+uniform vec3 color_pink : source_color = vec3(0.58, 0.09, 0.48);
+uniform vec3 color_cyan : source_color = vec3(0.055, 0.32, 0.58);
+uniform vec3 color_gold : source_color = vec3(0.85, 0.55, 0.2);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -20,22 +20,24 @@ float noise(vec2 p) {
 }
 
 void sky() {
-	vec2 uv = EYEDIR.xz / max(EYEDIR.y + 0.55, 0.2);
+	vec2 uv = EYEDIR.xz / max(EYEDIR.y + 0.55, 0.22);
 	float angle = atan(uv.y, uv.x);
 	float radius = length(uv);
-	float swirl = angle + radius * 1.6 - TIME * 0.18;
-	float rays = 0.5 + 0.5 * sin(swirl * 6.0 + noise(uv * 2.2 + TIME * 0.06) * 4.0);
-	float bands = smoothstep(0.25, 0.85, rays);
-	vec3 col = mix(color_deep, color_violet, smoothstep(0.0, 1.6, radius));
-	col = mix(col, color_pink, bands * smoothstep(1.8, 0.3, radius) * 0.35);
-	col = mix(col, color_cyan, smoothstep(0.65, 0.98, rays) * 0.22 * smoothstep(0.1, 1.2, radius));
-	col = mix(col, color_yellow, smoothstep(0.9, 1.0, rays) * 0.08);
-	float center_glow = smoothstep(1.3, 0.0, radius);
-	col += color_violet * center_glow * 0.35;
-	vec2 star_cell = floor(uv * 38.0);
-	float star = step(0.985, hash(star_cell + floor(TIME * 1.5) * 0.13));
-	col += vec3(1.0, 0.95, 0.85) * star * (0.5 + 0.5 * sin(TIME * 6.0 + hash(star_cell) * 30.0));
-	float dither = mod(floor(uv.x * 80.0) + floor(uv.y * 80.0), 2.0);
-	col *= 1.0 - dither * 0.035;
+	float swirl = angle + radius * 1.55 - TIME * 0.11;
+	float cloud = noise(uv * 1.7 + vec2(TIME * 0.025, -TIME * 0.02));
+	float waves = 0.5 + 0.5 * sin(swirl * 5.0 + cloud * 3.6);
+	float ribbons = smoothstep(0.42, 0.92, waves);
+	vec3 col = mix(color_deep, color_violet, 0.35 + 0.35 * smoothstep(0.0, 1.8, radius));
+	col = mix(col, color_pink, ribbons * 0.5 * smoothstep(0.22, 1.65, radius));
+	col = mix(col, color_cyan, smoothstep(0.2, 0.9, 1.0 - waves) * 0.3 * smoothstep(0.4, 1.8, radius));
+	col += color_gold * pow(ribbons, 5.0) * 0.045 * smoothstep(0.4, 2.0, radius);
+	float center_dark = smoothstep(0.0, 1.3, radius);
+	col *= 0.72 + 0.28 * center_dark;
+	vec2 star_cell = floor(uv * 46.0);
+	float star = step(0.991, hash(star_cell + floor(TIME * 0.8) * 0.11));
+	float twinkle = 0.55 + 0.45 * sin(TIME * 3.0 + hash(star_cell) * 30.0);
+	col += vec3(0.9, 0.86, 1.0) * star * twinkle * 0.5;
+	float dither = mod(floor(uv.x * 90.0) + floor(uv.y * 90.0), 2.0);
+	col *= 1.0 - dither * 0.018;
 	COLOR = col;
 }

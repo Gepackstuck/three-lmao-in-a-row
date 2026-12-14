@@ -26,7 +26,7 @@ func _ready() -> void:
 	root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(900.0, 500.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 20, 22))
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 24))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
@@ -37,35 +37,35 @@ func _ready() -> void:
 	_title_label = UiStyle.make_label("ОБУЧЕНИЕ", 32, UiStyle.COLOR_YELLOW)
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(_title_label)
-	_page_label = UiStyle.make_label("1 / 7", 16, UiStyle.COLOR_CYAN)
+	_page_label = UiStyle.make_label("1 / 7", 16, UiStyle.COLOR_MUTED)
 	_page_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(_page_label)
-	_body_label = UiStyle.make_label("", 16, UiStyle.COLOR_WHITE)
+	_body_label = UiStyle.make_label("", 18, UiStyle.COLOR_WHITE)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.custom_minimum_size = Vector2(840.0, 200.0)
+	_body_label.custom_minimum_size = Vector2(840.0, 210.0)
 	_body_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_body_label)
-	_hint_label = UiStyle.make_label("", 16, UiStyle.COLOR_GREEN)
+	_hint_label = UiStyle.make_label("", 18, UiStyle.COLOR_GREEN)
 	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint_label.custom_minimum_size = Vector2(840.0, 48.0)
+	_hint_label.custom_minimum_size = Vector2(840.0, 54.0)
 	box.add_child(_hint_label)
 	var buttons_row := HBoxContainer.new()
 	buttons_row.add_theme_constant_override("separation", 12)
 	box.add_child(buttons_row)
 	_back_button = Button.new()
 	_back_button.text = "НАЗАД"
-	UiStyle.style_button(_back_button, 24)
+	UiStyle.style_secondary_button(_back_button, 20)
 	_back_button.pressed.connect(previous_page)
 	buttons_row.add_child(_back_button)
 	_next_button = Button.new()
 	_next_button.text = "ДАЛЕЕ"
 	_next_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_button(_next_button, 24)
+	UiStyle.style_button(_next_button, 24, UiStyle.COLOR_YELLOW)
 	_next_button.pressed.connect(next_page)
 	buttons_row.add_child(_next_button)
 	var skip_button := Button.new()
 	skip_button.text = "ПРОПУСТИТЬ"
-	UiStyle.style_button(skip_button, 16)
+	UiStyle.style_secondary_button(skip_button, 16)
 	skip_button.pressed.connect(close)
 	buttons_row.add_child(skip_button)
 

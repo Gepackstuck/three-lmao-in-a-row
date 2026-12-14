@@ -6,11 +6,8 @@
 size = Vector3(8.9, 0.4, 8.9)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_base"]
-albedo_color = Color(0.1, 0.015, 0.2, 1)
-roughness = 0.5
-emission_enabled = true
-emission = Color(0.52, 0.04, 0.85, 1)
-emission_energy_multiplier = 0.72
+albedo_color = Color(0.032, 0.027, 0.075, 1)
+shading_mode = 0
 
 [node name="Board3D" type="Node3D"]
 script = ExtResource("1_board_script")
