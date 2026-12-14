@@ -5,6 +5,11 @@ const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
 const ELITE_TARGET_MULTIPLIER := 1.12
 const BOSS_TARGET_MULTIPLIER := 1.2
+const BASE_TARGET := 240
+const TARGET_PER_FLOOR := 125
+const TARGET_QUADRATIC := 44
+const BASE_TURNS := 3
+const TURN_STEP_FLOORS := 2
 const MODIFIER_POOL_LATE := 4
 const MAX_LAYOUT_ATTEMPTS := 256
 const MIN_MODIFIERS := 1
@@ -50,14 +55,14 @@ func generate(seed_value: int, floor_number: int, run_state: RunState) -> FloorD
 	data.board_size = _board_size_from_modifiers(data.modifiers)
 	data.layout = _generate_layout(rng, data.board_size)
 	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
-	var base_target := 130 + (floor_number - 1) * 70 + (floor_number - 1) * (floor_number - 1) * 16
+	var base_target := base_target_for_floor(floor_number)
 	var target_multiplier := 1.0
 	if data.floor_type == FloorData.FloorType.ELITE:
 		target_multiplier = ELITE_TARGET_MULTIPLIER
 	elif data.floor_type == FloorData.FloorType.BOSS:
 		target_multiplier = BOSS_TARGET_MULTIPLIER
 	data.target_score = int(round(base_target * target_multiplier / 10.0)) * 10
-	data.turn_limit = 4 + (floor_number - 1) / 2
+	data.turn_limit = turn_limit_for_floor(floor_number)
 	data.reward_options = _reward_table.generate_options(
 		rng,
 		floor_number,
@@ -65,6 +70,16 @@ func generate(seed_value: int, floor_number: int, run_state: RunState) -> FloorD
 		run_state
 	)
 	return data
+
+
+static func base_target_for_floor(floor_number: int) -> float:
+	var steps := maxi(floor_number - 1, 0)
+	return float(BASE_TARGET) + float(steps) * float(TARGET_PER_FLOOR) \
+		+ float(steps * steps) * float(TARGET_QUADRATIC)
+
+
+static func turn_limit_for_floor(floor_number: int) -> int:
+	return BASE_TURNS + maxi(floor_number - 1, 0) / TURN_STEP_FLOORS
 
 
 func _load_modifier_pool() -> void:

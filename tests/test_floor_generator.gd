@@ -175,13 +175,55 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	var generator := FloorGenerator.new()
 	var first := generator.generate(12345, 1, _fresh_state())
 	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
-	assert_equal(first.target_score, 130)
-	assert_equal(first.turn_limit, 4)
+	assert_equal(first.target_score, 240)
+	assert_equal(first.turn_limit, FloorGenerator.turn_limit_for_floor(1))
+	assert_equal(first.turn_limit, 3)
 	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
 	assert_equal(final_floor.floor_type, FloorData.FloorType.BOSS)
-	assert_true(final_floor.target_score >= 3000)
+	assert_true(final_floor.target_score >= 8000)
 	assert_true(final_floor.target_score > first.target_score * 20)
-	assert_equal(final_floor.turn_limit, 4 + (FloorGenerator.FINAL_FLOOR - 1) / 2)
+	assert_equal(final_floor.turn_limit, FloorGenerator.turn_limit_for_floor(FloorGenerator.FINAL_FLOOR))
+	assert_equal(final_floor.turn_limit, 8)
 	for floor_number in range(4, FloorGenerator.FINAL_FLOOR + 1):
 		var data := generator.generate(777, floor_number, _fresh_state())
 		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)
+
+
+func test_hard_difficulty_curve_values() -> void:
+	var generator := FloorGenerator.new()
+	var guaranteed_targets := {
+		1: 240,
+		4: 1210,
+		8: 3930,
+		12: 8330,
+	}
+	for floor_number in guaranteed_targets.keys():
+		var data := generator.generate(12345, floor_number, _fresh_state())
+		assert_equal(data.target_score, int(guaranteed_targets[floor_number]))
+		assert_equal(data.turn_limit, FloorGenerator.turn_limit_for_floor(floor_number))
+	for seed_value in TEST_SEEDS:
+		for floor_number in range(1, FloorGenerator.FINAL_FLOOR + 1):
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			var multiplier := 1.0
+			if data.floor_type == FloorData.FloorType.ELITE:
+				multiplier = FloorGenerator.ELITE_TARGET_MULTIPLIER
+			elif data.floor_type == FloorData.FloorType.BOSS:
+				multiplier = FloorGenerator.BOSS_TARGET_MULTIPLIER
+			var expected := int(round(
+				FloorGenerator.base_target_for_floor(floor_number) * multiplier / 10.0
+			)) * 10
+			assert_equal(data.target_score, expected)
+			assert_equal(data.turn_limit, FloorGenerator.turn_limit_for_floor(floor_number))
+	assert_equal(FloorGenerator.base_target_for_floor(1), 240.0)
+	assert_equal(FloorGenerator.base_target_for_floor(2), 409.0)
+	assert_equal(FloorGenerator.base_target_for_floor(3), 666.0)
+	assert_equal(FloorGenerator.base_target_for_floor(6), 1965.0)
+	assert_equal(FloorGenerator.turn_limit_for_floor(1), 3)
+	assert_equal(FloorGenerator.turn_limit_for_floor(2), 3)
+	assert_equal(FloorGenerator.turn_limit_for_floor(3), 4)
+	assert_equal(FloorGenerator.turn_limit_for_floor(12), 8)
+	for floor_number in range(2, FloorGenerator.FINAL_FLOOR + 1):
+		assert_true(
+			FloorGenerator.base_target_for_floor(floor_number)
+			> FloorGenerator.base_target_for_floor(floor_number - 1)
+		)
