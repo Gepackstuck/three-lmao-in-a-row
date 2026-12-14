@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"orange_meteor"
+display_name = "Оранжевый метеор"
+description = "Группа 5+ оранжевых: +35 силы и убирает 4 случайные фишки. На каскаде со 2-го шага: +1 к множителю. С зелёной картой в колоде: ещё +1 к множителю."
+color = 5
+tier = 2
+effect_type = &"remove_random"
+effect_value = 4
+chips_bonus = 35
+mult_bonus = 1
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 1
+enhanced_mult = 0
+synergy_color = 2
+synergy_count = 1
+synergy_chips = 0
+synergy_mult = 1
+icon = ""
+upgrade_id = &""

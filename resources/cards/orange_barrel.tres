@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"orange_barrel"
 display_name = "Оранжевая бочка"
-description = "Тройка оранжевых: +15 чипов, снимает 2 фишки. Каскад 2+ даёт ещё +25 чипов."
+description = "Группа 3+ оранжевых: +15 силы и убирает 2 случайные фишки. На каскаде со 2-го шага: ещё +25 силы."
 color = 5
 tier = 0
 effect_type = &"remove_random"

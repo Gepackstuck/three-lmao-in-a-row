@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"orange_avalanche"
 display_name = "Оранжевая лавина"
-description = "4+ оранжевых в группе: +25 чипов и снимает 5 случайных фишек."
+description = "Группа 4+ оранжевых: +25 силы и убирает 5 случайных фишек."
 color = 5
 tier = 1
 effect_type = &"remove_random"

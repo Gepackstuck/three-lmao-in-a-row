@@ -26,7 +26,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 | `hp` / `max_hp` | `int` | `30 / 30` |
 | `gold` | `int` | `0` |
 | `gravity_charges` / `max_gravity_charges` | `int` | `3 / 3` |
-| `deck` | `Array[StringName]` | стартовая колода: `red_orb`, `blue_ice`, `green_growth` |
+| `deck` | `Array[StringName]` | стартовая колода: по умолчанию `red_orb`, `blue_ice`, `green_growth`; с v0.22 выбирается на экране новой партии (`RunSetupCatalog`: Базовая, Красный азарт, Ледяной контроль, Зелёный рост) |
 | `relic_ids` | `Array[StringName]` | пусто |
 
 Методы: `add_gold`, `spend_gold`, `heal`, `increase_max_hp`, `take_damage`, `is_dead`, `add_card`, `replace_card`, `add_relic`, `add_gravity_charges`, `increase_max_gravity_charges`, `to_dict`, `static from_dict`.
@@ -60,7 +60,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 4. `board_size`: 8×8 или 7×7 при модификаторе `BOARD_SIZE`.
 5. `layout`: построчная генерация без готовых матчей (запрет третьего одинакового цвета в строке/столбце) + проверка `PuzzleStateValidator.has_valid_move(grid)`; при отсутствии хода — повтор с тем же потоком RNG. Это тот же метод, что использует рантайм в `is_soft_locked()`.
 6. `initial_gravity_direction`: из модификатора `START_GRAVITY_DIRECTION`, иначе `DOWN`.
-7. `target_score`: `round10((240 + (floor-1)*125 + (floor-1)^2*44) * type_multiplier)`, где `ELITE=1.12`, `BOSS=1.2`; `turn_limit = 3 + (floor_number - 1) / 2`; финальный этаж `FINAL_FLOOR = 12` — босс.
+7. `target_score`: `round10((130 + (floor-1)*70 + (floor-1)^2*16) * type_multiplier)`, где `ELITE=1.12`, `BOSS=1.2`; `turn_limit = 4 + (floor_number - 1) / 2`; финальный этаж `FINAL_FLOOR = 12` — босс. Цветовые цели и табу (`goal_*`, `bane_*`) фильтруются по цветам карт в колоде игрока; «Красный лёд» доступен со 2-го этажа.
 8. `reward_options`: `RewardTable.generate_options(rng, floor_number, floor_type, run_state)` — 3 предложения, минимум одно безопасное (золото или HP).
 
 Порядок вызовов RNG фиксирован, поэтому одинаковые `seed_value` + `floor_number` + стартовое состояние дают идентичную раскладку, модификаторы, тип этажа и награды. Раскладка и модификаторы зависят только от seed и этажа; награды дополнительно фильтруются по текущему `RunState` (уже полученные реликвии не предлагаются, улучшение карты берётся из колоды).
@@ -109,6 +109,8 @@ ID и описания реликвий в `RewardTable` сейчас прови
 |---|---|
 | `start_run(seed = -1)` | seed < 0 → случайный; создаёт чистый `RunState` (HP 30, золото 0, стартовая колода, 3 заряда, этаж 1), испускает `run_started`, `hp_changed`, затем `advance_floor()` для этажа 1 |
 | `advance_floor()` | допустим в `IDLE` (первый этаж) или в `REWARD_PICK` после выбора награды; увеличивает `floor_number` (кроме первого этажа), генерирует `FloorData`, выставляет фазу по типу этажа, испускает `floor_started` |
+| `get_route_options()` | после пройденного этажа возвращает `RouteOption` для следующего: обычный этаж, элита, пропуск с тегом; на боссе — одна дверь «БОСС АКТА» |
+| `advance_through_route(option)` | переход по выбранной двери: фиксирует тип этажа (`NORMAL`/`ELITE`/`BOSS`) или прыгает через этаж при `SKIP`; тег пропуска применяется в `Main` |
 | `complete_floor()` | только в активной фазе этажа; увеличивает `floors_cleared`, испускает `floor_cleared`; на финальном этаже (`max_floors = 12`, `FINAL_FLOOR = 12`) вызывает `end_run(true)`, иначе переводит в `REWARD_PICK` |
 | `choose_reward(index)` | только в `REWARD_PICK` и один раз; применяет `reward_options[index]` через `apply_reward` |
 | `apply_reward(offer)` | применяет награду к `RunState`: золото, карта, реликвия, `heal`, `max_hp`, `gravity_charge`, `upgrade_card` (замена карты из `payload`) |

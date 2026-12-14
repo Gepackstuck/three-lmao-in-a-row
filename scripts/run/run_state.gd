@@ -22,6 +22,13 @@ var run_score: int = 0
 var is_daily: bool = false
 var daily_date: String = ""
 var ascension_level: int = 0
+var deck_id: StringName = &"base"
+var bonus_turns_per_floor: int = 0
+var ice_break_bonus_extra: int = 0
+var cascade_score_bonus: int = 0
+var cascade_charge_perk: int = 0
+var free_shop_rerolls_per_shop: int = 0
+var endless: bool = false
 
 
 func add_gold(amount: int) -> void:
@@ -170,6 +177,13 @@ func to_dict() -> Dictionary:
 		"is_daily": is_daily,
 		"daily_date": daily_date,
 		"ascension_level": ascension_level,
+		"deck_id": String(deck_id),
+		"bonus_turns_per_floor": bonus_turns_per_floor,
+		"ice_break_bonus_extra": ice_break_bonus_extra,
+		"cascade_score_bonus": cascade_score_bonus,
+		"cascade_charge_perk": cascade_charge_perk,
+		"free_shop_rerolls_per_shop": free_shop_rerolls_per_shop,
+		"endless": endless,
 	}
 
 
@@ -193,6 +207,13 @@ func restore_from_dict(data: Dictionary) -> void:
 	is_daily = restored.is_daily
 	daily_date = restored.daily_date
 	ascension_level = restored.ascension_level
+	deck_id = restored.deck_id
+	bonus_turns_per_floor = restored.bonus_turns_per_floor
+	ice_break_bonus_extra = restored.ice_break_bonus_extra
+	cascade_score_bonus = restored.cascade_score_bonus
+	cascade_charge_perk = restored.cascade_charge_perk
+	free_shop_rerolls_per_shop = restored.free_shop_rerolls_per_shop
+	endless = restored.endless
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -221,7 +242,15 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.run_score = maxi(int(data.get("run_score", 0)), 0)
 	state.is_daily = bool(data.get("is_daily", false))
 	state.daily_date = str(data.get("daily_date", ""))
-	state.ascension_level = clampi(int(data.get("ascension_level", 0)), 0, 5)
+	state.ascension_level = clampi(int(data.get("ascension_level", 0)), 0, RunSetupCatalog.max_stake_level())
+	var deck_text := str(data.get("deck_id", "base"))
+	state.deck_id = StringName(deck_text) if not deck_text.is_empty() else &"base"
+	state.bonus_turns_per_floor = maxi(int(data.get("bonus_turns_per_floor", 0)), 0)
+	state.ice_break_bonus_extra = maxi(int(data.get("ice_break_bonus_extra", 0)), 0)
+	state.cascade_score_bonus = maxi(int(data.get("cascade_score_bonus", 0)), 0)
+	state.cascade_charge_perk = maxi(int(data.get("cascade_charge_perk", 0)), 0)
+	state.free_shop_rerolls_per_shop = maxi(int(data.get("free_shop_rerolls_per_shop", 0)), 0)
+	state.endless = bool(data.get("endless", false))
 	return state
 
 

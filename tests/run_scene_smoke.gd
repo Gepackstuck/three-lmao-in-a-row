@@ -36,15 +36,36 @@ func _run() -> void:
 	var main_menu: MainMenuScreen = main.get_node("MainMenuScreen")
 	var leaderboard_screen: LeaderboardScreen = main.get_node("LeaderboardScreen")
 	var progress_screen: ProgressScreen = main.get_node("ProgressScreen")
+	var collection_screen: CollectionScreen = main.get_node("CollectionScreen")
+	var settings_screen: SettingsScreen = main.get_node("SettingsScreen")
 	_check(main_menu.visible, "main menu opens on launch")
 	_check(not hud.visible, "HUD is hidden behind the main menu")
 	_check(not tutorial_screen.is_open(), "tutorial waits until a run starts from the menu")
 	_check(not main_menu._continue_button.visible, "preview run offers no continue button")
 	_check(main.get_grid() != null, "menu renders a live board behind the panel")
+	var new_run_screen: NewRunScreen = main.get_node("NewRunScreen")
 	main_menu.new_run_requested.emit()
 	await process_frame
 	await process_frame
-	_check(not main_menu.visible, "starting a run hides the main menu")
+	_check(new_run_screen.visible, "play button opens new run setup")
+	_check(not main_menu.visible, "new run setup hides the main menu")
+	_check(new_run_screen._decks.size() >= 3, "new run setup offers starter decks")
+	_check(new_run_screen._stakes.size() >= 3, "new run setup offers stakes")
+	var first_deck_title: String = new_run_screen._deck_title_label.text
+	new_run_screen._cycle_deck(1)
+	_check(new_run_screen._deck_title_label.text != first_deck_title, "new run setup cycles starter decks")
+	_check(new_run_screen._play_button.disabled, "locked deck blocks starting a run")
+	new_run_screen._cycle_deck(-1)
+	_check(not new_run_screen._play_button.disabled, "base deck is unlocked from the start")
+	var first_stake_title: String = new_run_screen._stake_title_label.text
+	new_run_screen._cycle_stake(1)
+	_check(new_run_screen._stake_title_label.text != first_stake_title, "new run setup cycles stakes")
+	_check(new_run_screen._play_button.disabled, "locked stake blocks starting a run")
+	new_run_screen._cycle_stake(-1)
+	new_run_screen._play_button.pressed.emit()
+	await process_frame
+	await process_frame
+	_check(not new_run_screen.visible, "starting a run hides new run setup")
 	_check(hud.visible, "HUD appears after starting a run from the menu")
 	var grid: GridManager = main.get_grid()
 	var gravity: GravityController = main.get_gravity()
@@ -73,6 +94,8 @@ func _run() -> void:
 	_check(direction_label.text == "ВНИЗ", "HUD shows screen-down gravity")
 	_check(board_visual.find_child("GravityArrow", true, false) == null, "3D gravity arrow is removed from rotating table")
 	_check(hud._card_rows.size() == 3, "HUD deck panel shows starter cards")
+	_check(hud._deck_popup_visible(), "deck panel starts expanded")
+	_check(hud._rules_chips.get_child_count() >= 1, "HUD shows compact rule chips")
 	_check(not hud._rules_label.text.is_empty(), "HUD shows floor rules")
 	_check(hud._formula_label.text.length() > 0, "HUD shows score formula line")
 	_check(run_manager.get_run_state() != null, "run state is initialized")
@@ -111,27 +134,53 @@ func _run() -> void:
 	_check(not hovered_piece.is_hovered(), "piece leaves hover state")
 	_check(not board_visual._hover_marker.visible, "hover ring marker hides")
 
+	var drag_neighbor := Vector2i(-1, -1)
+	var drag_offsets: Array[Vector2i] = [
+		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
+	]
+	for offset in drag_offsets:
+		var candidate_cell := hover_cell + offset
+		if grid.is_valid_position(candidate_cell) and not grid.is_empty(candidate_cell) \
+				and not grid.is_immovable(candidate_cell):
+			drag_neighbor = candidate_cell
+			break
+	if drag_neighbor != Vector2i(-1, -1):
+		main._on_drag_started(hover_cell)
+		main._on_drag_moved(BoardVisual.cell_to_world(
+			drag_neighbor,
+			Vector2i(grid.width, grid.height),
+			BoardVisual.BOARD_PICK_Y
+		))
+		await process_frame
+		main._handle_escape()
+		await process_frame
+		_check(not board_visual.is_dragging(), "escape cancels active drag")
+		var dragged_piece: PieceVisual = board_visual._piece_nodes[hover_cell]
+		var neighbor_piece: PieceVisual = board_visual._piece_nodes[drag_neighbor]
+		var hover_world := BoardVisual.cell_to_world(hover_cell, Vector2i(grid.width, grid.height))
+		var neighbor_world := BoardVisual.cell_to_world(drag_neighbor, Vector2i(grid.width, grid.height))
+		_check(dragged_piece.position.distance_to(hover_world) <= 0.03, "escape snaps dragged piece back")
+		_check(neighbor_piece.position.distance_to(neighbor_world) <= 0.03, "escape snaps neighbor piece back")
+
 	var frozen_cell := Vector2i(0, 0)
-	var frozen_from := Vector2i(1, 0)
 	grid.freeze_cell(frozen_cell, 2)
-	var frozen_from_world := BoardVisual.cell_to_world(frozen_from, Vector2i(grid.width, grid.height))
-	var frozen_to_world := BoardVisual.cell_to_world(frozen_cell, Vector2i(grid.width, grid.height), BoardVisual.BOARD_PICK_Y)
-	main._on_drag_started(frozen_from)
-	main._on_drag_moved(frozen_to_world)
+	board_visual.refresh_status_markers()
+	_check(not grid.is_immovable(frozen_cell), "frost does not block movement")
+	var frozen_label: Label3D = board_visual.find_child("FrozenTurnsLabel", true, false)
+	_check(frozen_label != null, "frosted cell gets a visible frost label")
+	if frozen_label != null:
+		_check(frozen_label.text == "ИНЕЙ 2", "frost label shows remaining turns")
+	_check(board_visual.find_child("FrozenShell", true, false) != null, "frosted cell gets a frost shell")
+	board_input.hover_changed.emit(frozen_cell)
 	await process_frame
-	var frozen_dragged_piece: PieceVisual = board_visual._piece_nodes[frozen_from]
-	_check(not board_visual._drag_target_marker.visible, "drag onto frozen cell has no swap preview")
-	var frozen_planar := Vector2(
-		frozen_dragged_piece.position.x - frozen_from_world.x,
-		frozen_dragged_piece.position.z - frozen_from_world.z
-	).length()
-	_check(frozen_planar <= BoardVisual.DRAG_BLOCKED_DISTANCE + 0.05, "drag onto frozen cell is clamped")
-	main._on_swap_requested(frozen_from, frozen_cell)
-	_check(not board_visual.is_dragging(), "drag onto frozen cell cancels")
-	await create_timer(0.35).timeout
-	_check(frozen_dragged_piece.position.distance_to(frozen_from_world) <= 0.06, "piece snaps back from frozen cell")
+	_check(hud._formula_label.text.contains("ИНЕЙ"), "hovering frosted cell explains frost in HUD")
+	board_input.hover_changed.emit(Vector2i(-1, -1))
+	await process_frame
+	_check(not hud._formula_label.text.contains("ДЕЙСТВУЕТ ХОДОВ"), "frost hint clears after leaving cell")
 	grid.from_rows(grid.to_rows())
 	await process_frame
+	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost shells clear when the grid resets")
+	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost labels clear when the grid resets")
 
 	var initial_rows := grid.to_rows()
 	var swap := _find_available_swap(grid)
@@ -146,8 +195,15 @@ func _run() -> void:
 		await create_timer(0.35).timeout
 		_check(not hud._formula_label.text.begins_with("ПРЕДПРОСМОТР"), "drag preview hides after cancel")
 		board_input.swap_requested.emit(swap[0], swap[1])
+		await process_frame
+		_check(main._pending_swap_active, "valid swap enters aim preview before resolving")
+		_check(hud._aim_panel.visible, "aim preview panel shows forecast")
+		_check(grid.to_rows() == initial_rows, "aim mode does not change the grid before confirm")
+		hud.confirm_move_requested.emit()
 		await _wait_until_idle(main)
 		await process_frame
+		_check(not main._pending_swap_active, "confirming aim leaves pending state")
+		_check(not hud._aim_panel.visible, "aim preview hides after confirm")
 		_check(grid.to_rows() != initial_rows, "successful swap changes the board")
 		_check(run_manager.get_turns_used() == 1, "successful swap consumes one turn")
 		_check(run_manager.get_floor_score() > 0, "successful swap adds score")
@@ -198,6 +254,11 @@ func _run() -> void:
 	await process_frame
 	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
 	_check(reward_screen.visible, "reward screen opens after floor clear")
+	var viewport_size := main.get_viewport().get_visible_rect().size
+	_check(
+		reward_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
+		"reward panel fits inside the viewport"
+	)
 	if reward_screen.visible:
 		_check(reward_screen._options_row.get_child_count() == 3, "reward screen renders three cards")
 		var safe_count := 0
@@ -215,6 +276,10 @@ func _run() -> void:
 	await process_frame
 	_check(not reward_screen.visible, "reward screen closes after choice")
 	_check(shop_screen.visible, "shop opens after choosing reward")
+	_check(
+		shop_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
+		"shop panel fits inside the viewport"
+	)
 	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
 	var shop_card: Control = shop_screen._offers_row.get_child(0)
 	_check(shop_card.has_node("Sheen"), "shop cards have mouse-reactive sheen overlay")
@@ -223,12 +288,31 @@ func _run() -> void:
 	await process_frame
 	_check(run_manager.get_run_state().gold < gold_before_buy, "buying a shop offer spends gold")
 	_check(shop_screen._offers_row.get_child_count() == 2, "bought offer disappears from shop")
+	var deck_before_cleanup: int = run_manager.get_run_state().deck.size()
+	shop_screen.card_remove_requested.emit(run_manager.get_run_state().deck[0])
+	await process_frame
+	_check(run_manager.get_run_state().deck.size() == deck_before_cleanup - 1, "shop cleanup removes a card from deck")
 	shop_screen.continue_requested.emit()
 	await process_frame
 	await process_frame
+	var route_screen: RouteScreen = main.get_node("RouteScreen")
+	_check(route_screen.visible, "route screen opens after shop")
+	_check(
+		route_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
+		"route panel fits inside the viewport"
+	)
+	_check(route_screen._options_row.get_child_count() == 3, "route screen offers normal, elite and skip doors")
+	_check(not shop_screen.visible, "shop closes when choosing a door")
+	var route_options: Array[RouteOption] = run_manager.get_route_options()
+	_check(route_options.size() == 3, "run manager exposes route options")
+	_check(route_options.size() == 3 and route_options[0].preview_target > 0, "route doors preview target score")
+	if not route_options.is_empty():
+		route_screen.route_chosen.emit(route_options[0])
 	await process_frame
-	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 2, "shop continue advances to floor 2")
-	_check(not shop_screen.visible, "shop closes after continue")
+	await process_frame
+	await process_frame
+	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 2, "route choice advances to floor 2")
+	_check(not route_screen.visible, "route screen closes after choosing a door")
 	if run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE:
 		_check_board_stable(main.get_grid(), board_visual, "floor 2 board")
 		_check(main._lever_uses_left == main._lever_uses_max and main._lever_uses_left > 0, "new floor resets lever pulls")
@@ -242,6 +326,7 @@ func _run() -> void:
 		_check(rotate_button.disabled, "floor 2 lever disables after its single pull")
 		_check_board_stable(main.get_grid(), board_visual, "after floor 2 rotation")
 
+	var tracked_card: StringName = run_manager.get_run_state().deck[0]
 	run_manager.apply_damage(9999)
 	await process_frame
 	await process_frame
@@ -252,7 +337,12 @@ func _run() -> void:
 	_check(FileAccess.file_exists(TEST_META_PATH), "meta save file was written")
 	_check(run_manager.get_run_state() == null, "run state is cleared after death")
 	_check(death_screen._body_label.text.contains("МЕСТО В РЕЙТИНГЕ"), "death screen shows leaderboard rank")
+	_check(death_screen._body_label.text.contains("СИД:"), "death screen shows run seed")
+	_check(death_screen._deck_flow.get_child_count() > 0, "death screen renders colored deck chips")
+	_check(death_screen._relic_flow.get_child_count() > 0, "death screen renders relic chips")
 	_check(meta.leaderboard.size() == 1, "meta stores finished run in leaderboard")
+	_check(meta.is_card_seen(tracked_card), "collection tracks seen cards after a run")
+	_check(meta.card_usage_count(tracked_card) >= 1, "collection tracks card usage counts")
 	death_screen.menu_requested.emit()
 	await process_frame
 	await process_frame
@@ -276,7 +366,32 @@ func _run() -> void:
 	progress_screen.closed.emit()
 	await process_frame
 	_check(not progress_screen.visible and main_menu.visible, "progress screen closes back to main menu")
+	main_menu.progress_requested.emit()
+	await process_frame
+	progress_screen.collection_requested.emit()
+	await process_frame
+	_check(collection_screen.visible, "collection opens from progress screen")
+	_check(collection_screen._content.get_child_count() > 0, "collection renders cards and relics")
+	main._on_collection_closed()
+	await process_frame
+	_check(not collection_screen.visible, "collection closes")
+	progress_screen.closed.emit()
+	await process_frame
+	main._open_settings()
+	await process_frame
+	_check(settings_screen.visible, "settings screen opens from main menu")
+	main._on_setting_changed("screen_shake", 50)
+	_check(meta.get_setting("screen_shake") == 50, "settings change is stored in meta")
+	_check(absf(main._camera_rig._shake_scale - 0.5) < 0.01, "camera shake setting applies immediately")
+	main._on_setting_changed("screen_shake", 100)
+	main._on_settings_closed()
+	await process_frame
+	_check(not settings_screen.visible, "settings screen closes")
 	main_menu.new_run_requested.emit()
+	await process_frame
+	await process_frame
+	_check(new_run_screen.visible, "new run from menu opens setup")
+	new_run_screen._play_button.pressed.emit()
 	await process_frame
 	await process_frame
 	_check(not main_menu.visible, "new run from menu hides the main menu")
@@ -304,6 +419,16 @@ func _run() -> void:
 	main._on_workshop_closed()
 	await process_frame
 	_check(not workshop.visible, "workshop closes")
+	_check(meta.has_saved_run(), "active run is autosaved")
+	var reload_rows := main.get_grid().to_rows()
+	var reload_floor: int = run_manager.get_run_state().floor_number
+	var reload_turns: int = run_manager.get_turns_used()
+	_check(main._load_saved_run(), "saved run reloads into the scene")
+	await process_frame
+	_check(main.get_grid().to_rows() == reload_rows, "reloaded run restores the board")
+	_check(run_manager.get_run_state().floor_number == reload_floor, "reloaded run restores floor number")
+	_check(run_manager.get_turns_used() == reload_turns, "reloaded run restores turn counter")
+	_check(not main.is_resolving_animation(), "reloaded run is interactive")
 
 	main.queue_free()
 	await process_frame

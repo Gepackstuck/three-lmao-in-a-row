@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"orange_ram"
 display_name = "Оранжевый таран"
-description = "Тройка оранжевых: +10 чипов и снимает 3 случайные фишки."
+description = "Группа 3+ оранжевых: +10 силы и убирает 3 случайные фишки."
 color = 5
 tier = 0
 effect_type = &"remove_random"

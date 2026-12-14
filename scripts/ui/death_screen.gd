@@ -8,6 +8,11 @@ signal menu_requested
 
 var _title_label: Label
 var _body_label: Label
+var _deck_header_label: Label
+var _deck_flow: HFlowContainer
+var _relic_header_label: Label
+var _relic_flow: HFlowContainer
+var _summary_scroll: ScrollContainer
 var _workshop_button: Button
 
 
@@ -23,18 +28,41 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(680.0, 0.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 24))
+	panel.custom_minimum_size = Vector2(860.0, 0.0)
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 22))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 9)
 	panel.add_child(box)
 	_title_label = UiStyle.make_label("ЗАБЕГ ОКОНЧЕН", 32, UiStyle.COLOR_YELLOW)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title_label)
-	_body_label = UiStyle.make_label("", 18, UiStyle.COLOR_WHITE)
+	_body_label = UiStyle.make_label("", 16, UiStyle.COLOR_WHITE)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_body_label)
+	_summary_scroll = ScrollContainer.new()
+	_summary_scroll.custom_minimum_size = Vector2(0.0, 150.0)
+	_summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_summary_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	box.add_child(_summary_scroll)
+	var summary_box := VBoxContainer.new()
+	summary_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_box.add_theme_constant_override("separation", 5)
+	_summary_scroll.add_child(summary_box)
+	_deck_header_label = UiStyle.make_label("КОЛОДА (0)", 14, UiStyle.COLOR_CYAN)
+	summary_box.add_child(_deck_header_label)
+	_deck_flow = HFlowContainer.new()
+	_deck_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_deck_flow.add_theme_constant_override("h_separation", 6)
+	_deck_flow.add_theme_constant_override("v_separation", 6)
+	summary_box.add_child(_deck_flow)
+	_relic_header_label = UiStyle.make_label("РЕЛИКВИИ (0)", 14, UiStyle.COLOR_YELLOW)
+	summary_box.add_child(_relic_header_label)
+	_relic_flow = HFlowContainer.new()
+	_relic_flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_relic_flow.add_theme_constant_override("h_separation", 6)
+	_relic_flow.add_theme_constant_override("v_separation", 6)
+	summary_box.add_child(_relic_flow)
 	var secondary_row := HBoxContainer.new()
 	secondary_row.add_theme_constant_override("separation", 10)
 	box.add_child(secondary_row)
@@ -67,42 +95,101 @@ func _ready() -> void:
 func show_result(result: RunResult) -> void:
 	if result == null:
 		return
-	_title_label.text = "ПОБЕДА!" if result.victory else "ЦЕЛЬ НЕ ВЗЯТА"
+	_title_label.text = "ПОБЕДА!" if result.victory else "ЦЕЛЬ НЕ НАБРАНА"
 	_title_label.add_theme_color_override(
 		"font_color",
 		UiStyle.COLOR_GREEN if result.victory else UiStyle.COLOR_PINK
 	)
 	var lines: Array[String] = []
 	lines.append("ЭТАЖЕЙ ПРОЙДЕНО: %d" % result.floors_cleared)
-	lines.append("ОЧКОВ ЗА ЗАБЕГ: %s" % UiStyle.format_number(result.final_score))
+	lines.append("ОЧКИ ЗА ЗАБЕГ: %s" % UiStyle.format_number(result.final_score))
 	if result.ascension_level > 0:
-		lines.append("ИСПЫТАНИЕ: A%d" % result.ascension_level)
+		lines.append("СТАВКА: A%d" % result.ascension_level)
 	if result.is_daily:
 		lines.append("РЕЖИМ: ДЕЙЛИ-ЗАБЕГ %s" % result.daily_date)
 	if result.is_new_best_score:
 		lines.append("НОВЫЙ ЛИЧНЫЙ РЕКОРД!")
 	if result.leaderboard_rank > 0:
 		lines.append("МЕСТО В РЕЙТИНГЕ: %d" % result.leaderboard_rank)
-	lines.append("ЗОЛОТО В КАЗНЕ: %d" % result.final_gold)
-	lines.append("МЕТА-ВАЛЮТА: +%d" % result.meta_currency_gained)
-	var deck_names: Array[String] = []
-	var final_deck: Array = result.final_state.get("deck", [])
-	for card_id in final_deck:
-		var card := CardCatalog.get_card(StringName(str(card_id)))
-		if card != null and not deck_names.has(card.display_name):
-			deck_names.append(card.display_name)
-	if not deck_names.is_empty():
-		lines.append("КОЛОДА: " + ", ".join(deck_names))
-	var relic_names: Array[String] = []
-	var final_relics: Array = result.final_state.get("relic_ids", [])
-	for relic_id in final_relics:
-		var relic := RelicEffects.get_relic(StringName(str(relic_id)))
-		if relic != null:
-			relic_names.append(relic.display_name)
-	if not relic_names.is_empty():
-		lines.append("РЕЛИКВИИ: " + ", ".join(relic_names))
+	lines.append("ЗОЛОТО ЗА ЗАБЕГ: %d" % result.final_gold)
+	lines.append("ВАЛЮТА МАСТЕРСКОЙ: +%d" % result.meta_currency_gained)
+	var starter := RunSetupCatalog.deck_by_id(result.deck_id)
+	if starter != null:
+		lines.append("СТАРТОВАЯ КОЛОДА: %s" % str(starter.get("title", "")))
+	lines.append("СИД: %d" % result.run_seed)
 	_body_label.text = "\n".join(lines)
+	_rebuild_collection_summary(result)
 	visible = true
+	_summary_scroll.scroll_vertical = 0
+
+
+func _rebuild_collection_summary(result: RunResult) -> void:
+	UiStyle.clear_children(_deck_flow)
+	UiStyle.clear_children(_relic_flow)
+	var final_deck_value: Variant = result.final_state.get("deck", [])
+	var deck_order: Array[StringName] = []
+	var deck_counts: Dictionary = {}
+	if final_deck_value is Array:
+		var final_deck: Array = final_deck_value
+		for card_value in final_deck:
+			var card_id := StringName(str(card_value))
+			if card_id == &"":
+				continue
+			if not deck_counts.has(card_id):
+				deck_order.append(card_id)
+			deck_counts[card_id] = int(deck_counts.get(card_id, 0)) + 1
+	_deck_header_label.text = "КОЛОДА (%d)" % deck_order.size()
+	if deck_order.is_empty():
+		_deck_flow.add_child(UiStyle.make_label("КАРТ НЕ БЫЛО", 13, UiStyle.COLOR_MUTED))
+	for card_id in deck_order:
+		var card := CardCatalog.get_card(card_id)
+		if card == null:
+			continue
+		_deck_flow.add_child(_build_card_chip(card, int(deck_counts[card_id])))
+	var final_relics_value: Variant = result.final_state.get("relic_ids", [])
+	var relic_ids: Array[StringName] = []
+	if final_relics_value is Array:
+		var final_relics: Array = final_relics_value
+		for relic_value in final_relics:
+			var relic_id := StringName(str(relic_value))
+			if relic_id != &"" and not relic_ids.has(relic_id):
+				relic_ids.append(relic_id)
+	_relic_header_label.text = "РЕЛИКВИИ (%d)" % relic_ids.size()
+	if relic_ids.is_empty():
+		_relic_flow.add_child(UiStyle.make_label("РЕЛИКВИЙ НЕ БЫЛО", 13, UiStyle.COLOR_MUTED))
+	for relic_id in relic_ids:
+		var relic := RelicEffects.get_relic(relic_id)
+		if relic == null:
+			continue
+		_relic_flow.add_child(_build_relic_chip(relic))
+
+
+func _build_card_chip(card: CardResource, count: int) -> PanelContainer:
+	var accent := Color(0.66, 0.62, 0.86, 1.0)
+	if card.color >= 0:
+		accent = PieceVisual.color_for(card.color).lightened(0.24)
+	var chip := PanelContainer.new()
+	chip.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 7))
+	chip.tooltip_text = card.description
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	chip.add_child(row)
+	var icon := CardIcon.new().setup(card.color, 18.0)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var label_text := card.display_name.to_upper()
+	if count > 1:
+		label_text += " x%d" % count
+	row.add_child(UiStyle.make_label(label_text, 12, accent))
+	return chip
+
+
+func _build_relic_chip(relic: RelicResource) -> PanelContainer:
+	var chip := PanelContainer.new()
+	chip.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_CYAN, 7))
+	chip.tooltip_text = relic.description
+	chip.add_child(UiStyle.make_label(relic.display_name.to_upper(), 12, UiStyle.COLOR_CYAN))
+	return chip
 
 
 func hide_screen() -> void:

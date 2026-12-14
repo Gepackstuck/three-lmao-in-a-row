@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_card")
 id = &"chromatic_bomb"
-display_name = "Хроматическая бомба"
-description = "5+ в группе или сложная форма: +30 чипов, +3 к множителю и снимает 2 случайные фишки."
+display_name = "Разноцветная бомба"
+description = "Любая группа 5+ фишек: +30 силы, +3 к множителю и убирает 2 случайные фишки."
 color = -2
 tier = 2
 effect_type = &"remove_random"

@@ -9,6 +9,15 @@ var _material: ShaderMaterial
 var _aberration_tween: Tween
 var _flash_tween: Tween
 var _warp_tween: Tween
+var _intensity := 1.0
+
+
+func set_intensity(value: float) -> void:
+	_intensity = clampf(value, 0.0, 2.0)
+	if _material != null:
+		_material.set_shader_parameter(&"aberration", DEFAULT_ABERRATION * _intensity)
+		_material.set_shader_parameter(&"scanlines", 0.02 * _intensity)
+		_material.set_shader_parameter(&"grain", 0.01 * _intensity)
 
 
 func _ready() -> void:
@@ -27,6 +36,9 @@ func _ready() -> void:
 func pulse_flash(color: Color, strength: float = 0.35, duration: float = 0.24) -> void:
 	if _material == null:
 		return
+	strength *= _intensity
+	if strength <= 0.0001:
+		return
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	_material.set_shader_parameter(&"flash_color", color)
@@ -40,17 +52,24 @@ func pulse_flash(color: Color, strength: float = 0.35, duration: float = 0.24) -
 func pulse_aberration(strength: float = 0.006, duration: float = 0.25) -> void:
 	if _material == null:
 		return
+	strength *= _intensity
+	var base_aberration := DEFAULT_ABERRATION * _intensity
+	if strength <= base_aberration + 0.00001:
+		return
 	if _aberration_tween != null and _aberration_tween.is_valid():
 		_aberration_tween.kill()
 	_material.set_shader_parameter(&"aberration", strength)
 	_aberration_tween = create_tween()
-	_aberration_tween.tween_method(_set_aberration, strength, DEFAULT_ABERRATION, duration) \
+	_aberration_tween.tween_method(_set_aberration, strength, base_aberration, duration) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_OUT)
 
 
 func pulse_warp(strength: float = 0.6, duration: float = 0.45) -> void:
 	if _material == null:
+		return
+	strength *= _intensity
+	if strength <= 0.0001:
 		return
 	if _warp_tween != null and _warp_tween.is_valid():
 		_warp_tween.kill()

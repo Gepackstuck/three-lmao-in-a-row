@@ -8,31 +8,24 @@ signal leaderboard_requested
 signal progress_requested
 signal workshop_requested
 signal tutorial_requested
+signal settings_requested
 signal ascension_changed(level: int)
 signal sound_toggled
 signal quit_requested
 
-const ASCENSION_MAX_LEVEL := 5
-
 var _meta
-var _currency_label: Label
-var _ascension_badge: Label
-var _stats_grid: GridContainer
-var _daily_label: Label
-var _daily_best_label: Label
-var _totals_label: Label
-var _ascension_label: Label
-var _ascension_hint: Label
-var _ascension_minus: Button
-var _ascension_plus: Button
+var _muted := false
+var _run_active := false
+var _title_label: Label
+var _subtitle_label: Label
+var _profile_label: Label
+var _record_label: Label
+var _profile_title_label: Label
 var _continue_button: Button
 var _new_run_button: Button
-var _daily_button: Button
 var _sound_button: Button
-var _run_active := false
-var _muted := false
-var _ascension_locked := true
-var _current_ascension := 0
+var _menu_panel: PanelContainer
+var _title_time := 0.0
 
 
 func _ready() -> void:
@@ -44,170 +37,156 @@ func _ready() -> void:
 	add_child(root)
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.012, 0.01, 0.035, 0.58)
+	dim.color = Color(0.012, 0.01, 0.035, 0.42)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(dim)
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var profile_panel := PanelContainer.new()
+	profile_panel.anchor_left = 0.0
+	profile_panel.anchor_top = 0.0
+	profile_panel.offset_left = 24.0
+	profile_panel.offset_top = 22.0
+	profile_panel.offset_right = 320.0
+	profile_panel.offset_bottom = 122.0
+	profile_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 12, 8))
+	root.add_child(profile_panel)
+	var profile_box := VBoxContainer.new()
+	profile_box.add_theme_constant_override("separation", 1)
+	profile_panel.add_child(profile_box)
+	profile_box.add_child(UiStyle.make_label("ПРОФИЛЬ", 12, UiStyle.COLOR_MUTED))
+	_profile_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 16, UiStyle.COLOR_CYAN)
+	profile_box.add_child(_profile_label)
+	_record_label = UiStyle.make_label("РЕКОРД: 0", 13, UiStyle.COLOR_YELLOW)
+	profile_box.add_child(_record_label)
+	_profile_title_label = UiStyle.make_label("ТИТУЛ: НОВИЧОК", 12, UiStyle.COLOR_PINK)
+	profile_box.add_child(_profile_title_label)
+
+	var center := VBoxContainer.new()
+	center.anchor_left = 0.5
+	center.anchor_right = 0.5
+	center.anchor_top = 0.0
+	center.anchor_bottom = 0.0
+	center.offset_left = -520.0
+	center.offset_right = 520.0
+	center.offset_top = 72.0
+	center.offset_bottom = 360.0
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_theme_constant_override("separation", 4)
 	root.add_child(center)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1000.0, 500.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 20, 24))
-	center.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 14)
-	box.add_child(header)
-	var title_box := VBoxContainer.new()
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", -2)
-	header.add_child(title_box)
-	title_box.add_child(UiStyle.make_label("3 IN A ROW", 44, UiStyle.COLOR_YELLOW))
-	title_box.add_child(UiStyle.make_label("GRAVITY LEVER / MATCH-3", 15, UiStyle.COLOR_CYAN))
-	var header_right := VBoxContainer.new()
-	header_right.add_theme_constant_override("separation", 0)
-	header_right.alignment = BoxContainer.ALIGNMENT_CENTER
-	header.add_child(header_right)
-	_currency_label = UiStyle.make_label("МЕТА-ВАЛЮТА: 0", 21, UiStyle.COLOR_CYAN)
-	_currency_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	header_right.add_child(_currency_label)
-	_ascension_badge = UiStyle.make_label("ИСПЫТАНИЕ: A0", 15, UiStyle.COLOR_PINK)
-	_ascension_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	header_right.add_child(_ascension_badge)
-	var divider := ColorRect.new()
-	divider.custom_minimum_size = Vector2(0.0, 1.0)
-	divider.color = Color(0.58, 0.86, 1.0, 0.22)
-	box.add_child(divider)
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 18)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(body)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 8)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 1.05
-	body.add_child(left)
-	left.add_child(UiStyle.make_label("ТВОЙ ПРОГРЕСС", 15, UiStyle.COLOR_MUTED))
-	_stats_grid = GridContainer.new()
-	_stats_grid.columns = 3
-	_stats_grid.add_theme_constant_override("h_separation", 8)
-	_stats_grid.add_theme_constant_override("v_separation", 8)
-	left.add_child(_stats_grid)
-	var daily_panel := PanelContainer.new()
-	daily_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 10))
-	left.add_child(daily_panel)
-	var daily_box := VBoxContainer.new()
-	daily_box.add_theme_constant_override("separation", 0)
-	daily_panel.add_child(daily_box)
-	_daily_label = UiStyle.make_label("ДЕЙЛИ-ЗАБЕГ", 14, UiStyle.COLOR_PINK)
-	daily_box.add_child(_daily_label)
-	_daily_best_label = UiStyle.make_label("ЛУЧШИЙ РЕЗУЛЬТАТ СЕГОДНЯ: 0", 16, UiStyle.COLOR_WHITE)
-	daily_box.add_child(_daily_best_label)
-	var ascension_panel := PanelContainer.new()
-	ascension_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 10))
-	left.add_child(ascension_panel)
-	var ascension_row := HBoxContainer.new()
-	ascension_row.add_theme_constant_override("separation", 8)
-	ascension_panel.add_child(ascension_row)
-	var ascension_text_box := VBoxContainer.new()
-	ascension_text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ascension_text_box.add_theme_constant_override("separation", 0)
-	ascension_row.add_child(ascension_text_box)
-	_ascension_label = UiStyle.make_label("ИСПЫТАНИЕ: A0 / 5", 16, UiStyle.COLOR_YELLOW)
-	ascension_text_box.add_child(_ascension_label)
-	_ascension_hint = UiStyle.make_label("", 12, UiStyle.COLOR_MUTED)
-	_ascension_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ascension_text_box.add_child(_ascension_hint)
-	_ascension_minus = Button.new()
-	_ascension_minus.text = "-"
-	UiStyle.style_secondary_button(_ascension_minus, 18)
-	_ascension_minus.pressed.connect(_on_ascension_minus)
-	ascension_row.add_child(_ascension_minus)
-	_ascension_plus = Button.new()
-	_ascension_plus.text = "+"
-	UiStyle.style_secondary_button(_ascension_plus, 18)
-	_ascension_plus.pressed.connect(_on_ascension_plus)
-	ascension_row.add_child(_ascension_plus)
-	_totals_label = UiStyle.make_label("", 12, UiStyle.COLOR_MUTED)
-	_totals_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(_totals_label)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 9)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(right)
-	right.add_child(UiStyle.make_label("ГЛАВНОЕ МЕНЮ", 15, UiStyle.COLOR_MUTED))
+	_title_label = UiStyle.make_label("3 IN A ROW", 86, UiStyle.COLOR_YELLOW)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.add_theme_color_override("font_shadow_color", Color(0.02, 0.0, 0.05, 0.9))
+	_title_label.add_theme_constant_override("shadow_offset_x", 4)
+	_title_label.add_theme_constant_override("shadow_offset_y", 6)
+	center.add_child(_title_label)
+	_subtitle_label = UiStyle.make_label("GRAVITY LEVER / MATCH-3", 22, UiStyle.COLOR_CYAN)
+	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	center.add_child(_subtitle_label)
+
+	_menu_panel = PanelContainer.new()
+	_menu_panel.anchor_left = 0.5
+	_menu_panel.anchor_right = 0.5
+	_menu_panel.anchor_top = 1.0
+	_menu_panel.anchor_bottom = 1.0
+	_menu_panel.offset_left = -430.0
+	_menu_panel.offset_right = 430.0
+	_menu_panel.offset_top = -188.0
+	_menu_panel.offset_bottom = -34.0
+	var menu_style := StyleBoxFlat.new()
+	menu_style.bg_color = Color(0.035, 0.03, 0.085, 0.72)
+	menu_style.border_color = Color(1.0, 0.81, 0.46, 0.32)
+	menu_style.border_width_top = 1
+	menu_style.border_width_bottom = 1
+	menu_style.corner_radius_top_left = 18
+	menu_style.corner_radius_top_right = 18
+	menu_style.corner_radius_bottom_right = 18
+	menu_style.corner_radius_bottom_left = 18
+	menu_style.content_margin_left = 18.0
+	menu_style.content_margin_right = 18.0
+	menu_style.content_margin_top = 12.0
+	menu_style.content_margin_bottom = 12.0
+	_menu_panel.add_theme_stylebox_override("panel", menu_style)
+	root.add_child(_menu_panel)
+	var menu_box := VBoxContainer.new()
+	menu_box.add_theme_constant_override("separation", 8)
+	_menu_panel.add_child(menu_box)
+	var primary_row := HBoxContainer.new()
+	primary_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	primary_row.add_theme_constant_override("separation", 10)
+	menu_box.add_child(primary_row)
 	_continue_button = Button.new()
-	_continue_button.text = "ПРОДОЛЖИТЬ ЗАБЕГ"
-	_continue_button.custom_minimum_size = Vector2(0.0, 50.0)
-	UiStyle.style_button(_continue_button, 24, UiStyle.COLOR_GREEN)
+	_continue_button.text = "ПРОДОЛЖИТЬ"
+	_continue_button.custom_minimum_size = Vector2(240.0, 56.0)
+	UiStyle.style_button(_continue_button, 22, UiStyle.COLOR_GREEN)
 	_continue_button.pressed.connect(func() -> void: continue_requested.emit())
-	right.add_child(_continue_button)
+	primary_row.add_child(_continue_button)
 	_new_run_button = Button.new()
-	_new_run_button.text = "НОВЫЙ ЗАБЕГ"
-	_new_run_button.custom_minimum_size = Vector2(0.0, 54.0)
-	UiStyle.style_button(_new_run_button, 26, UiStyle.COLOR_YELLOW)
+	_new_run_button.text = "ИГРАТЬ"
+	_new_run_button.custom_minimum_size = Vector2(420.0, 60.0)
+	UiStyle.style_button(_new_run_button, 30, UiStyle.COLOR_YELLOW)
 	_new_run_button.pressed.connect(func() -> void: new_run_requested.emit())
-	right.add_child(_new_run_button)
-	_daily_button = Button.new()
-	_daily_button.text = "ДЕЙЛИ-ЗАБЕГ"
-	_daily_button.custom_minimum_size = Vector2(0.0, 46.0)
-	UiStyle.style_button(_daily_button, 22, UiStyle.COLOR_PINK)
-	_daily_button.pressed.connect(func() -> void: daily_requested.emit())
-	right.add_child(_daily_button)
-	var progress_row := HBoxContainer.new()
-	progress_row.add_theme_constant_override("separation", 8)
-	right.add_child(progress_row)
-	var leaderboard_button := Button.new()
-	leaderboard_button.text = "ЛИДЕРБОРД"
-	leaderboard_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(leaderboard_button, 18)
+	primary_row.add_child(_new_run_button)
+	var secondary_row := HBoxContainer.new()
+	secondary_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	secondary_row.add_theme_constant_override("separation", 8)
+	menu_box.add_child(secondary_row)
+	var collection_button := _make_secondary("ПРОГРЕСС", 16)
+	collection_button.pressed.connect(func() -> void: progress_requested.emit())
+	secondary_row.add_child(collection_button)
+	var leaderboard_button := _make_secondary("РЕЙТИНГ", 16)
 	leaderboard_button.pressed.connect(func() -> void: leaderboard_requested.emit())
-	progress_row.add_child(leaderboard_button)
-	var progress_button := Button.new()
-	progress_button.text = "ПРОГРЕСС"
-	progress_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(progress_button, 18)
-	progress_button.pressed.connect(func() -> void: progress_requested.emit())
-	progress_row.add_child(progress_button)
-	var support_row := HBoxContainer.new()
-	support_row.add_theme_constant_override("separation", 8)
-	right.add_child(support_row)
-	var workshop_button := Button.new()
-	workshop_button.text = "МАСТЕРСКАЯ"
-	workshop_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(workshop_button, 17)
+	secondary_row.add_child(leaderboard_button)
+	var workshop_button := _make_secondary("МАСТЕРСКАЯ", 16)
 	workshop_button.pressed.connect(func() -> void: workshop_requested.emit())
-	support_row.add_child(workshop_button)
-	var tutorial_button := Button.new()
-	tutorial_button.text = "ОБУЧЕНИЕ"
-	tutorial_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(tutorial_button, 17)
-	tutorial_button.pressed.connect(func() -> void: tutorial_requested.emit())
-	support_row.add_child(tutorial_button)
-	var utility_row := HBoxContainer.new()
-	utility_row.add_theme_constant_override("separation", 8)
-	right.add_child(utility_row)
-	_sound_button = Button.new()
-	_sound_button.text = "ЗВУК: ВКЛ"
-	_sound_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(_sound_button, 16)
+	secondary_row.add_child(workshop_button)
+	var settings_button := _make_secondary("НАСТРОЙКИ", 14)
+	settings_button.pressed.connect(func() -> void: settings_requested.emit())
+	secondary_row.add_child(settings_button)
+	_sound_button = _make_secondary("ЗВУК: ВКЛ", 14)
 	_sound_button.pressed.connect(func() -> void: sound_toggled.emit())
-	utility_row.add_child(_sound_button)
-	var quit_button := Button.new()
-	quit_button.text = "ВЫХОД"
-	quit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiStyle.style_secondary_button(quit_button, 16)
+	secondary_row.add_child(_sound_button)
+	var quit_button := _make_secondary("ВЫХОД", 14)
 	quit_button.pressed.connect(func() -> void: quit_requested.emit())
-	utility_row.add_child(quit_button)
-	var footer := UiStyle.make_label(
-		"РЕЙТИНГ, РЕКОРДЫ И ДОСТИЖЕНИЯ ХРАНЯТСЯ ЛОКАЛЬНО НА ЭТОМ УСТРОЙСТВЕ",
-		12,
-		UiStyle.COLOR_MUTED
-	)
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(footer)
+	secondary_row.add_child(quit_button)
+	var icon_row := HBoxContainer.new()
+	icon_row.anchor_left = 0.5
+	icon_row.anchor_right = 0.5
+	icon_row.anchor_top = 0.0
+	icon_row.anchor_bottom = 0.0
+	icon_row.offset_left = -190.0
+	icon_row.offset_right = 190.0
+	icon_row.offset_top = 278.0
+	icon_row.offset_bottom = 330.0
+	icon_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	icon_row.add_theme_constant_override("separation", 14)
+	root.add_child(icon_row)
+	for piece_type in GridManager.PIECE_TYPES:
+		var token := CardIcon.new().setup(piece_type, 34.0)
+		icon_row.add_child(token)
+	icon_row.process_mode = Node.PROCESS_MODE_ALWAYS
+	set_meta("icon_row", icon_row)
+
+func _make_secondary(text: String, font_size: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, 38.0)
+	UiStyle.style_secondary_button(button, font_size)
+	return button
+
+
+func _process(delta: float) -> void:
+	if not visible or _title_label == null:
+		return
+	_title_time += delta
+	_title_label.rotation = sin(_title_time * 0.9) * 0.008
+	_title_label.scale = Vector2.ONE * (1.0 + sin(_title_time * 1.4) * 0.012)
+	var icon_row_value: Variant = get_meta("icon_row", null)
+	if icon_row_value is HBoxContainer:
+		var icon_row: HBoxContainer = icon_row_value
+		for index in icon_row.get_child_count():
+			var token: Control = icon_row.get_child(index)
+			token.pivot_offset = token.size * 0.5
+			token.scale = Vector2.ONE * (1.0 + sin(_title_time * 1.8 + float(index) * 0.7) * 0.08)
+			token.rotation = sin(_title_time * 1.3 + float(index) * 0.9) * 0.12
 
 
 func show_menu(meta, muted: bool = false, run_active: bool = false) -> void:
@@ -216,70 +195,19 @@ func show_menu(meta, muted: bool = false, run_active: bool = false) -> void:
 	_meta = meta
 	_muted = muted
 	_run_active = run_active
-	_currency_label.text = "МЕТА-ВАЛЮТА: %d" % int(meta.meta_currency)
-	_current_ascension = int(meta.ascension_level)
-	_ascension_locked = not bool(meta.ascension_unlocked())
-	_ascension_badge.text = "ИСПЫТАНИЕ: A%d" % _current_ascension
-	_ascension_label.text = "ИСПЫТАНИЕ: A%d / %d" % [_current_ascension, ASCENSION_MAX_LEVEL]
-	if _ascension_locked:
-		_ascension_hint.text = "ЗАКРЫТО ДО ПЕРВОЙ ПОБЕДЫ"
-	else:
-		_ascension_hint.text = "+8% К ЦЕЛИ ЗА УРОВЕНЬ, С 3 УРОВНЯ -1 ХОД"
-	_ascension_minus.disabled = _ascension_locked or _current_ascension <= 0
-	_ascension_plus.disabled = _ascension_locked or _current_ascension >= ASCENSION_MAX_LEVEL
-	_continue_button.visible = _run_active
-	_daily_button.text = "ДЕЙЛИ-ЗАБЕГ: %s" % str(meta.get_daily_date_key())
-	_sound_button.text = "ЗВУК: ВЫКЛ" if _muted else "ЗВУК: ВКЛ"
-	_currency_label.text = "МЕТА-ВАЛЮТА: %d" % int(meta.meta_currency)
-	_rebuild_stats()
-	var date_key := str(meta.get_daily_date_key())
-	var today_best := int(meta.get_daily_best_for_date(date_key))
-	_daily_label.text = "ДЕЙЛИ-ЗАБЕГ %s / СИД %d" % [date_key, int(meta.get_daily_seed())]
-	_daily_best_label.text = "ЛУЧШИЙ РЕЗУЛЬТАТ СЕГОДНЯ: %s" % UiStyle.format_number(today_best)
-	_totals_label.text = "ЭТАЖЕЙ ПРОЙДЕНО: %d / ЗОЛОТА СОБРАНО: %s / РЕЛИКВИЙ В ЛУЧШЕЙ СБОРКЕ: %d" % [
-		int(meta.total_floors_cleared),
-		UiStyle.format_number(int(meta.total_gold)),
-		int(meta.max_relic_count),
+	_profile_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
+	_record_label.text = "РЕКОРД: %s / ЛУЧШИЙ ЭТАЖ: %d" % [
+		UiStyle.format_number(int(meta.best_run_score)),
+		int(meta.best_floor),
 	]
+	_profile_title_label.text = "ТИТУЛ: %s" % str(meta.get_equipped_title())
+	_continue_button.visible = _run_active
+	_sound_button.text = "ЗВУК: ВЫКЛ" if _muted else "ЗВУК: ВКЛ"
 	visible = true
+	_title_time = 0.0
+	_title_label.pivot_offset = _title_label.size * 0.5
+	UiStyle.play_panel_intro(_menu_panel)
 
 
 func hide_screen() -> void:
 	visible = false
-
-
-func _rebuild_stats() -> void:
-	UiStyle.clear_children(_stats_grid)
-	var meta = _meta
-	if meta == null:
-		return
-	var win_rate := float(meta.get_win_rate()) * 100.0
-	_add_stat("ПОБЕДЫ", "%d / %d" % [int(meta.wins), int(meta.runs_played)], UiStyle.COLOR_GREEN)
-	_add_stat("ЛУЧШИЙ ЭТАЖ", "%d / 12" % int(meta.best_floor), UiStyle.COLOR_CYAN)
-	_add_stat("РЕКОРД", UiStyle.format_number(int(meta.best_run_score)), UiStyle.COLOR_YELLOW)
-	_add_stat("ВИНРЕЙТ", "%.0f%%" % win_rate, UiStyle.COLOR_CYAN)
-	_add_stat("СЕРИЯ ПОБЕД", "%d / %d" % [int(meta.win_streak), int(meta.best_win_streak)], UiStyle.COLOR_GREEN)
-	_add_stat("ДЕЙЛИ-СЕРИЯ", "%d / %d" % [int(meta.daily_streak), int(meta.best_daily_streak)], UiStyle.COLOR_PINK)
-
-
-func _add_stat(title: String, value: String, accent: Color) -> void:
-	var tile := PanelContainer.new()
-	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size = Vector2(0.0, 62.0)
-	tile.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 8))
-	_stats_grid.add_child(tile)
-	var tile_box := VBoxContainer.new()
-	tile_box.add_theme_constant_override("separation", 0)
-	tile.add_child(tile_box)
-	tile_box.add_child(UiStyle.make_label(title, 11, UiStyle.COLOR_MUTED))
-	tile_box.add_child(UiStyle.make_label(value, 20, accent))
-
-
-func _on_ascension_minus() -> void:
-	if not _ascension_locked and _current_ascension > 0:
-		ascension_changed.emit(_current_ascension - 1)
-
-
-func _on_ascension_plus() -> void:
-	if not _ascension_locked and _current_ascension < ASCENSION_MAX_LEVEL:
-		ascension_changed.emit(_current_ascension + 1)

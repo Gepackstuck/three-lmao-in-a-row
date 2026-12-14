@@ -11,6 +11,7 @@ var final_gold: int = 0
 var final_score: int = 0
 var meta_currency_gained: int = 0
 var ascension_level: int = 0
+var deck_id: StringName = &"base"
 var is_daily: bool = false
 var daily_date: String = ""
 var leaderboard_rank: int = 0
@@ -30,6 +31,7 @@ func _init(p_run_state: RunState = null, p_victory: bool = false) -> void:
 	final_gold = p_run_state.gold
 	final_score = p_run_state.run_score
 	ascension_level = p_run_state.ascension_level
+	deck_id = p_run_state.deck_id
 	is_daily = p_run_state.is_daily
 	daily_date = p_run_state.daily_date
 	meta_currency_gained = calculate_meta_currency(final_gold, floors_cleared, victory)
@@ -62,6 +64,7 @@ func to_dict() -> Dictionary:
 		"final_score": final_score,
 		"meta_currency_gained": meta_currency_gained,
 		"ascension_level": ascension_level,
+		"deck_id": String(deck_id),
 		"is_daily": is_daily,
 		"daily_date": daily_date,
 		"leaderboard_rank": leaderboard_rank,

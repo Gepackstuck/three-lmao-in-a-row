@@ -296,7 +296,7 @@ func test_apply_gravity_to_grid_uses_current_direction() -> void:
 	assert_equal(gravity.charges, 2)
 
 
-func test_frozen_piece_blocks_gravity_segment() -> void:
+func test_frosted_piece_falls_with_gravity() -> void:
 	var grid := BoardFixture.from_layout(PackedStringArray([
 		"R",
 		".",
@@ -308,14 +308,12 @@ func test_frozen_piece_blocks_gravity_segment() -> void:
 	var moves := GravityController.compact_grid(grid, Vector2i(0, 1))
 	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
 		".",
+		".",
 		"R",
 		"B",
-		".",
 		"Y",
 	]))
-	assert_equal(moves.size(), 1)
-	assert_equal(moves[0].from, Vector2i(0, 0))
-	assert_equal(moves[0].to, Vector2i(0, 1))
+	assert_equal(moves.size(), 2)
 	assert_true(grid.is_frozen(Vector2i(0, 2)))
 
 

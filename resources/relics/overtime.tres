@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"overtime"
 display_name = "Сверхурочные"
-description = "На каждом этаже +1 ход."
+description = "Каждый этаж начинается с +1 дополнительным ходом."
 rarity = 2
 effect_type = 13
 effect_value = 1

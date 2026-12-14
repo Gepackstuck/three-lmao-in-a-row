@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"toxic_floor"
 display_name = "Гниль"
-description = "Каждый ход отнимает 1 HP, если этаж не пройден."
+description = "Каждый ход отнимает 1 HP, если этаж ещё не пройден."
 effect_type = 6
 effect_value = 1
 color = -1

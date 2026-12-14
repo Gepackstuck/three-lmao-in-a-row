@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_card")
 id = &"orange_slam"
-display_name = "Оранжевый таран"
-description = "4+ оранжевых: +35 чипов, снимает 3 фишки и даёт +10 чипов за каждую оранжевую карту в колоде."
+display_name = "Оранжевый обвал"
+description = "Группа 4+ оранжевых: +35 силы, убирает 3 случайные фишки и даёт +10 силы за каждую оранжевую карту в колоде."
 color = 5
 tier = 1
 effect_type = &"remove_random"

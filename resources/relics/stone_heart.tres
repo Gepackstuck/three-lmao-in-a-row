@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_relic")
 id = &"stone_heart"
-display_name = "Точильный камень"
+display_name = "Каменное сердце"
 description = "Каждый матч даёт +1 к множителю."
 rarity = 1
 effect_type = 7

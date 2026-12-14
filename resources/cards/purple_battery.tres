@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"purple_battery"
 display_name = "Фиолетовая батарея"
-description = "4+ фиолетовых: +10 чипов, +1 заряд и ещё +10 чипов за каждую фиолетовую карту в колоде."
+description = "Группа 4+ фиолетовых: +10 силы, +1 заряд рычага и ещё +10 силы за каждую фиолетовую карту в колоде."
 color = 4
 tier = 1
 effect_type = &"restore_charge"

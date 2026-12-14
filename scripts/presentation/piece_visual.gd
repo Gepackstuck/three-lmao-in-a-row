@@ -4,6 +4,8 @@ extends Node3D
 const CLEAR_DURATION := 0.28
 const PIECE_SHADER: Shader = preload("res://assets/shaders/ink_toon_piece.gdshader")
 const OUTLINE_SHADER: Shader = preload("res://assets/shaders/ink_outline.gdshader")
+const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd")
+const PieceMeshes := preload("res://scripts/presentation/piece_meshes.gd")
 
 const COLORS := {
 	GridManager.PieceType.RED: Color(1.0, 0.16, 0.26),
@@ -33,17 +35,29 @@ const RIMS := {
 }
 
 const EYE_DEPTHS := {
-	GridManager.PieceType.RED: -0.34,
-	GridManager.PieceType.BLUE: -0.38,
-	GridManager.PieceType.GREEN: -0.35,
-	GridManager.PieceType.YELLOW: -0.33,
-	GridManager.PieceType.PURPLE: -0.34,
-	GridManager.PieceType.ORANGE: -0.4,
+	GridManager.PieceType.RED: -0.3,
+	GridManager.PieceType.BLUE: -0.34,
+	GridManager.PieceType.GREEN: -0.27,
+	GridManager.PieceType.YELLOW: -0.29,
+	GridManager.PieceType.PURPLE: -0.28,
+	GridManager.PieceType.ORANGE: -0.34,
 }
+
+const FACE_HEIGHTS := {
+	GridManager.PieceType.RED: 0.07,
+	GridManager.PieceType.BLUE: 0.06,
+	GridManager.PieceType.GREEN: 0.0,
+	GridManager.PieceType.YELLOW: 0.05,
+	GridManager.PieceType.PURPLE: 0.07,
+	GridManager.PieceType.ORANGE: 0.06,
+}
+
+const FACE_TILT_DEGREES := 18.0
 
 static var _mesh_cache: Dictionary = {}
 static var _material_cache: Dictionary = {}
 static var _outline_material: ShaderMaterial
+static var _match_outline_material: ShaderMaterial
 static var _eye_white_mesh: SphereMesh
 static var _eye_pupil_mesh: SphereMesh
 static var _eye_glint_mesh: SphereMesh
@@ -66,10 +80,13 @@ var _eye_scales: Array[Vector3] = []
 var _drag_active := false
 var _hovered := false
 var _highlighted := false
+var _match_preview_active := false
 var _facing_yaw := 0.0
 var _elapsed := 0.0
 var _blink_timer := 2.0
 var _bob_phase := 0.0
+
+var _match_outline: MeshInstance3D
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var _outline_instance: MeshInstance3D = $Outline
@@ -78,6 +95,7 @@ var _bob_phase := 0.0
 func _ready() -> void:
 	_build_shadow()
 	_build_face()
+	_build_match_outline()
 
 
 func _process(delta: float) -> void:
@@ -120,8 +138,9 @@ func initialize(
 	visible = true
 	if _face != null:
 		_face.visible = true
-		_face_base_position = Vector3(0.0, 0.0, EYE_DEPTHS[piece_type])
+		_face_base_position = Vector3(0.0, FACE_HEIGHTS[piece_type], EYE_DEPTHS[piece_type])
 		_face.position = _face_base_position
+		_face.rotation = Vector3(deg_to_rad(FACE_TILT_DEGREES), 0.0, 0.0)
 		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
 	_mesh_instance.mesh = mesh
@@ -130,6 +149,7 @@ func initialize(
 	_outline_instance.mesh = mesh
 	_outline_instance.material_override = _outline_material_for()
 	_outline_instance.rotation = _mesh_instance.rotation
+	_update_match_outline(mesh)
 	_set_flash(0.0)
 	_set_glow(0.0)
 
@@ -141,8 +161,9 @@ func set_piece_type(new_type: int) -> void:
 	visible = true
 	if _face != null:
 		_face.visible = true
-		_face_base_position = Vector3(0.0, 0.0, EYE_DEPTHS[new_type])
+		_face_base_position = Vector3(0.0, FACE_HEIGHTS[new_type], EYE_DEPTHS[new_type])
 		_face.position = _face_base_position
+		_face.rotation = Vector3(deg_to_rad(FACE_TILT_DEGREES), 0.0, 0.0)
 		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
 	_mesh_instance.mesh = mesh
@@ -151,8 +172,46 @@ func set_piece_type(new_type: int) -> void:
 	_outline_instance.mesh = mesh
 	_outline_instance.material_override = _outline_material_for()
 	_outline_instance.rotation = _mesh_instance.rotation
+	_update_match_outline(mesh)
 	_set_flash(0.0)
 	_set_glow(0.0)
+
+
+func set_match_preview(active: bool) -> void:
+	_match_preview_active = active
+	if _match_outline != null:
+		_match_outline.visible = active
+
+
+static func set_match_outline_pulse(value: float) -> void:
+	if _match_outline_material == null:
+		return
+	_match_outline_material.set_shader_parameter(&"width", 0.14 + value * 0.04)
+
+
+func _build_match_outline() -> void:
+	_match_outline = MeshInstance3D.new()
+	_match_outline.name = "MatchPreviewOutline"
+	_match_outline.material_override = _match_outline_material_for()
+	_match_outline.visible = _match_preview_active
+	add_child(_match_outline)
+
+
+func _update_match_outline(mesh: Mesh) -> void:
+	if _match_outline == null:
+		return
+	_match_outline.mesh = mesh
+	_match_outline.rotation = _mesh_instance.rotation
+	_match_outline.visible = _match_preview_active
+
+
+static func _match_outline_material_for() -> ShaderMaterial:
+	if _match_outline_material == null:
+		_match_outline_material = ShaderMaterial.new()
+		_match_outline_material.shader = OUTLINE_SHADER
+		_match_outline_material.set_shader_parameter(&"width", 0.14)
+		_match_outline_material.set_shader_parameter(&"ink_color", Color(1.0, 0.94, 0.42, 1.0))
+	return _match_outline_material
 
 
 func set_highlight(selected: bool) -> void:
@@ -551,7 +610,7 @@ func set_facing_yaw(yaw: float) -> void:
 	_restore_drag_shadow()
 
 
-func play_jelly_spin(board: Node3D, duration: float, delay: float, hop_height: float) -> Tween:
+func prepare_jelly_spin() -> void:
 	_kill_tween()
 	_kill_highlight_tween()
 	_drag_active = false
@@ -560,22 +619,12 @@ func play_jelly_spin(board: Node3D, duration: float, delay: float, hop_height: f
 	_set_glow(0.0)
 	if _face != null:
 		_face.scale = Vector3.ONE
-	var start_position := position
-	_tween = create_tween()
-	_tween.tween_method(
-		_set_jelly_frame.bind(start_position, board, hop_height),
-		0.0,
-		1.0,
-		duration
-	).set_delay(delay)
-	_tween.tween_callback(_finish_jelly_spin.bind(start_position, board))
-	return _tween
 
 
-func _set_jelly_frame(
+func apply_jelly_spin_pose(
 	progress: float,
 	start_position: Vector3,
-	board: Node3D,
+	board_yaw: float,
 	hop_height: float
 ) -> void:
 	var clamped := clampf(progress, 0.0, 1.0)
@@ -586,17 +635,16 @@ func _set_jelly_frame(
 	var jump := hop * hop_height
 	position = start_position + Vector3.UP * jump
 	scale = Vector3(stretch_xz, stretch_y, stretch_xz)
-	var root_yaw := board.rotation.y
 	rotation = Vector3(
 		sin(clamped * PI * 2.0) * 0.1 * (1.0 - clamped),
-		-root_yaw,
+		-board_yaw,
 		sin(clamped * PI * 3.0) * 0.08 * (1.0 - clamped)
 	)
 	_set_drag_shadow(jump, 1.0 - 0.22 * hop)
 
 
-func _finish_jelly_spin(start_position: Vector3, board: Node3D) -> void:
-	_facing_yaw = -board.rotation.y
+func finish_jelly_spin(start_position: Vector3, board_yaw: float) -> void:
+	_facing_yaw = -board_yaw
 	position = start_position
 	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
@@ -696,8 +744,8 @@ func _build_face() -> void:
 	add_child(_face)
 	_eyes.clear()
 	_eye_scales.clear()
-	_add_eye(Vector3(-0.145, 0.1, 0.0), 1.06)
-	_add_eye(Vector3(0.145, 0.055, -0.02), 0.84)
+	_add_eye(Vector3(-0.135, 0.1, 0.0), 1.14)
+	_add_eye(Vector3(0.135, 0.05, -0.015), 0.92)
 
 
 func _add_eye(local_position: Vector3, eye_scale: float) -> void:
@@ -746,18 +794,18 @@ static func _ensure_eye_resources() -> void:
 	_eye_white_mesh = SphereMesh.new()
 	_eye_white_mesh.radius = 0.092
 	_eye_white_mesh.height = 0.184
-	_eye_white_mesh.radial_segments = 10
-	_eye_white_mesh.rings = 5
+	_eye_white_mesh.radial_segments = 20
+	_eye_white_mesh.rings = 10
 	_eye_pupil_mesh = SphereMesh.new()
 	_eye_pupil_mesh.radius = 0.046
 	_eye_pupil_mesh.height = 0.092
-	_eye_pupil_mesh.radial_segments = 10
-	_eye_pupil_mesh.rings = 5
+	_eye_pupil_mesh.radial_segments = 16
+	_eye_pupil_mesh.rings = 8
 	_eye_glint_mesh = SphereMesh.new()
 	_eye_glint_mesh.radius = 0.015
 	_eye_glint_mesh.height = 0.03
-	_eye_glint_mesh.radial_segments = 6
-	_eye_glint_mesh.rings = 3
+	_eye_glint_mesh.radial_segments = 10
+	_eye_glint_mesh.rings = 5
 	_eye_white_material = StandardMaterial3D.new()
 	_eye_white_material.albedo_color = Color(1.0, 0.96, 0.88)
 	_eye_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -788,51 +836,9 @@ static func _outline_material_for() -> ShaderMaterial:
 static func _mesh_for(type_value: int) -> Mesh:
 	if _mesh_cache.has(type_value):
 		return _mesh_cache[type_value]
-	var mesh: PrimitiveMesh
-	match type_value:
-		GridManager.PieceType.RED:
-			var sphere := SphereMesh.new()
-			sphere.radius = 0.37
-			sphere.height = 0.74
-			sphere.radial_segments = 10
-			sphere.rings = 5
-			mesh = sphere
-		GridManager.PieceType.BLUE:
-			var box := BoxMesh.new()
-			box.size = Vector3(0.64, 0.64, 0.64)
-			mesh = box
-		GridManager.PieceType.GREEN:
-			var pyramid := CylinderMesh.new()
-			pyramid.top_radius = 0.0
-			pyramid.bottom_radius = 0.46
-			pyramid.height = 0.8
-			pyramid.radial_segments = 4
-			pyramid.rings = 1
-			mesh = pyramid
-		GridManager.PieceType.YELLOW:
-			var hex_prism := CylinderMesh.new()
-			hex_prism.top_radius = 0.34
-			hex_prism.bottom_radius = 0.34
-			hex_prism.height = 0.68
-			hex_prism.radial_segments = 6
-			hex_prism.rings = 1
-			mesh = hex_prism
-		GridManager.PieceType.PURPLE:
-			var crystal := SphereMesh.new()
-			crystal.radius = 0.34
-			crystal.height = 0.94
-			crystal.radial_segments = 4
-			crystal.rings = 2
-			mesh = crystal
-		GridManager.PieceType.ORANGE:
-			var torus := TorusMesh.new()
-			torus.inner_radius = 0.17
-			torus.outer_radius = 0.4
-			torus.rings = 12
-			torus.ring_segments = 6
-			mesh = torus
-		_:
-			return null
+	var mesh := PieceMeshes.mesh_for(type_value)
+	if mesh == null:
+		return null
 	_mesh_cache[type_value] = mesh
 	return mesh
 
@@ -857,6 +863,8 @@ static func _material_for(type_value: int) -> ShaderMaterial:
 	material.set_shader_parameter(&"shade_color", SHADES[type_value])
 	material.set_shader_parameter(&"rim_color", RIMS[type_value])
 	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
-	material.set_shader_parameter(&"light_dir", Vector3(-0.35, 0.78, 0.52))
+	material.set_shader_parameter(&"normal_tex", SurfaceTextures.normal_map_texture())
+	material.set_shader_parameter(&"normal_strength", 0.3)
+	material.set_shader_parameter(&"light_dir", Vector3(-0.38, 0.8, 0.46))
 	_material_cache[type_value] = material
 	return material

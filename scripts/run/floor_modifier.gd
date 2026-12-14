@@ -12,6 +12,8 @@ enum EffectType {
 	BANE_COLOR,
 	BLOCK_LEVER,
 	MIN_GROUP_FOUR,
+	TURN_MODIFIER,
+	START_FROZEN,
 }
 
 @export var id: StringName

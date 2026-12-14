@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_modifier")
 id = &"immovable_red"
-display_name = "Красный лёд"
-description = "Стартовые красные фишки вморожены, пока их не соберут."
+display_name = "Красный иней"
+description = "Стартовые красные фишки покрыты инеем: +20 очков, когда группа очищает их клетки."
 effect_type = 1
 effect_value = 0
 color = 0
 weight = 1.0
-min_floor = 1
+min_floor = 2

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_cascade"
+display_name = "Жёлтый каскад"
+description = "Группа 4+ жёлтых: +10 силы, +3 силы за каждую жёлтую карту и +25 силы на каждом шаге каскада со второго."
+color = 3
+tier = 1
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 10
+mult_bonus = 0
+scale_chips = 3
+scale_mult = 0
+cascade_chips = 25
+cascade_mult = 1
+enhanced_mult = 0
+synergy_color = -1
+synergy_count = 1
+synergy_chips = 0
+synergy_mult = 0
+icon = ""
+upgrade_id = &""

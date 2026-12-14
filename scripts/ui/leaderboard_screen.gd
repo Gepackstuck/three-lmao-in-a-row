@@ -42,7 +42,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	box.add_child(header)
-	var title := UiStyle.make_label("ЛИДЕРБОРД", 34, UiStyle.COLOR_YELLOW)
+	var title := UiStyle.make_label("РЕЙТИНГ ЗАБЕГОВ", 34, UiStyle.COLOR_YELLOW)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	_summary_label = UiStyle.make_label("ЛУЧШИЙ РЕЗУЛЬТАТ: 0", 21, UiStyle.COLOR_CYAN)
@@ -60,7 +60,7 @@ func _ready() -> void:
 	columns.add_child(_make_column_label("ОЧКИ", 124.0))
 	columns.add_child(_make_column_label("ЭТАЖ", 72.0))
 	columns.add_child(_make_column_label("РЕЖИМ", 156.0))
-	var build_header := _make_column_label("СБОРКА", 200.0)
+	var build_header := _make_column_label("КОЛОДА / РЕЛИКВИИ", 200.0)
 	build_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(build_header)
 	columns.add_child(_make_column_label("КОГДА", 108.0))
@@ -122,7 +122,7 @@ func _refresh() -> void:
 		if _filter == "daily":
 			empty_text = "ДЕЙЛИ-ЗАБЕГОВ ПОКА НЕТ - НАЧНИ СЕГОДНЯШНИЙ!"
 		elif _filter == "wins":
-			empty_text = "ПОБЕД ПОКА НЕТ - СОБЕРИ БИЛД И ПРОЙДИ ВСЕ 12 ЭТАЖЕЙ!"
+			empty_text = "ПОБЕД ПОКА НЕТ - СОБЕРИ СИЛЬНУЮ КОЛОДУ И ПРОЙДИ ВСЕ 12 ЭТАЖЕЙ!"
 		var empty_label := UiStyle.make_label(empty_text, 19, UiStyle.COLOR_MUTED)
 		empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

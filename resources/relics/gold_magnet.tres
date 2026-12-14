@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"gold_magnet"
 display_name = "Золотой магнит"
-description = "Золото за этаж увеличивается на 25%."
+description = "Награда золотом за пройденный этаж +25%."
 rarity = 1
 effect_type = 1
 effect_value = 25

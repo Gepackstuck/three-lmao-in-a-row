@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"purple_collapse"
+display_name = "Фиолетовый коллапс"
+description = "Группа 5+ фиолетовых: +25 силы, +2 к множителю и убирает 3 случайные фишки. С синей картой в колоде: ещё +15 силы."
+color = 4
+tier = 2
+effect_type = &"remove_random"
+effect_value = 3
+chips_bonus = 25
+mult_bonus = 2
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+synergy_color = 1
+synergy_count = 1
+synergy_chips = 15
+synergy_mult = 0
+icon = ""
+upgrade_id = &""

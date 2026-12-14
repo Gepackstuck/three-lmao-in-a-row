@@ -15,6 +15,7 @@ var _hover := 0.0
 var _mouse_uv := Vector2(0.5, 0.5)
 var _intro := 0.0
 var _intro_delay := 0.0
+var _hovered_inside := false
 
 
 func setup(
@@ -57,12 +58,26 @@ func _process(delta: float) -> void:
 	var inside := rect.has_point(mouse)
 	_hover = move_toward(_hover, 1.0 if inside else 0.0, delta * (9.0 if inside else 6.0))
 	if inside:
+		if not _hovered_inside:
+			_play_hover_sound()
 		var uv := Vector2(
 			clampf((mouse.x - rect.position.x) / maxf(rect.size.x, 1.0), 0.0, 1.0),
 			clampf((mouse.y - rect.position.y) / maxf(rect.size.y, 1.0), 0.0, 1.0)
 		)
 		_mouse_uv = _mouse_uv.lerp(uv, clampf(delta * 12.0, 0.0, 1.0))
+	_hovered_inside = inside
 	_apply()
+
+
+func _play_hover_sound() -> void:
+	if _card == null or not _card.is_inside_tree():
+		return
+	var main := _card.get_tree().root.get_node_or_null("Main")
+	if main == null:
+		return
+	var sfx := main.get_node_or_null("SfxDirector")
+	if sfx != null and sfx.has_method("play_hover"):
+		sfx.play_hover()
 
 
 func _apply() -> void:

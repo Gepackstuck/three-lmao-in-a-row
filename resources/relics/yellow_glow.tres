@@ -6,9 +6,9 @@
 script = ExtResource("1_relic")
 id = &"yellow_glow"
 display_name = "Жёлтое свечение"
-description = "Каждый жёлтый матч даёт ещё +15 чипов."
+description = "Каждый жёлтый матч даёт +20 силы."
 rarity = 1
 effect_type = 9
-effect_value = 15
+effect_value = 20
 color = 3
 icon = ""

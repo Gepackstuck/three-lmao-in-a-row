@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"min_group_four"
 display_name = "Слабые тройки"
-description = "Группы из 3 фишек не дают очков - только 4+."
+description = "Группы из 3 фишек не приносят очков - считаются только группы из 4+."
 effect_type = 9
 effect_value = 4
 color = -1

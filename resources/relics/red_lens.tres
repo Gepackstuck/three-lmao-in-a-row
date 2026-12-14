@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"red_lens"
 display_name = "Красная линза"
-description = "Карты красного цвета срабатывают дважды."
+description = "Красные карты срабатывают дважды за один матч."
 rarity = 3
 effect_type = 4
 effect_value = 0

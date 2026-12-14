@@ -40,11 +40,20 @@ static func base_chips_for(match_group: MatchThreeLogic.MatchGroup) -> int:
 
 func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 	if match_group == null:
-		return {"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0, "banned": false, "blocked": false}
+		return {
+			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
+			"cards": [], "banned": false, "blocked": false,
+		}
 	if banned_color >= 0 and match_group.piece_type == banned_color:
-		return {"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0, "banned": true, "blocked": false}
+		return {
+			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
+			"cards": [], "banned": true, "blocked": false,
+		}
 	if match_group.cells.size() < min_group_size:
-		return {"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0, "banned": false, "blocked": true}
+		return {
+			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
+			"cards": [], "banned": false, "blocked": true,
+		}
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
 	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state)
@@ -52,17 +61,28 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state)
 	total_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type)
 	var card_ids: Array[StringName] = []
+	var cards: Array[Dictionary] = []
 	for card in activations:
 		var contribution := _card_contribution(card, match_group, 1, deck_cards)
-		total_chips += int(contribution["chips"])
-		total_mult += int(contribution["mult"])
+		var card_chips := int(contribution["chips"])
+		var card_mult := int(contribution["mult"])
+		total_chips += card_chips
+		total_mult += card_mult
 		card_ids.append(card.id)
+		cards.append({
+			"card_id": card.id,
+			"name": card.display_name,
+			"color": card.color,
+			"chips": card_chips,
+			"mult": card_mult,
+		})
 	return {
 		"chips": total_chips,
 		"mult": total_mult,
 		"score": total_chips * total_mult,
 		"card_ids": card_ids,
 		"card_count": activations.size(),
+		"cards": cards,
 		"banned": false,
 		"blocked": false,
 	}
@@ -70,7 +90,8 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 
 func resolve_match_group(
 	match_group: MatchThreeLogic.MatchGroup,
-	cascade_step: int = 1
+	cascade_step: int = 1,
+	apply_score: bool = true
 ) -> Array[Dictionary]:
 	var log: Array[Dictionary] = []
 	if match_group == null:
@@ -118,7 +139,7 @@ func resolve_match_group(
 		if card.effect_type != &"none" and card.effect_type != &"score_bonus":
 			_apply_non_score_effect(card, match_group, log)
 	var total_score := total_chips * total_mult
-	if total_score > 0:
+	if apply_score and total_score > 0:
 		_add_score(total_score)
 	log.append({
 		"event": "score_calculated",

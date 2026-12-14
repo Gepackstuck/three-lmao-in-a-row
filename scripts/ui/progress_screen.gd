@@ -2,6 +2,7 @@ class_name ProgressScreen
 extends CanvasLayer
 
 signal closed
+signal collection_requested
 
 var _meta
 var _currency_label: Label
@@ -36,7 +37,7 @@ func _ready() -> void:
 	var title := UiStyle.make_label("ПРОГРЕСС", 34, UiStyle.COLOR_CYAN)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	_currency_label = UiStyle.make_label("МЕТА-ВАЛЮТА: 0", 18, UiStyle.COLOR_YELLOW)
+	_currency_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 18, UiStyle.COLOR_YELLOW)
 	_currency_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_currency_label)
 	box.add_child(UiStyle.make_label("СТАТИСТИКА ЗА ВСЕ ЗАБЕГИ И ДОСТИЖЕНИЯ", 13, UiStyle.COLOR_MUTED))
@@ -54,7 +55,7 @@ func _ready() -> void:
 	_achievements_header = UiStyle.make_label("ДОСТИЖЕНИЯ", 19, UiStyle.COLOR_YELLOW)
 	_achievements_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ach_header_row.add_child(_achievements_header)
-	var hint := UiStyle.make_label("ОТКРЫТЫЕ ДОСТИЖЕНИЯ ДАЮТ ЦЕЛЬ ДЛЯ НОВЫХ ЗАБЕГОВ", 12, UiStyle.COLOR_MUTED)
+	var hint := UiStyle.make_label("ОТКРЫТЫЕ ДОСТИЖЕНИЯ ПОКАЗЫВАЮТ ПРОГРЕСС", 12, UiStyle.COLOR_MUTED)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ach_header_row.add_child(hint)
 	_scroll = ScrollContainer.new()
@@ -78,6 +79,12 @@ func _ready() -> void:
 	footer_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer_row.add_child(footer_label)
+	var collection_button := Button.new()
+	collection_button.text = "КОЛЛЕКЦИЯ КАРТ"
+	collection_button.custom_minimum_size = Vector2(210.0, 0.0)
+	UiStyle.style_secondary_button(collection_button, 18)
+	collection_button.pressed.connect(func() -> void: collection_requested.emit())
+	footer_row.add_child(collection_button)
 	var close_button := Button.new()
 	close_button.text = "ЗАКРЫТЬ (ESC)"
 	close_button.custom_minimum_size = Vector2(190.0, 0.0)
@@ -90,7 +97,7 @@ func show_progress(meta) -> void:
 	if meta == null:
 		return
 	_meta = meta
-	_currency_label.text = "МЕТА-ВАЛЮТА: %d" % int(meta.meta_currency)
+	_currency_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	_rebuild_stats()
 	_rebuild_achievements()
 	visible = true
@@ -112,18 +119,18 @@ func _rebuild_stats() -> void:
 		best_ascension = "A%d" % int(meta.best_ascension_cleared)
 	_add_stat("ЗАБЕГОВ", str(int(meta.runs_played)), UiStyle.COLOR_WHITE)
 	_add_stat("ПОБЕД", str(int(meta.wins)), UiStyle.COLOR_GREEN)
-	_add_stat("ВИНРЕЙТ", "%.0f%%" % win_rate, UiStyle.COLOR_CYAN)
+	_add_stat("ДОЛЯ ПОБЕД", "%.0f%%" % win_rate, UiStyle.COLOR_CYAN)
 	_add_stat("ЛУЧШИЙ ЭТАЖ", "%d / 12" % int(meta.best_floor), UiStyle.COLOR_CYAN)
-	_add_stat("РЕКОРД", UiStyle.format_number(int(meta.best_run_score)), UiStyle.COLOR_YELLOW)
+	_add_stat("ЛУЧШИЙ СЧЁТ", UiStyle.format_number(int(meta.best_run_score)), UiStyle.COLOR_YELLOW)
 	_add_stat("СЕРИЯ ПОБЕД", "%d / %d" % [int(meta.win_streak), int(meta.best_win_streak)], UiStyle.COLOR_GREEN)
-	_add_stat("ДЕЙЛИ-СЕРИЯ", "%d / %d" % [int(meta.daily_streak), int(meta.best_daily_streak)], UiStyle.COLOR_PINK)
+	_add_stat("СЕРИЯ ДЕЙЛИ", "%d / %d" % [int(meta.daily_streak), int(meta.best_daily_streak)], UiStyle.COLOR_PINK)
 	_add_stat("ДЕЙЛИ-ЗАБЕГОВ", str(int(meta.daily_runs_played)), UiStyle.COLOR_PINK)
-	_add_stat("ЛУЧШИЙ ДЕЙЛИ", UiStyle.format_number(int(meta.best_daily_score)), UiStyle.COLOR_YELLOW)
-	_add_stat("ЛУЧШЕЕ ИСПЫТАНИЕ", best_ascension, UiStyle.COLOR_PINK)
+	_add_stat("ЛУЧШИЙ ДЕЙЛИ-ЗАБЕГ", UiStyle.format_number(int(meta.best_daily_score)), UiStyle.COLOR_YELLOW)
+	_add_stat("ЛУЧШАЯ СТАВКА", best_ascension, UiStyle.COLOR_PINK)
 	var upgrade_levels := 0
 	for upgrade_id in ["start_gold", "extra_gravity_charge", "shop_discount"]:
 		upgrade_levels += int(meta.upgrade_level(upgrade_id))
-	_totals_label.text = "ЭТАЖЕЙ ПРОЙДЕНО: %d / ЗОЛОТА СОБРАНО: %s / УЛУЧШЕНИЙ КУПЛЕНО: %d / БОЛЬШАЯ КОЛОДА: %d / РЕЛИКВИЙ ЗА ЗАБЕГ: %d" % [
+	_totals_label.text = "ЭТАЖЕЙ ПРОЙДЕНО: %d / ЗОЛОТА СОБРАНО: %s / УЛУЧШЕНИЙ КУПЛЕНО: %d / МАКС. КОЛОДА: %d / МАКС. РЕЛИКВИЙ: %d" % [
 		int(meta.total_floors_cleared),
 		UiStyle.format_number(int(meta.total_gold)),
 		upgrade_levels,

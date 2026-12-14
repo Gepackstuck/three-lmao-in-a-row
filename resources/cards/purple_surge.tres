@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"purple_surge"
+display_name = "Фиолетовый прилив"
+description = "Группа 4+ фиолетовых: +1 к множителю, возвращает 1 заряд рычага и даёт +1 к множителю за группу 4+ и каждый шаг каскада."
+color = 4
+tier = 1
+effect_type = &"restore_charge"
+effect_value = 1
+chips_bonus = 0
+mult_bonus = 1
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 1
+enhanced_mult = 1
+synergy_color = -1
+synergy_count = 1
+synergy_chips = 0
+synergy_mult = 0
+icon = ""
+upgrade_id = &""

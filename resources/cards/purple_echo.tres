@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"purple_echo"
 display_name = "Фиолетовое эхо"
-description = "4+ фиолетовых: +2 к множителю, +1 заряд рычага. Каскад 2+ даёт ещё +2 к множителю."
+description = "Группа 4+ фиолетовых: +2 к множителю и +1 заряд рычага. На каскаде со 2-го шага: ещё +2 к множителю."
 color = 4
 tier = 1
 effect_type = &"restore_charge"

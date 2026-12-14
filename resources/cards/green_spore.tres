@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_spore"
 display_name = "Зелёная спора"
-description = "Тройка зелёных: +5 чипов, 1 новая фишка и +1 к множителю за каждую зелёную карту в колоде."
+description = "Группа 3+ зелёных: +5 силы, добавляет 1 фишку и даёт +1 к множителю за каждую зелёную карту в колоде."
 color = 2
 tier = 0
 effect_type = &"spawn_pieces"

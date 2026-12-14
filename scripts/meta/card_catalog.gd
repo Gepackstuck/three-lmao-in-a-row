@@ -28,6 +28,18 @@ const CARD_PATHS: Array[String] = [
 	"res://resources/cards/orange_slam.tres",
 	"res://resources/cards/orange_barrel.tres",
 	"res://resources/cards/chromatic_bomb.tres",
+	"res://resources/cards/blue_deluge.tres",
+	"res://resources/cards/green_bloom.tres",
+	"res://resources/cards/red_harvest.tres",
+	"res://resources/cards/yellow_clockwork.tres",
+	"res://resources/cards/purple_collapse.tres",
+	"res://resources/cards/orange_meteor.tres",
+	"res://resources/cards/red_frenzy.tres",
+	"res://resources/cards/yellow_cascade.tres",
+	"res://resources/cards/blue_prism.tres",
+	"res://resources/cards/green_cycle.tres",
+	"res://resources/cards/purple_surge.tres",
+	"res://resources/cards/orange_riot.tres",
 ]
 
 static var _cards_by_id: Dictionary = {}

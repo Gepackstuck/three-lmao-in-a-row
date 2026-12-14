@@ -16,6 +16,10 @@ const RELIC_PATHS: Array[String] = [
 	"res://resources/relics/lucky_coin.tres",
 	"res://resources/relics/haggler.tres",
 	"res://resources/relics/overtime.tres",
+	"res://resources/relics/blue_heart.tres",
+	"res://resources/relics/green_garden.tres",
+	"res://resources/relics/purple_lens.tres",
+	"res://resources/relics/orange_spark.tres",
 ]
 
 const FREE_ROTATIONS_PER_FLOOR := 2

@@ -293,6 +293,55 @@ func test_daily_streak_daily_filter_and_achievements() -> void:
 	_cleanup()
 
 
+func test_deck_and_stake_unlock_progression() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	assert_true(meta.is_deck_unlocked(&"base"))
+	assert_false(meta.is_deck_unlocked(&"red"))
+	assert_true(meta.is_stake_unlocked(&"base", 0))
+	assert_false(meta.is_stake_unlocked(&"base", 1))
+	assert_false(meta.is_stake_unlocked(&"red", 0))
+	var base_win := RunState.new()
+	base_win.deck_id = &"base"
+	base_win.ascension_level = 0
+	base_win.floors_cleared = 12
+	meta.apply_run_result(_result_for_state(base_win, true))
+	assert_true(meta.is_deck_unlocked(&"red"))
+	assert_false(meta.is_deck_unlocked(&"ice"))
+	assert_true(meta.is_stake_unlocked(&"base", 1))
+	assert_false(meta.is_stake_unlocked(&"base", 2))
+	assert_false(meta.is_stake_unlocked(&"red", 1))
+	var red_win := RunState.new()
+	red_win.deck_id = &"red"
+	red_win.ascension_level = 0
+	red_win.floors_cleared = 12
+	meta.apply_run_result(_result_for_state(red_win, true))
+	assert_true(meta.is_deck_unlocked(&"ice"))
+	assert_false(meta.is_deck_unlocked(&"growth"))
+	assert_true(meta.is_stake_unlocked(&"red", 1))
+	var base_hard_win := RunState.new()
+	base_hard_win.deck_id = &"base"
+	base_hard_win.ascension_level = 1
+	base_hard_win.floors_cleared = 12
+	meta.apply_run_result(_result_for_state(base_hard_win, true))
+	assert_true(meta.is_stake_unlocked(&"base", 2))
+	assert_false(meta.is_stake_unlocked(&"base", 3))
+	assert_equal(meta.deck_cleared_level(&"base"), 1)
+	assert_true(meta.unlocked_titles.size() >= 1)
+	assert_true(meta.get_equipped_title().contains("БАЗОВАЯ"))
+	assert_true(meta.meta_currency > 0)
+	meta.free()
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_equal(loaded.deck_cleared_level(&"base"), 1)
+	assert_true(loaded.is_deck_unlocked(&"ice"))
+	assert_true(loaded.unlocked_titles.size() >= 1)
+	assert_true(loaded.get_equipped_title().contains("БАЗОВАЯ"))
+	loaded.free()
+	_cleanup()
+
+
 func test_version_two_migration_adds_leaderboard_fields() -> void:
 	_cleanup()
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -317,5 +366,70 @@ func test_version_two_migration_adds_leaderboard_fields() -> void:
 	assert_equal(meta.best_daily_streak, 0)
 	assert_equal(meta.best_ascension_cleared, -1)
 	assert_equal(meta.get_achievements().size(), 10)
+	meta.free()
+	_cleanup()
+
+
+func test_settings_saved_run_and_collection_stats_persist() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	assert_true(meta.set_setting("screen_shake", 55))
+	assert_equal(meta.get_setting("screen_shake"), 55)
+	meta.store_saved_run({"run_state": {"seed": 5, "floor_number": 2}, "floor": {"floor_number": 2}})
+	assert_true(meta.has_saved_run())
+	var state := RunState.new()
+	state.deck = [&"red_orb", &"red_orb", &"blue_ice"]
+	state.relic_ids = [&"red_lens"]
+	state.gold = 4
+	meta.apply_run_result(RunResult.new(state, false))
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_equal(loaded.get_setting("screen_shake"), 55)
+	assert_true(loaded.has_saved_run())
+	assert_true(loaded.is_card_seen(&"red_orb"))
+	assert_true(loaded.is_card_seen(&"blue_ice"))
+	assert_true(loaded.is_relic_seen(&"red_lens"))
+	assert_equal(loaded.card_usage_count(&"red_orb"), 2)
+	assert_equal(loaded.relic_usage_count(&"red_lens"), 1)
+	assert_false(loaded.is_card_seen(&"yellow_bolt"))
+	loaded.clear_saved_run()
+	assert_false(loaded.has_saved_run())
+	meta.free()
+	loaded.free()
+	_cleanup()
+
+
+func test_legacy_save_backfills_collection_from_leaderboard() -> void:
+	_cleanup()
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({
+		"version": 4,
+		"leaderboard": [{
+			"score": 500,
+			"floors": 2,
+			"victory": false,
+			"ascension": 0,
+			"deck_id": "base",
+			"daily": false,
+			"daily_date": "",
+			"seed": 7,
+			"time": "15.12.26 01:00",
+			"timestamp": 10,
+			"deck": ["red_orb", "blue_ice", "red_orb"],
+			"relics": ["red_lens"],
+		}],
+		"unlocked_cards": ["red_orb"],
+	}))
+	file.close()
+	var meta = _make_meta()
+	meta.load_meta()
+	assert_true(meta.is_card_seen(&"red_orb"))
+	assert_true(meta.is_card_seen(&"blue_ice"))
+	assert_equal(meta.card_usage_count(&"red_orb"), 2)
+	assert_true(meta.is_relic_seen(&"red_lens"))
+	assert_equal(meta.relic_usage_count(&"red_lens"), 1)
+	assert_true(meta.unlocked_cards.has(&"orange_riot"))
+	assert_true(meta.unlocked_cards.has(&"red_frenzy"))
 	meta.free()
 	_cleanup()

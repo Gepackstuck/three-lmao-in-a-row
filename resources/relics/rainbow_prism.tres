@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"rainbow_prism"
 display_name = "Радужная призма"
-description = "Радужный мост активирует эффекты карт колоды дважды."
+description = "Радужный мост запускает эффекты карт колоды дважды."
 rarity = 3
 effect_type = 6
 effect_value = 1

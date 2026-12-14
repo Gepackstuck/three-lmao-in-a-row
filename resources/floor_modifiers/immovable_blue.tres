@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FloorModifier" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/floor_modifier.gd" id="1_modifier"]
+
+[resource]
+script = ExtResource("1_modifier")
+id = &"immovable_blue"
+display_name = "Синий иней"
+description = "Стартовые синие фишки покрыты инеем: +20 очков, когда группа очищает их клетки."
+effect_type = 1
+effect_value = 0
+color = 1
+weight = 0.8
+min_floor = 3

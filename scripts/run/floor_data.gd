@@ -12,6 +12,7 @@ var modifiers: Array[FloorModifier] = []
 var initial_gravity_direction: GravityController.Direction = GravityController.Direction.DOWN
 var target_score: int = 0
 var turn_limit: int = 0
+var boss_name: String = ""
 var reward_options: Array[RewardOffer] = []
 
 
@@ -41,3 +42,99 @@ func get_modifier(effect_type: FloorModifier.EffectType) -> FloorModifier:
 		if modifier.effect_type == effect_type:
 			return modifier
 	return null
+
+
+func to_dict() -> Dictionary:
+	var rows: Array = []
+	for row in layout:
+		var row_values: Array[int] = []
+		for value in row:
+			row_values.append(int(value))
+		rows.append(row_values)
+	var modifier_ids: Array[String] = []
+	for modifier in modifiers:
+		modifier_ids.append(String(modifier.id))
+	var reward_dicts: Array = []
+	for offer in reward_options:
+		reward_dicts.append(offer.to_dict())
+	return {
+		"seed_value": seed_value,
+		"floor_number": floor_number,
+		"floor_type": int(floor_type),
+		"board_width": board_size.x,
+		"board_height": board_size.y,
+		"layout": rows,
+		"modifier_ids": modifier_ids,
+		"initial_gravity_direction": int(initial_gravity_direction),
+		"target_score": target_score,
+		"turn_limit": turn_limit,
+		"boss_name": boss_name,
+		"reward_options": reward_dicts,
+	}
+
+
+static func from_dict(data: Dictionary) -> FloorData:
+	var floor_data := FloorData.new()
+	floor_data.seed_value = int(data.get("seed_value", 0))
+	floor_data.floor_number = maxi(int(data.get("floor_number", 1)), 1)
+	floor_data.floor_type = _floor_type_from_value(int(data.get("floor_type", 0)))
+	floor_data.board_size = Vector2i(
+		maxi(int(data.get("board_width", GridManager.DEFAULT_SIZE.x)), 1),
+		maxi(int(data.get("board_height", GridManager.DEFAULT_SIZE.y)), 1)
+	)
+	floor_data.layout = []
+	var layout_value: Variant = data.get("layout", [])
+	if layout_value is Array:
+		var raw_layout: Array = layout_value
+		for row_value in raw_layout:
+			var row := PackedInt32Array()
+			if row_value is Array:
+				var raw_row: Array = row_value
+				for cell_value in raw_row:
+					row.append(int(cell_value))
+			floor_data.layout.append(row)
+	var modifiers_value: Variant = data.get("modifier_ids", [])
+	if modifiers_value is Array:
+		var raw_modifiers: Array = modifiers_value
+		for modifier_value in raw_modifiers:
+			var modifier := FloorGenerator.modifier_by_id(StringName(str(modifier_value)))
+			if modifier != null:
+				floor_data.modifiers.append(modifier)
+	floor_data.initial_gravity_direction = _gravity_from_value(
+		int(data.get("initial_gravity_direction", 0))
+	)
+	floor_data.target_score = maxi(int(data.get("target_score", 0)), 0)
+	floor_data.turn_limit = maxi(int(data.get("turn_limit", 0)), 0)
+	floor_data.boss_name = str(data.get("boss_name", ""))
+	var rewards_value: Variant = data.get("reward_options", [])
+	if rewards_value is Array:
+		var raw_rewards: Array = rewards_value
+		for reward_value in raw_rewards:
+			if reward_value is Dictionary:
+				var reward_data: Dictionary = reward_value
+				floor_data.reward_options.append(RewardOffer.from_dict(reward_data))
+	return floor_data
+
+
+static func _floor_type_from_value(value: int) -> FloorType:
+	match value:
+		1:
+			return FloorType.ELITE
+		2:
+			return FloorType.BOSS
+		3:
+			return FloorType.SHOP
+		4:
+			return FloorType.EVENT
+	return FloorType.NORMAL
+
+
+static func _gravity_from_value(value: int) -> GravityController.Direction:
+	match posmod(value, 4):
+		1:
+			return GravityController.Direction.RIGHT
+		2:
+			return GravityController.Direction.UP
+		3:
+			return GravityController.Direction.LEFT
+	return GravityController.Direction.DOWN

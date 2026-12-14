@@ -6,9 +6,9 @@
 script = ExtResource("1_relic")
 id = &"iron_ingot"
 display_name = "Железный слиток"
-description = "Каждый матч даёт ещё +15 чипов."
+description = "Каждый матч даёт +20 силы."
 rarity = 2
 effect_type = 10
-effect_value = 15
+effect_value = 20
 color = -1
 icon = ""

@@ -28,13 +28,24 @@ background_mode = 2
 sky = SubResource("Sky_acid")
 ambient_light_source = 2
 ambient_light_color = Color(0.55, 0.42, 0.85, 1)
-ambient_light_energy = 0.55
+ambient_light_energy = 0.58
 tonemap_mode = 0
 glow_enabled = true
-glow_intensity = 0.55
-glow_strength = 0.9
-glow_bloom = 0.1
-glow_hdr_threshold = 0.95
+glow_intensity = 0.4
+glow_strength = 0.85
+glow_bloom = 0.06
+glow_hdr_threshold = 1.05
+glow_blend_mode = 1
+ssao_enabled = true
+ssao_radius = 0.75
+ssao_intensity = 0.8
+ssao_power = 1.6
+ssao_detail = 0.5
+ssao_light_affect = 0.15
+adjustment_enabled = true
+adjustment_brightness = 1.0
+adjustment_contrast = 1.02
+adjustment_saturation = 1.03
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main_script")
@@ -44,8 +55,8 @@ environment = SubResource("Environment_main")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.85, -0.55, 0)
-light_color = Color(1, 0.78, 0.55, 1)
-light_energy = 1.15
+light_color = Color(1, 0.8, 0.58, 1)
+light_energy = 1.08
 shadow_enabled = false
 
 [node name="CameraRig" type="Node3D" parent="."]

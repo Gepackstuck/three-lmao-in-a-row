@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"red_ember"
 display_name = "Красный уголь"
-description = "4+ красных: +2 к множителю и ещё +1 за каждую красную карту в колоде."
+description = "Группа 4+ красных: +2 к множителю и ещё +1 за каждую красную карту в колоде."
 color = 0
 tier = 1
 effect_type = &"none"

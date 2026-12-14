@@ -1,16 +1,139 @@
 class_name FxDirector
 extends CanvasLayer
 
-const PARTICLE_LIFETIME := 0.55
-const MAX_PARTICLES_PER_BURST := 56
+const PARTICLE_LIFETIME := 0.5
+const SPARKLE_LIFETIME := 0.34
+const MAX_PARTICLES_PER_BURST := 34
+const PARTICLE_POOL_START := 24
+const RING_POOL_START := 8
+const LABEL_POOL_START := 8
 
 var _camera: Camera3D
 var _square_texture: ImageTexture
+var _burst_ramp: Gradient
+var _sparkle_ramp: Gradient
+var _particle_pool: Array[CPUParticles2D] = []
+var _active_particles: Array[Dictionary] = []
+var _ring_pool: Array[ShockwaveFx] = []
+var _active_rings: Array[ShockwaveFx] = []
+var _label_pool: Array[Label] = []
+var _intensity := 1.0
+
+
+func set_intensity(value: float) -> void:
+	_intensity = clampf(value, 0.0, 2.0)
 
 
 func _ready() -> void:
 	layer = 2
 	_square_texture = _make_square_texture()
+	_burst_ramp = _make_ramp(
+		PackedFloat32Array([0.0, 0.68, 1.0]),
+		PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 0.0),
+		])
+	)
+	_sparkle_ramp = _make_ramp(
+		PackedFloat32Array([0.0, 0.55, 1.0]),
+		PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 0.9),
+			Color(1.0, 1.0, 1.0, 0.0),
+		])
+	)
+	for pool_index in PARTICLE_POOL_START:
+		_particle_pool.append(_create_particle())
+	for ring_index in RING_POOL_START:
+		_ring_pool.append(_create_ring())
+	for label_index in LABEL_POOL_START:
+		_label_pool.append(_create_float_label())
+	_warmup_particles()
+
+
+func _make_ramp(offsets: PackedFloat32Array, colors: PackedColorArray) -> Gradient:
+	var ramp := Gradient.new()
+	ramp.offsets = offsets
+	ramp.colors = colors
+	return ramp
+
+
+func _process(_delta: float) -> void:
+	if not _active_particles.is_empty():
+		var now := Time.get_ticks_msec()
+		var still_active: Array[Dictionary] = []
+		for entry in _active_particles:
+			var particles_value: Variant = entry.get("node", null)
+			if not particles_value is CPUParticles2D:
+				continue
+			var particles: CPUParticles2D = particles_value
+			if now >= int(entry.get("expires_at", 0)):
+				particles.emitting = false
+				particles.visible = false
+				_particle_pool.append(particles)
+			else:
+				still_active.append(entry)
+		_active_particles = still_active
+	if not _active_rings.is_empty():
+		var still_active_rings: Array[ShockwaveFx] = []
+		for ring in _active_rings:
+			if ring.active:
+				still_active_rings.append(ring)
+			else:
+				ring.stop()
+				_ring_pool.append(ring)
+		_active_rings = still_active_rings
+
+
+func _create_ring() -> ShockwaveFx:
+	var ring := ShockwaveFx.new()
+	add_child(ring)
+	ring.stop()
+	return ring
+
+
+func _create_particle() -> CPUParticles2D:
+	var particles := CPUParticles2D.new()
+	particles.position = Vector2(-1000.0, -1000.0)
+	particles.texture = _square_texture
+	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	particles.emitting = false
+	particles.one_shot = true
+	particles.visible = false
+	add_child(particles)
+	return particles
+
+
+func _acquire_particle() -> CPUParticles2D:
+	var particles: CPUParticles2D
+	if _particle_pool.is_empty():
+		particles = _create_particle()
+	else:
+		particles = _particle_pool.pop_back()
+	particles.visible = true
+	return particles
+
+
+func _launch_particle(particles: CPUParticles2D, lifetime: float) -> void:
+	particles.emitting = true
+	particles.restart()
+	_active_particles.append({
+		"node": particles,
+		"expires_at": Time.get_ticks_msec() + int((lifetime + 0.25) * 1000.0),
+	})
+
+
+func _warmup_particles() -> void:
+	var particles := _create_particle()
+	particles.position = Vector2(-1000.0, -1000.0)
+	particles.visible = true
+	particles.amount = 2
+	particles.lifetime = 0.05
+	particles.explosiveness = 1.0
+	particles.restart()
+	particles.emitting = true
+	get_tree().create_timer(0.2).timeout.connect(particles.queue_free)
 
 
 func bind(camera: Camera3D) -> void:
@@ -20,41 +143,26 @@ func bind(camera: Camera3D) -> void:
 func spawn_burst(world_position: Vector3, color: Color, strength: float = 1.0) -> void:
 	if _camera == null:
 		return
-	var screen_position := _camera.unproject_position(world_position)
-	var particles := CPUParticles2D.new()
-	particles.position = screen_position
-	particles.texture = _square_texture
-	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	particles.emitting = false
-	particles.one_shot = true
-	particles.preprocess = 0.08
+	var particles := _acquire_particle()
+	particles.position = _camera.unproject_position(world_position)
+	particles.preprocess = 0.06
 	particles.explosiveness = 1.0
-	particles.amount = clampi(roundi(22.0 * strength), 10, MAX_PARTICLES_PER_BURST)
+	particles.amount = clampi(roundi(14.0 * strength * _intensity), 1 if _intensity <= 0.05 else 6, MAX_PARTICLES_PER_BURST)
 	particles.lifetime = PARTICLE_LIFETIME
 	particles.direction = Vector2.UP
 	particles.spread = 180.0
-	particles.gravity = Vector2(0.0, 980.0)
-	particles.initial_velocity_min = 260.0
-	particles.initial_velocity_max = 640.0
-	particles.angular_velocity_min = -760.0
-	particles.angular_velocity_max = 760.0
+	particles.gravity = Vector2(0.0, 940.0)
+	particles.initial_velocity_min = 250.0
+	particles.initial_velocity_max = 610.0
+	particles.angular_velocity_min = -720.0
+	particles.angular_velocity_max = 720.0
 	particles.damping_min = 140.0
-	particles.damping_max = 260.0
+	particles.damping_max = 250.0
 	particles.scale_amount_min = 0.75
-	particles.scale_amount_max = 1.55
+	particles.scale_amount_max = 1.5
 	particles.color = color
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.68, 1.0])
-	ramp.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 1.0, 1.0, 0.0),
-	])
-	particles.color_ramp = ramp
-	add_child(particles)
-	particles.emitting = true
-	var cleanup_timer := get_tree().create_timer(PARTICLE_LIFETIME + 0.25)
-	cleanup_timer.timeout.connect(particles.queue_free)
+	particles.color_ramp = _burst_ramp
+	_launch_particle(particles, PARTICLE_LIFETIME)
 
 
 func spawn_sparkle(
@@ -65,54 +173,38 @@ func spawn_sparkle(
 ) -> void:
 	if _camera == null:
 		return
-	var screen_position := _camera.unproject_position(world_position)
-	var particles := CPUParticles2D.new()
-	particles.position = screen_position
-	particles.texture = _square_texture
-	particles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	particles.emitting = false
-	particles.one_shot = true
+	var particles := _acquire_particle()
+	particles.position = _camera.unproject_position(world_position)
 	particles.preprocess = 0.02
 	particles.explosiveness = 0.92
-	particles.amount = clampi(roundi(3.0 * float(count) * strength), 1, 18)
-	particles.lifetime = 0.34
+	particles.amount = clampi(roundi(2.0 * float(count) * strength * _intensity), 1, 12)
+	particles.lifetime = SPARKLE_LIFETIME
 	particles.direction = Vector2.UP
 	particles.spread = 180.0
 	particles.gravity = Vector2(0.0, 240.0)
 	particles.initial_velocity_min = 50.0 * strength
-	particles.initial_velocity_max = 190.0 * strength
-	particles.angular_velocity_min = -420.0
-	particles.angular_velocity_max = 420.0
+	particles.initial_velocity_max = 185.0 * strength
+	particles.angular_velocity_min = -400.0
+	particles.angular_velocity_max = 400.0
 	particles.damping_min = 100.0
 	particles.damping_max = 200.0
 	particles.scale_amount_min = 0.45
 	particles.scale_amount_max = 0.95
 	particles.color = color.lightened(0.35)
-	var ramp := Gradient.new()
-	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	ramp.colors = PackedColorArray([
-		Color(1.0, 1.0, 1.0, 1.0),
-		Color(1.0, 1.0, 1.0, 0.9),
-		Color(1.0, 1.0, 1.0, 0.0),
-	])
-	particles.color_ramp = ramp
-	add_child(particles)
-	particles.emitting = true
-	var cleanup_timer := get_tree().create_timer(0.34 + 0.2)
-	cleanup_timer.timeout.connect(particles.queue_free)
+	particles.color_ramp = _sparkle_ramp
+	_launch_particle(particles, SPARKLE_LIFETIME)
 
 
 func spawn_ring(world_position: Vector3, color: Color, size_scale: float = 1.0, duration: float = 0.32) -> void:
 	if _camera == null:
 		return
-	var ring := ShockwaveFx.new()
-	ring.position = _camera.unproject_position(world_position)
-	ring.color = color
-	ring.start_radius = 10.0 * size_scale
-	ring.end_radius = 92.0 * size_scale
-	ring.duration = duration
-	ring.line_width = 7.0 * size_scale
-	add_child(ring)
+	var ring: ShockwaveFx
+	if _ring_pool.is_empty():
+		ring = _create_ring()
+	else:
+		ring = _ring_pool.pop_back()
+	ring.start(_camera.unproject_position(world_position), color, size_scale, duration)
+	_active_rings.append(ring)
 
 
 func float_text_at_world(
@@ -135,6 +227,26 @@ func float_text_at_world(
 	)
 
 
+func _create_float_label() -> Label:
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.visible = false
+	add_child(label)
+	return label
+
+
+func _release_float_label(label: Label) -> void:
+	if not is_instance_valid(label):
+		return
+	label.visible = false
+	label.modulate = Color.WHITE
+	label.scale = Vector2.ONE
+	label.rotation = 0.0
+	_label_pool.append(label)
+
+
 func float_text_screen(
 	screen_position: Vector2,
 	text: String,
@@ -143,11 +255,14 @@ func float_text_screen(
 	duration: float = 0.9,
 	rise: float = 86.0
 ) -> void:
-	var label := Label.new()
+	var label: Label
+	if _label_pool.is_empty():
+		label = _create_float_label()
+	else:
+		label = _label_pool.pop_back()
 	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.visible = true
+	label.modulate = Color.WHITE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.add_theme_color_override("font_outline_color", Color(0.03, 0.01, 0.06, 1.0))
@@ -155,7 +270,6 @@ func float_text_screen(
 	label.add_theme_constant_override("outline_size", maxi(font_size / 3, 6))
 	label.add_theme_constant_override("shadow_offset_x", 3)
 	label.add_theme_constant_override("shadow_offset_y", 3)
-	add_child(label)
 	label.reset_size()
 	label.pivot_offset = label.size * 0.5
 	label.position = screen_position - label.size * 0.5
@@ -177,18 +291,24 @@ func float_text_screen(
 		.set_delay(duration * 0.65) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_IN)
-	tween.chain().tween_callback(label.queue_free)
+	tween.chain().tween_callback(_release_float_label.bind(label))
 
 
-func show_banner(text: String, color: Color = Color(1.0, 0.93, 0.15, 1.0)) -> void:
+func show_banner(
+	text: String,
+	color: Color = Color(1.0, 0.93, 0.15, 1.0),
+	font_size: int = 40,
+	duration: float = 1.05,
+	rise: float = 36.0
+) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	float_text_screen(
 		Vector2(screen_size.x * 0.5, screen_size.y * 0.3),
 		text,
 		color,
-		40,
-		1.05,
-		36.0
+		font_size,
+		duration,
+		rise
 	)
 
 

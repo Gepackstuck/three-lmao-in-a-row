@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_clockwork"
+display_name = "Жёлтый механизм"
+description = "Группа 4+ жёлтых: +15 силы, +1 к множителю и +1 заряд рычага. С красной картой в колоде: ещё +10 силы."
+color = 3
+tier = 1
+effect_type = &"restore_charge"
+effect_value = 1
+chips_bonus = 15
+mult_bonus = 1
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+synergy_color = 0
+synergy_count = 1
+synergy_chips = 10
+synergy_mult = 0
+icon = ""
+upgrade_id = &""

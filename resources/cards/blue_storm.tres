@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"blue_storm"
 display_name = "Синий шторм"
-description = "5+ синих: +40 чипов, +2 к множителю и заморозка 3 фишек."
+description = "Группа 5+ синих: +40 силы, +2 к множителю и иней на 3 случайные клетки."
 color = 1
 tier = 2
 effect_type = &"freeze_random"

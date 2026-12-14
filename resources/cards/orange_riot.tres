@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"orange_riot"
+display_name = "Оранжевый бунт"
+description = "Группа 4+ оранжевых: +20 силы, убирает 2 случайные фишки. С жёлтой картой в колоде: ещё +15 силы и +1 к множителю."
+color = 5
+tier = 1
+effect_type = &"remove_random"
+effect_value = 2
+chips_bonus = 20
+mult_bonus = 0
+scale_chips = 0
+scale_mult = 0
+cascade_chips = 0
+cascade_mult = 0
+enhanced_mult = 0
+synergy_color = 3
+synergy_count = 1
+synergy_chips = 15
+synergy_mult = 1
+icon = ""
+upgrade_id = &""

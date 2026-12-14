@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="RelicResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/relic_resource.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"green_garden"
+display_name = "Вечный сад"
+description = "Каждый зелёный матч даёт +15 силы."
+rarity = 2
+effect_type = 9
+effect_value = 15
+color = 2
+icon = ""

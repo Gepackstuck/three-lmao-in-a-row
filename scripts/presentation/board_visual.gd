@@ -25,8 +25,11 @@ const HOVER_MARKER_Y := TILE_TOP_Y + 0.06
 const TABLE_ROTATION_DURATION := 0.46
 const SWEEP_OFF_DISTANCE := 5.4
 const SWEEP_OFF_DURATION := 0.34
+const FROZEN_SHELL_SIZE := Vector3(1.04, 1.02, 1.04)
+const FROZEN_LABEL_HEIGHT := 1.34
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
+const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd")
 
 var _grid: GridManager
 var _grid_size: Vector2i = Vector2i.ZERO
@@ -38,7 +41,20 @@ var _status_root: Node3D
 var _status_markers: Dictionary = {}
 var _frozen_material: StandardMaterial3D
 var _blocked_material: StandardMaterial3D
+var _ice_shell_material: StandardMaterial3D
 var _status_mesh: BoxMesh
+var _ice_shell_mesh: BoxMesh
+var _frozen_markers: Array[Dictionary] = []
+var _frozen_anim_time := 0.0
+var _rule_root: Node3D
+var _rule_markers: Array[Node] = []
+var _banned_color := -1
+var _goal_color := -1
+var _goal_target := 0
+var _goal_progress := 0
+var _min_group_size := 3
+var _ban_ring_mesh: TorusMesh
+var _ban_ring_material: StandardMaterial3D
 var _selected_cell: Vector2i = INVALID_CELL
 var _selection_marker: MeshInstance3D
 var _selection_tween: Tween
@@ -56,6 +72,13 @@ var _drag_neighbor: PieceVisual
 var _drag_neighbor_base := Vector3.ZERO
 var _table_yaw := 0.0
 var _table_tween: Tween
+var _preview_from := INVALID_CELL
+var _preview_to := INVALID_CELL
+var _match_preview_cells: Array[Vector2i] = []
+var _spin_active := false
+var _spin_elapsed := 0.0
+var _spin_total_duration := 0.0
+var _spin_entries: Array[Dictionary] = []
 
 @onready var _pieces_root: Node3D = $Pieces
 
@@ -68,6 +91,9 @@ func _ready() -> void:
 	_status_root = Node3D.new()
 	_status_root.name = "StatusMarkers"
 	add_child(_status_root)
+	_rule_root = Node3D.new()
+	_rule_root.name = "RuleMarkers"
+	add_child(_rule_root)
 
 
 func bind(grid: GridManager) -> void:
@@ -98,11 +124,31 @@ func rebuild() -> void:
 
 
 func _process(delta: float) -> void:
-	if _hover_marker == null or not _hover_marker.visible:
+	if _hover_marker != null and _hover_marker.visible:
+		_hover_marker.rotate_y(delta * 1.8)
+		var pulse := 1.0 + sin(float(Time.get_ticks_msec()) * 0.0065) * 0.07
+		_hover_marker.scale = Vector3(pulse, 1.0, pulse)
+	if not _match_preview_cells.is_empty():
+		var outline_pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.008)
+		PieceVisual.set_match_outline_pulse(outline_pulse)
+	if _spin_active:
+		_update_piece_spin(delta)
+	if _frozen_markers.is_empty():
 		return
-	_hover_marker.rotate_y(delta * 1.8)
-	var pulse := 1.0 + sin(float(Time.get_ticks_msec()) * 0.0065) * 0.07
-	_hover_marker.scale = Vector3(pulse, 1.0, pulse)
+	_frozen_anim_time += delta
+	for frozen_marker in _frozen_markers:
+		var shell_value: Variant = frozen_marker.get("shell", null)
+		var label_value: Variant = frozen_marker.get("label", null)
+		var phase := float(frozen_marker.get("phase", 0.0))
+		if shell_value is MeshInstance3D:
+			var shell: MeshInstance3D = shell_value
+			if is_instance_valid(shell):
+				var shell_pulse := 1.0 + sin(_frozen_anim_time * 4.4 + phase) * 0.022
+				shell.scale = Vector3(shell_pulse, shell_pulse, shell_pulse)
+		if label_value is Label3D:
+			var label: Label3D = label_value
+			if is_instance_valid(label):
+				label.position.y = FROZEN_LABEL_HEIGHT + sin(_frozen_anim_time * 3.1 + phase) * 0.045
 
 
 func get_piece_count() -> int:
@@ -140,6 +186,8 @@ func set_hover_cell(cell: Vector2i) -> void:
 	if cell == INVALID_CELL or _grid == null or _drag_cell != INVALID_CELL:
 		return
 	if not _is_valid_cell(cell) or not _piece_nodes.has(cell):
+		return
+	if _grid.is_immovable(cell):
 		return
 	_hover_cell = cell
 	var piece: PieceVisual = _piece_nodes[cell]
@@ -202,11 +250,62 @@ func _create_hover_marker() -> void:
 	add_child(_hover_tile)
 
 
+func show_match_preview(cells: Array[Vector2i]) -> void:
+	clear_match_preview()
+	for cell in cells:
+		if not _piece_nodes.has(cell):
+			continue
+		var piece: PieceVisual = _piece_nodes[cell]
+		if not is_instance_valid(piece):
+			continue
+		piece.set_match_preview(true)
+		_match_preview_cells.append(cell)
+	if not _match_preview_cells.is_empty():
+		PieceVisual.set_match_outline_pulse(0.5)
+
+
+func clear_match_preview() -> void:
+	for cell in _match_preview_cells:
+		if not _piece_nodes.has(cell):
+			continue
+		var piece: PieceVisual = _piece_nodes[cell]
+		if is_instance_valid(piece):
+			piece.set_match_preview(false)
+	_match_preview_cells.clear()
+
+
+func show_swap_preview(first: Vector2i, second: Vector2i) -> void:
+	clear_swap_preview()
+	set_hover_cell(INVALID_CELL)
+	_preview_from = first
+	_preview_to = second
+	_selection_marker.position = cell_to_world(first, _grid_size, SELECTION_MARKER_Y)
+	_selection_marker.visible = true
+	_selection_marker.scale = Vector3(0.92, 1.0, 0.92)
+	_drag_target_marker.position = cell_to_world(second, _grid_size, SELECTION_MARKER_Y)
+	_drag_target_marker.visible = true
+	_drag_target_marker.scale = Vector3(0.92, 1.0, 0.92)
+
+
+func clear_swap_preview() -> void:
+	if _preview_from == INVALID_CELL and _preview_to == INVALID_CELL:
+		return
+	if _selection_tween != null and _selection_tween.is_valid():
+		_selection_tween.kill()
+	_selection_tween = null
+	_selection_marker.visible = false
+	if _drag_cell == INVALID_CELL:
+		_drag_target_marker.visible = false
+	_preview_from = INVALID_CELL
+	_preview_to = INVALID_CELL
+
+
 func begin_drag(cell: Vector2i) -> void:
 	if _grid == null or not _is_valid_cell(cell) or not _piece_nodes.has(cell):
 		return
 	if _grid.is_immovable(cell):
 		return
+	clear_swap_preview()
 	cancel_drag()
 	set_hover_cell(INVALID_CELL)
 	drag_target_changed.emit(INVALID_CELL, INVALID_CELL)
@@ -305,9 +404,25 @@ func update_piece_type(cell: Vector2i, piece_type: int) -> void:
 		_piece_nodes[cell] = _create_piece(piece_type, cell, cell_to_world(cell, _grid_size))
 
 
+func set_floor_visual_state(
+	banned_color: int = -1,
+	min_group_size: int = 3,
+	goal_color: int = -1,
+	goal_target: int = 0,
+	goal_progress: int = 0
+) -> void:
+	_banned_color = banned_color
+	_goal_color = goal_color
+	_goal_target = goal_target
+	_goal_progress = goal_progress
+	_min_group_size = min_group_size
+	_refresh_rule_markers()
+
+
 func refresh_status_markers() -> void:
 	if _status_root == null:
 		return
+	_clear_frozen_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
 		_status_root.remove_child(marker_node)
@@ -316,16 +431,114 @@ func refresh_status_markers() -> void:
 	if _grid == null:
 		return
 	_ensure_status_resources()
-	for cell in _grid.get_immovable_cells():
+	var status_cells: Array[Vector2i] = _grid.get_immovable_cells()
+	status_cells.append_array(_grid.get_frosted_cells())
+	for cell in status_cells:
 		var marker := MeshInstance3D.new()
 		marker.mesh = _status_mesh
-		if _grid.is_frozen(cell):
+		var is_frozen := _grid.is_frozen(cell)
+		if is_frozen:
 			marker.material_override = _frozen_material
 		else:
 			marker.material_override = _blocked_material
 		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
 		_status_root.add_child(marker)
 		_status_markers[cell] = marker
+		if is_frozen:
+			_add_frozen_marker(cell)
+	_refresh_rule_markers()
+
+
+func _refresh_rule_markers() -> void:
+	if _rule_root == null:
+		return
+	for marker in _rule_markers:
+		if is_instance_valid(marker):
+			_rule_root.remove_child(marker)
+			marker.queue_free()
+	_rule_markers.clear()
+	if _grid == null or _banned_color < 0:
+		return
+	_ensure_rule_resources()
+	for y in _grid.height:
+		for x in _grid.width:
+			var cell := Vector2i(x, y)
+			if _grid.get_piece(cell) != _banned_color:
+				continue
+			var ring := MeshInstance3D.new()
+			ring.name = "BanRing"
+			ring.mesh = _ban_ring_mesh
+			ring.material_override = _ban_ring_material
+			ring.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.08)
+			_rule_root.add_child(ring)
+			_rule_markers.append(ring)
+
+
+func _ensure_rule_resources() -> void:
+	if _ban_ring_mesh != null:
+		return
+	_ban_ring_mesh = TorusMesh.new()
+	_ban_ring_mesh.inner_radius = 0.34
+	_ban_ring_mesh.outer_radius = 0.5
+	_ban_ring_mesh.rings = 24
+	_ban_ring_mesh.ring_segments = 6
+	_ban_ring_material = StandardMaterial3D.new()
+	_ban_ring_material.albedo_color = Color(1.0, 0.16, 0.28, 0.95)
+	_ban_ring_material.emission_enabled = true
+	_ban_ring_material.emission = Color(1.0, 0.12, 0.24)
+	_ban_ring_material.emission_energy_multiplier = 1.1
+	_ban_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+func _add_frozen_marker(cell: Vector2i) -> void:
+	var shell := MeshInstance3D.new()
+	shell.name = "FrozenShell"
+	shell.mesh = _ice_shell_mesh
+	shell.material_override = _ice_shell_material
+	shell.position = cell_to_world(cell, _grid_size, PIECE_REST_Y + 0.02)
+	_status_root.add_child(shell)
+	var label := Label3D.new()
+	label.name = "FrozenTurnsLabel"
+	label.text = _frozen_label_text(_grid.get_frozen_turns(cell))
+	label.font_size = 38
+	label.pixel_size = 0.0055
+	label.modulate = Color(0.82, 0.97, 1.0, 1.0)
+	label.outline_modulate = Color(0.02, 0.09, 0.26, 1.0)
+	label.outline_size = 12
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = cell_to_world(cell, _grid_size, FROZEN_LABEL_HEIGHT)
+	_status_root.add_child(label)
+	_frozen_markers.append({
+		"shell": shell,
+		"label": label,
+		"phase": float(cell.x * 1.3 + cell.y * 1.9),
+	})
+
+
+func _clear_frozen_markers() -> void:
+	for frozen_marker in _frozen_markers:
+		var shell_value: Variant = frozen_marker.get("shell", null)
+		if shell_value is MeshInstance3D:
+			var shell: MeshInstance3D = shell_value
+			if is_instance_valid(shell):
+				if shell.get_parent() == _status_root:
+					_status_root.remove_child(shell)
+				shell.queue_free()
+		var label_value: Variant = frozen_marker.get("label", null)
+		if label_value is Label3D:
+			var label: Label3D = label_value
+			if is_instance_valid(label):
+				if label.get_parent() == _status_root:
+					_status_root.remove_child(label)
+				label.queue_free()
+	_frozen_markers.clear()
+
+
+static func _frozen_label_text(turns: int) -> String:
+	if turns >= 100:
+		return "ИНЕЙ"
+	return "ИНЕЙ %d" % maxi(turns, 1)
 
 
 func get_table_yaw() -> float:
@@ -378,17 +591,61 @@ func _animate_table_yaw(target_yaw: float, duration: float) -> Tween:
 	_table_tween.tween_property(self, "rotation:y", target_yaw, duration) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
+	_start_piece_spin(duration)
+	return _table_tween
+
+
+func _start_piece_spin(duration: float) -> void:
+	_spin_entries.clear()
+	_spin_elapsed = 0.0
+	_spin_total_duration = duration
 	for cell_key in _piece_nodes.keys():
-		if not _piece_nodes.has(cell_key):
-			continue
 		var cell: Vector2i = cell_key
 		var piece: PieceVisual = _piece_nodes[cell_key]
 		if piece == null or not is_instance_valid(piece):
 			continue
+		piece.prepare_jelly_spin()
 		var delay := float((cell.x + cell.y) % 4) * 0.012
 		var hop_height := 0.48 + float((cell.x * 3 + cell.y * 5) % 3) * 0.04
-		piece.play_jelly_spin(self, maxf(0.2, duration - delay), delay, hop_height)
-	return _table_tween
+		_spin_entries.append({
+			"piece": piece,
+			"start": cell_to_world(cell, _grid_size),
+			"delay": delay,
+			"hop": hop_height,
+			"finished": false,
+		})
+	_spin_active = not _spin_entries.is_empty()
+
+
+func _update_piece_spin(delta: float) -> void:
+	_spin_elapsed += delta
+	var all_finished := true
+	for entry in _spin_entries:
+		var piece_value: Variant = entry.get("piece", null)
+		if not piece_value is PieceVisual:
+			continue
+		var piece: PieceVisual = piece_value
+		if not is_instance_valid(piece):
+			continue
+		var delay := float(entry.get("delay", 0.0))
+		var entry_duration := maxf(_spin_total_duration - delay, 0.2)
+		var progress := clampf((_spin_elapsed - delay) / entry_duration, 0.0, 1.0)
+		var start_position: Vector3 = entry.get("start", piece.position)
+		if progress >= 1.0:
+			if not bool(entry.get("finished", false)):
+				entry["finished"] = true
+				piece.finish_jelly_spin(start_position, rotation.y)
+		else:
+			all_finished = false
+			piece.apply_jelly_spin_pose(
+				progress,
+				start_position,
+				rotation.y,
+				float(entry.get("hop", 0.48))
+			)
+	if all_finished:
+		_spin_active = false
+		_spin_entries.clear()
 
 
 func animate_sweep_off(cells: Array[Vector2i], direction: GravityController.Direction) -> void:
@@ -422,6 +679,7 @@ func cell_to_world_global(cell: Vector2i, height: float = PIECE_REST_Y) -> Vecto
 
 
 func animate_swap(first: Vector2i, second: Vector2i) -> void:
+	clear_swap_preview()
 	set_hover_cell(INVALID_CELL)
 	if not _piece_nodes.has(first) or not _piece_nodes.has(second):
 		push_error("Cannot animate swap: missing piece at %s or %s." % [first, second])
@@ -624,6 +882,10 @@ func _create_piece(piece_type: int, cell: Vector2i, world_position: Vector3) -> 
 
 func _clear_pieces() -> void:
 	set_hover_cell(INVALID_CELL)
+	clear_swap_preview()
+	clear_match_preview()
+	_spin_active = false
+	_spin_entries.clear()
 	cancel_drag()
 	for node in _piece_nodes.values():
 		var piece: PieceVisual = node
@@ -632,6 +894,7 @@ func _clear_pieces() -> void:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
 	_piece_nodes.clear()
+	_clear_frozen_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
 		if marker_node.get_parent() == _status_root:
@@ -682,11 +945,14 @@ func _build_tiles(size: Vector2i) -> void:
 func _make_tile_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.68
-	material.metallic = 0.0
+	material.roughness = 0.5
+	material.metallic = 0.16
+	material.normal_enabled = true
+	material.normal_texture = SurfaceTextures.normal_map_texture()
+	material.normal_scale = 0.09
 	material.emission_enabled = true
 	material.emission = Color(color.r * 0.5, color.g * 0.32, color.b * 0.85)
-	material.emission_energy_multiplier = 0.3
+	material.emission_energy_multiplier = 0.15
 	return material
 
 
@@ -696,9 +962,25 @@ func _ensure_status_resources() -> void:
 	_status_mesh = BoxMesh.new()
 	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
 	_frozen_material = StandardMaterial3D.new()
-	_frozen_material.albedo_color = Color(0.1, 0.85, 1.0, 0.5)
+	_frozen_material.albedo_color = Color(0.1, 0.85, 1.0, 0.68)
+	_frozen_material.emission_enabled = true
+	_frozen_material.emission = Color(0.2, 0.75, 1.0)
+	_frozen_material.emission_energy_multiplier = 0.8
 	_frozen_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_frozen_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ice_shell_mesh = BoxMesh.new()
+	_ice_shell_mesh.size = FROZEN_SHELL_SIZE
+	_ice_shell_material = StandardMaterial3D.new()
+	_ice_shell_material.albedo_color = Color(0.55, 0.92, 1.0, 0.26)
+	_ice_shell_material.emission_enabled = true
+	_ice_shell_material.emission = Color(0.28, 0.78, 1.0)
+	_ice_shell_material.emission_energy_multiplier = 0.7
+	_ice_shell_material.roughness = 0.08
+	_ice_shell_material.metallic = 0.15
+	_ice_shell_material.rim_enabled = true
+	_ice_shell_material.rim = 0.85
+	_ice_shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ice_shell_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_blocked_material = StandardMaterial3D.new()
 	_blocked_material.albedo_color = Color(1.0, 0.15, 0.3, 0.5)
 	_blocked_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

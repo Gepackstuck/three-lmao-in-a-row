@@ -17,11 +17,11 @@ const UPGRADE_NAMES := {
 	"shop_discount": "Скидка в магазине",
 }
 const UPGRADE_DESCRIPTIONS := {
-	"start_gold": "+10 золота в начале каждого забега за уровень.",
-	"extra_gravity_charge": "+1 к максимуму зарядов рычага за уровень.",
-	"shop_discount": "Цены в магазине ниже на 5% за уровень.",
+	"start_gold": "+10 золота на старте забега за каждый уровень.",
+	"extra_gravity_charge": "+1 к максимуму зарядов рычага за каждый уровень.",
+	"shop_discount": "Цены в магазине ниже на 5% за каждый уровень.",
 }
-const ASCENSION_MAX_LEVEL := 5
+const ASCENSION_MAX_LEVEL := 7
 const UPGRADE_MAX_LEVELS := {
 	"start_gold": 3,
 	"extra_gravity_charge": 2,
@@ -64,7 +64,7 @@ func _ready() -> void:
 	var title := UiStyle.make_label("МАСТЕРСКАЯ", 32, UiStyle.COLOR_YELLOW)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(title)
-	_currency_label = UiStyle.make_label("МЕТА-ВАЛЮТА: 0", 22, UiStyle.COLOR_CYAN)
+	_currency_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 22, UiStyle.COLOR_CYAN)
 	_currency_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(_currency_label)
 	var subtitle := UiStyle.make_label("ПОСТОЯННЫЕ УЛУЧШЕНИЯ НА ВСЕ БУДУЩИЕ ЗАБЕГИ", 14, UiStyle.COLOR_MUTED)
@@ -120,7 +120,7 @@ func show_workshop(meta, muted: bool = false) -> void:
 	_sound_muted = muted
 	if _sound_button != null:
 		_sound_button.text = "ЗВУК: ВЫКЛ" if muted else "ЗВУК: ВКЛ"
-	_currency_label.text = "МЕТА-ВАЛЮТА: %d" % int(meta.meta_currency)
+	_currency_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	for child in _upgrades_box.get_children():
 		_upgrades_box.remove_child(child)
 		child.queue_free()
@@ -130,9 +130,9 @@ func show_workshop(meta, muted: bool = false) -> void:
 	_ascension_is_unlocked = bool(meta.ascension_unlocked())
 	_ascension_value.text = "%d / %d" % [_current_ascension, ASCENSION_MAX_LEVEL]
 	if _ascension_is_unlocked:
-		_ascension_label.text = "ИСПЫТАНИЕ (ASCENSION): +8%% К ЦЕЛИ ЗА УРОВЕНЬ, С 3 УРОВНЯ -1 ХОД. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % int(meta.best_run_score)
+		_ascension_label.text = "СТАВКА ПО УМОЛЧАНИЮ: A%d. ЧЕМ ВЫШЕ СТАВКА, ТЕМ СЛОЖНЕЕ: РАСТЁТ ЦЕЛЬ И ДОБАВЛЯЮТСЯ ШТРАФЫ КОЛОДЫ. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % [_current_ascension, int(meta.best_run_score)]
 	else:
-		_ascension_label.text = "ИСПЫТАНИЕ ЗАКРЫТО: ПОБЕДИ ЗАБЕГ, ЧТОБЫ ОТКРЫТЬ ПОВЫШЕННУЮ СЛОЖНОСТЬ. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % int(meta.best_run_score)
+		_ascension_label.text = "СТАВКИ ОТКРЫВАЮТСЯ ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ СТАВКЕ КОЛОДЫ. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % int(meta.best_run_score)
 	_ascension_minus.disabled = not _ascension_is_unlocked or _current_ascension <= 0
 	_ascension_plus.disabled = not _ascension_is_unlocked or _current_ascension >= ASCENSION_MAX_LEVEL
 	visible = true

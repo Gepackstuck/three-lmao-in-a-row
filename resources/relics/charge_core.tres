@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"charge_core"
 display_name = "Зарядное ядро"
-description = "Максимум зарядов рычага +1 и ещё +1 заряд сейчас."
+description = "Увеличивает максимум зарядов рычага на 1 и сразу даёт +1 заряд."
 rarity = 1
 effect_type = 0
 effect_value = 1

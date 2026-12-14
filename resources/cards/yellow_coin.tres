@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_coin"
 display_name = "Жёлтая монета"
-description = "Тройка жёлтых: +10 чипов и ещё +15 чипов за каждую жёлтую карту в колоде."
+description = "Группа 3+ жёлтых: +10 силы и ещё +15 силы за каждую жёлтую карту в колоде."
 color = 3
 tier = 0
 effect_type = &"none"

@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"red_orb"
 display_name = "Красный шар"
-description = "Тройка красных: +2 к множителю."
+description = "Группа 3+ красных фишек: +2 к множителю."
 color = 0
 tier = 0
 effect_type = &"none"

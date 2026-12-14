@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_spark"
 display_name = "Жёлтая искра"
-description = "Тройка жёлтых: +25 чипов."
+description = "Группа 3+ жёлтых: +25 силы."
 color = 3
 tier = 0
 effect_type = &"none"

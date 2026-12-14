@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"bane_yellow"
 display_name = "Жёлтое табу"
-description = "Жёлтые фишки не дают очков и не активируют карты."
+description = "Жёлтые фишки не приносят очков и не активируют карты."
 effect_type = 7
 effect_value = 0
 color = 3

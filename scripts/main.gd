@@ -2,9 +2,14 @@ class_name Main
 extends Node3D
 
 const RunManagerScript := preload("res://scripts/run/run_manager.gd")
+const LeverVisualScript := preload("res://scripts/presentation/lever_visual_3d.gd")
+const MachineCabinetScript := preload("res://scripts/presentation/machine_cabinet.gd")
 const INVALID_CELL := Vector2i(-1, -1)
 const MAX_CASCADE_STEPS := 128
 const BASE_LEVER_USES_PER_FLOOR := 1
+const UNDO_USES_PER_FLOOR := 2
+const CLEANUP_REMOVE_BASE_PRICE := 12
+const CLEANUP_MERGE_BASE_PRICE := 10
 @export var start_seed: int = -1
 @export var turn_timer_seconds: float = 15.0
 
@@ -22,6 +27,7 @@ const BASE_LEVER_USES_PER_FLOOR := 1
 @onready var _event_screen: EventScreen = $EventScreen
 @onready var _sfx: SfxDirector = $SfxDirector
 @onready var _tutorial_screen: TutorialScreen = $TutorialScreen
+var _music: MusicDirector
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -40,6 +46,8 @@ var _modal_open := false
 var _timer_remaining := 0.0
 var _undo_redo: UndoRedo
 var _can_undo := false
+var _undo_uses_left := 0
+var _hint_cells: Array[Vector2i] = []
 var _shop_offers: Array[RewardOffer] = []
 var _shop_reroll_count := 0
 var _reward_table := RewardTable.new()
@@ -50,6 +58,8 @@ var _floor_min_group_size := 3
 var _lever_uses_left := 0
 var _lever_uses_max := 0
 var _floor_cascade_bonus := 0
+var _floor_start_frozen_count := 0
+var _shop_free_rerolls_left := 0
 var _floor_turn_damage := 0
 var _color_goal_color := -1
 var _color_goal_target := 0
@@ -58,15 +68,58 @@ var _color_goal_rewarded := false
 var _run_manager
 var _meta
 var _workshop_screen: WorkshopScreen
+var _settings_screen: SettingsScreen
 var _main_menu: MainMenuScreen
 var _leaderboard_screen: LeaderboardScreen
 var _progress_screen: ProgressScreen
+var _collection_screen: CollectionScreen
+var _route_screen: RouteScreen
+var _new_run_screen: NewRunScreen
+var _transition_fx: TransitionFx
 var _menu_open := false
 var _preview_active := false
 var _last_drag_trail_ms := 0
+var _turn_combo_hits := 0
+var _turn_combo_colors: Dictionary = {}
+var _pending_route_turns := 0
+var _pending_route_cascade := 0
+var _pending_swap_active := false
+var _pending_swap_from := INVALID_CELL
+var _pending_swap_to := INVALID_CELL
+var _pending_preview: Dictionary = {}
+var _fast_resolving := false
+var _gravity_lever
+
+
+func _setup_input_actions() -> void:
+	_register_action(&"game_confirm", [KEY_SPACE, KEY_ENTER], [JOY_BUTTON_A])
+	_register_action(&"game_cancel", [KEY_ESCAPE], [JOY_BUTTON_B])
+	_register_action(&"game_undo", [KEY_Z], [JOY_BUTTON_Y])
+	_register_action(&"game_hint", [KEY_R], [JOY_BUTTON_LEFT_SHOULDER])
+	_register_action(&"game_lever", [KEY_Q], [JOY_BUTTON_X])
+	_register_action(&"game_tutorial", [KEY_H], [JOY_BUTTON_BACK])
+	_register_action(&"game_workshop", [KEY_M], [])
+	_register_action(&"game_fullscreen", [KEY_F11], [])
+	_register_action(&"game_sound", [KEY_F2], [])
+	_register_action(&"game_menu", [], [JOY_BUTTON_START])
+
+
+func _register_action(action: StringName, keycodes: Array[int], joy_buttons: Array[int]) -> void:
+	if InputMap.has_action(action):
+		InputMap.erase_action(action)
+	InputMap.add_action(action)
+	for keycode in keycodes:
+		var key_event := InputEventKey.new()
+		key_event.physical_keycode = keycode
+		InputMap.action_add_event(action, key_event)
+	for button in joy_buttons:
+		var joy_event := InputEventJoypadButton.new()
+		joy_event.button_index = button
+		InputMap.action_add_event(action, joy_event)
 
 
 func _ready() -> void:
+	_setup_input_actions()
 	_run_manager = get_node("/root/RunManager")
 	_meta = get_node("/root/MetaProgression")
 	_workshop_screen = WorkshopScreen.new()
@@ -76,6 +129,16 @@ func _ready() -> void:
 	_workshop_screen.ascension_changed.connect(_on_workshop_ascension_changed)
 	_workshop_screen.sound_toggled.connect(_on_workshop_sound_toggled)
 	_workshop_screen.closed.connect(_on_workshop_closed)
+	_music = MusicDirector.new()
+	_music.name = "MusicDirector"
+	add_child(_music)
+	_settings_screen = SettingsScreen.new()
+	_settings_screen.name = "SettingsScreen"
+	add_child(_settings_screen)
+	_settings_screen.setting_changed.connect(_on_setting_changed)
+	_settings_screen.sound_toggled.connect(_on_settings_sound_toggled)
+	_settings_screen.fullscreen_toggled.connect(_on_settings_fullscreen_toggled)
+	_settings_screen.closed.connect(_on_settings_closed)
 	_main_menu = MainMenuScreen.new()
 	_main_menu.name = "MainMenuScreen"
 	add_child(_main_menu)
@@ -85,6 +148,31 @@ func _ready() -> void:
 	_progress_screen = ProgressScreen.new()
 	_progress_screen.name = "ProgressScreen"
 	add_child(_progress_screen)
+	_progress_screen.collection_requested.connect(_open_collection)
+	_collection_screen = CollectionScreen.new()
+	_collection_screen.name = "CollectionScreen"
+	add_child(_collection_screen)
+	_collection_screen.closed.connect(_on_collection_closed)
+	_route_screen = RouteScreen.new()
+	_route_screen.name = "RouteScreen"
+	add_child(_route_screen)
+	_new_run_screen = NewRunScreen.new()
+	_new_run_screen.name = "NewRunScreen"
+	add_child(_new_run_screen)
+	_new_run_screen.start_requested.connect(_on_new_run_started)
+	_new_run_screen.daily_requested.connect(_on_new_run_daily_requested)
+	_new_run_screen.back_requested.connect(_on_new_run_back_requested)
+	_transition_fx = TransitionFx.new()
+	_transition_fx.name = "TransitionFx"
+	add_child(_transition_fx)
+	var machine_cabinet: Node3D = MachineCabinetScript.new()
+	machine_cabinet.name = "ArcadeCabinet"
+	add_child(machine_cabinet)
+	_gravity_lever = LeverVisualScript.new()
+	_gravity_lever.name = "GravityLever"
+	_gravity_lever.call("configure", _camera_rig.camera)
+	add_child(_gravity_lever)
+	_gravity_lever.connect("pull_requested", _on_rotate_gravity_requested)
 	_undo_redo = UndoRedo.new()
 	_undo_redo.clear_history()
 	if _world_env != null and _world_env.environment != null and _world_env.environment.sky != null:
@@ -94,6 +182,8 @@ func _ready() -> void:
 	_load_shard_catalog()
 	_fx.bind(_camera_rig.camera)
 	_connect_signals()
+	_apply_settings()
+	_update_music_state()
 	_preview_active = true
 	_menu_open = true
 	_modal_open = true
@@ -136,32 +226,57 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventKey:
+	if event is InputEventMouseButton:
+		var mouse_event: InputEventMouseButton = event
+		if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_RIGHT \
+				and _pending_swap_active:
+			_cancel_pending_swap()
 		return
-	if not event.pressed or event.echo:
+	if not event is InputEventKey and not event is InputEventJoypadButton:
 		return
-	match event.keycode:
-		KEY_Z:
-			_request_undo()
-		KEY_H:
-			if _tutorial_screen.is_open():
-				_tutorial_screen.close()
-			else:
-				_open_tutorial()
-		KEY_F11:
-			_toggle_fullscreen()
-		KEY_M:
-			if _workshop_screen.visible:
-				_on_workshop_closed()
-				_workshop_screen.hide_screen()
-			else:
-				_open_workshop()
-		KEY_ESCAPE:
-			_handle_escape()
-		KEY_F2:
-			_sfx.set_muted(not _sfx.is_muted())
-			_hud.show_message("ЗВУК: ВЫКЛ" if _sfx.is_muted() else "ЗВУК: ВКЛ")
-			_refresh_menu_if_visible()
+	if event.is_action_pressed(&"game_confirm"):
+		if _pending_swap_active:
+			_confirm_pending_swap()
+			return
+		if _is_resolving:
+			_fast_resolving = true
+			return
+	if event.is_action_pressed(&"game_cancel"):
+		_handle_escape()
+		return
+	if event.is_action_pressed(&"game_undo"):
+		_request_undo()
+		return
+	if event.is_action_pressed(&"game_hint"):
+		_on_hint_requested()
+		return
+	if event.is_action_pressed(&"game_lever"):
+		_on_rotate_gravity_requested()
+		return
+	if event.is_action_pressed(&"game_menu"):
+		if _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE and not _menu_open:
+			_open_main_menu()
+		return
+	if event.is_action_pressed(&"game_tutorial"):
+		if _tutorial_screen.is_open():
+			_tutorial_screen.close()
+		else:
+			_open_tutorial()
+		return
+	if event.is_action_pressed(&"game_workshop"):
+		if _workshop_screen.visible:
+			_on_workshop_closed()
+			_workshop_screen.hide_screen()
+		else:
+			_open_workshop()
+		return
+	if event.is_action_pressed(&"game_fullscreen"):
+		_toggle_fullscreen()
+		return
+	if event.is_action_pressed(&"game_sound"):
+		_toggle_sound_mute()
+		_hud.show_message("ЗВУК: ВЫКЛ" if _sfx.is_muted() else "ЗВУК: ВКЛ")
+		_refresh_menu_if_visible()
 
 
 func _connect_signals() -> void:
@@ -178,9 +293,12 @@ func _connect_signals() -> void:
 	_hud.shard_stack_requested.connect(_on_shard_stack_requested)
 	_hud.journal_requested.connect(_open_journal)
 	_hud.undo_requested.connect(_request_undo)
+	_hud.hint_requested.connect(_on_hint_requested)
 	_hud.tutorial_requested.connect(_open_tutorial)
 	_hud.workshop_requested.connect(_open_workshop)
 	_hud.menu_requested.connect(_on_hud_menu_pressed)
+	_hud.confirm_move_requested.connect(_confirm_pending_swap)
+	_hud.cancel_move_requested.connect(_cancel_pending_swap)
 	_death_screen.workshop_requested.connect(_open_workshop)
 	_death_screen.daily_requested.connect(_on_daily_requested)
 	_death_screen.menu_requested.connect(_on_death_menu_requested)
@@ -191,6 +309,7 @@ func _connect_signals() -> void:
 	_main_menu.progress_requested.connect(_open_progress)
 	_main_menu.workshop_requested.connect(_open_workshop)
 	_main_menu.tutorial_requested.connect(_on_menu_tutorial)
+	_main_menu.settings_requested.connect(_open_settings)
 	_main_menu.ascension_changed.connect(_on_menu_ascension_changed)
 	_main_menu.sound_toggled.connect(_on_menu_sound_toggled)
 	_main_menu.quit_requested.connect(_on_menu_quit)
@@ -205,12 +324,37 @@ func _connect_signals() -> void:
 	_board_input.hover_changed.connect(_on_hover_changed)
 	_board_visual.drag_target_changed.connect(_on_drag_target_changed)
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
+	_route_screen.route_chosen.connect(_on_route_chosen)
 	_death_screen.restart_requested.connect(_on_restart_requested)
 	_journal_screen.closed.connect(_on_journal_closed)
 	_shop_screen.buy_requested.connect(_on_shop_buy_requested)
 	_shop_screen.reroll_requested.connect(_on_shop_reroll_requested)
 	_shop_screen.continue_requested.connect(_on_shop_continue_requested)
+	_shop_screen.card_remove_requested.connect(_on_shop_card_remove_requested)
+	_shop_screen.card_merge_requested.connect(_on_shop_card_merge_requested)
 	_event_screen.event_choice.connect(_on_event_choice)
+
+
+func _toggle_sound_mute() -> void:
+	_sfx.set_muted(not _sfx.is_muted())
+	if _music != null:
+		_music.set_muted(_sfx.is_muted())
+
+
+func _update_music_state() -> void:
+	if _music == null:
+		return
+	if _menu_open or _death_screen == null or _death_screen.visible or _floor_data == null:
+		_music.set_state("menu")
+		return
+	if _floor_data.floor_type == FloorData.FloorType.BOSS:
+		_music.set_state("boss")
+		return
+	if _run_manager != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE \
+			and _run_manager.get_turn_limit() - _run_manager.get_turns_used() <= 1:
+		_music.set_state("tension")
+		return
+	_music.set_state("floor")
 
 
 func _toggle_fullscreen() -> void:
@@ -219,6 +363,265 @@ func _toggle_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	else:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _pack_grid_state(state: Dictionary) -> Dictionary:
+	var rows: Array = []
+	var raw_rows_value: Variant = state.get("rows", [])
+	if raw_rows_value is Array:
+		var raw_rows: Array = raw_rows_value
+		for row_value in raw_rows:
+			if row_value is PackedInt32Array:
+				var packed_row: PackedInt32Array = row_value
+				var row_values: Array[int] = []
+				for value in packed_row:
+					row_values.append(int(value))
+				rows.append(row_values)
+			elif row_value is Array:
+				var plain_row: Array = row_value
+				var row_values: Array[int] = []
+				for value in plain_row:
+					row_values.append(int(value))
+				rows.append(row_values)
+	var frozen: Array = _pack_status_cells(state.get("frozen", {}))
+	var blocked: Array = _pack_status_cells(state.get("blocked", {}))
+	return {"rows": rows, "frozen": frozen, "blocked": blocked}
+
+
+func _pack_status_cells(raw: Variant) -> Array:
+	var cells: Array = []
+	if raw is Dictionary:
+		var status_cells: Dictionary = raw
+		for cell_key in status_cells.keys():
+			if cell_key is Vector2i:
+				var cell: Vector2i = cell_key
+				cells.append([cell.x, cell.y, int(status_cells[cell_key])])
+	return cells
+
+
+func _unpack_grid_state(saved: Dictionary) -> Dictionary:
+	var rows: Array[PackedInt32Array] = []
+	var raw_rows_value: Variant = saved.get("rows", [])
+	if raw_rows_value is Array:
+		var raw_rows: Array = raw_rows_value
+		for row_value in raw_rows:
+			var packed_row := PackedInt32Array()
+			if row_value is Array:
+				var raw_row: Array = row_value
+				for value in raw_row:
+					packed_row.append(int(value))
+			rows.append(packed_row)
+	var frozen: Dictionary = _unpack_status_cells(saved.get("frozen", []))
+	var blocked: Dictionary = _unpack_status_cells(saved.get("blocked", []))
+	return {"rows": rows, "frozen": frozen, "blocked": blocked}
+
+
+func _unpack_status_cells(raw: Variant) -> Dictionary:
+	var cells: Dictionary = {}
+	if raw is Array:
+		var raw_cells: Array = raw
+		for entry_value in raw_cells:
+			if not entry_value is Array:
+				continue
+			var entry: Array = entry_value
+			if entry.size() < 3:
+				continue
+			var cell := Vector2i(int(entry[0]), int(entry[1]))
+			cells[cell] = maxi(int(entry[2]), 1)
+	return cells
+
+
+func _shop_offers_to_dicts(offers: Array[RewardOffer]) -> Array:
+	var result: Array = []
+	for offer in offers:
+		if offer != null:
+			result.append(offer.to_dict())
+	return result
+
+
+func _shop_offers_from_variant(raw: Variant) -> Array[RewardOffer]:
+	var result: Array[RewardOffer] = []
+	if raw is Array:
+		var raw_offers: Array = raw
+		for entry in raw_offers:
+			if entry is Dictionary:
+				var offer_data: Dictionary = entry
+				result.append(RewardOffer.from_dict(offer_data))
+	return result
+
+
+func _has_saved_run() -> bool:
+	return _meta != null and bool(_meta.has_saved_run())
+
+
+func _clear_saved_run() -> void:
+	if _meta != null and bool(_meta.has_saved_run()):
+		_meta.clear_saved_run()
+
+
+func _save_active_run() -> void:
+	if _preview_active or _menu_open or _meta == null or _run_manager == null:
+		return
+	if _run_state == null or _floor_data == null or _grid == null or _gravity == null:
+		return
+	if _run_manager.get_phase() == RunManagerScript.RunPhase.RUN_OVER:
+		return
+	var data: Dictionary = _run_manager.capture_snapshot()
+	if data.is_empty():
+		return
+	data["grid"] = _pack_grid_state(_grid.capture_state())
+	data["gravity_dir"] = int(_gravity.current_dir)
+	data["gravity_charges"] = _gravity.charges
+	data["gravity_max"] = _gravity.max_charges
+	data["lever_uses_left"] = _lever_uses_left
+	data["lever_uses_max"] = _lever_uses_max
+	data["floor_cascade_bonus"] = _floor_cascade_bonus
+	data["floor_banned_color"] = _floor_banned_color
+	data["floor_min_group_size"] = _floor_min_group_size
+	data["floor_start_frozen_count"] = _floor_start_frozen_count
+	data["floor_turn_damage"] = _floor_turn_damage
+	data["color_goal_color"] = _color_goal_color
+	data["color_goal_target"] = _color_goal_target
+	data["color_goal_progress"] = _color_goal_progress
+	data["color_goal_rewarded"] = _color_goal_rewarded
+	data["pending_route_turns"] = _pending_route_turns
+	data["pending_route_cascade"] = _pending_route_cascade
+	data["undo_uses_left"] = _undo_uses_left
+	data["table_yaw"] = _board_visual.get_table_yaw()
+	if _shards != null:
+		data["shards"] = _shards.snapshot_state()
+	data["shop_offers"] = _shop_offers_to_dicts(_shop_offers)
+	data["shop_reroll_count"] = _shop_reroll_count
+	data["shop_free_rerolls_left"] = _shop_free_rerolls_left
+	_meta.store_saved_run(data)
+
+
+func _on_menu_continue() -> void:
+	if not _has_active_run() and _has_saved_run():
+		if _load_saved_run():
+			_sfx.play(&"swap")
+			return
+	_dismiss_main_menu()
+	_modal_open = false
+	_update_input_state()
+	_sfx.play(&"swap")
+	if _run_manager.get_run_state() != null:
+		if _floor_data != null and _floor_data.floor_number == 1 and not bool(_meta.tutorial_seen):
+			_open_tutorial()
+
+
+func _load_saved_run() -> bool:
+	if _meta == null or not _has_saved_run():
+		return false
+	var data: Dictionary = _meta.get_saved_run()
+	if not _run_manager.restore_saved_run(data):
+		return false
+	_preview_active = false
+	_menu_open = false
+	_modal_open = false
+	_cancel_pending_swap(false)
+	_run_state = _run_manager.get_run_state()
+	_floor_data = _run_manager.get_current_floor()
+	if _run_state == null or _floor_data == null:
+		return false
+	_close_all_modals_silent()
+	_mutations = DeckMutationManager.new()
+	_mutations.configure(_meta.get_discovered_mutations(), _meta.get_mutation_observations())
+	_mutations.recompute_from_ids(_run_state.deck)
+	_event_rng = EventRNG.new(_run_state.run_seed, _floor_data.floor_number)
+	_logic = MatchThreeLogic.new(_event_rng.get_rng())
+	_grid = _floor_data.create_grid()
+	var grid_value: Variant = data.get("grid", {})
+	if grid_value is Dictionary:
+		var grid_state: Dictionary = grid_value
+		_grid.restore_state(_unpack_grid_state(grid_state))
+	_floor_cascade_bonus = int(data.get("floor_cascade_bonus", 0))
+	_floor_banned_color = int(data.get("floor_banned_color", -1))
+	_floor_min_group_size = int(data.get("floor_min_group_size", MatchThreeLogic.MIN_MATCH_LENGTH))
+	_floor_start_frozen_count = int(data.get("floor_start_frozen_count", 0))
+	_floor_turn_damage = int(data.get("floor_turn_damage", 0))
+	_color_goal_color = int(data.get("color_goal_color", -1))
+	_color_goal_target = int(data.get("color_goal_target", 0))
+	_color_goal_progress = int(data.get("color_goal_progress", 0))
+	_color_goal_rewarded = bool(data.get("color_goal_rewarded", false))
+	_pending_route_turns = int(data.get("pending_route_turns", 0))
+	_pending_route_cascade = int(data.get("pending_route_cascade", 0))
+	_lever_uses_max = int(data.get("lever_uses_max", BASE_LEVER_USES_PER_FLOOR))
+	_lever_uses_left = clampi(int(data.get("lever_uses_left", _lever_uses_max)), 0, _lever_uses_max)
+	_gravity = GravityController.new(maxi(_run_state.max_gravity_charges, 1))
+	_gravity.force_direction(_direction_from_value(int(data.get("gravity_dir", 0))))
+	_gravity.max_charges = maxi(int(data.get("gravity_max", _run_state.max_gravity_charges)), 1)
+	_gravity.charges = clampi(int(data.get("gravity_charges", _run_state.gravity_charges)), 0, _gravity.max_charges)
+	_shards = RuleShardManager.new(_grid, _gravity, _run_state, _event_rng)
+	for shard_id in _run_state.shard_ids:
+		if _shard_catalog.has(shard_id):
+			var shard: RuleShardResource = _shard_catalog[shard_id]
+			_shards.add_shard(shard)
+	var shards_value: Variant = data.get("shards", {})
+	if shards_value is Dictionary:
+		var shard_data: Dictionary = shards_value
+		_shards.restore_state(shard_data)
+	_side_effects = SideEffectManager.new(
+		_grid,
+		_gravity,
+		_run_state,
+		_event_rng,
+		Callable(self, "_on_manager_score"),
+		_mutations
+	)
+	_deck = DeckManager.new(
+		_grid,
+		_gravity,
+		_run_state,
+		_event_rng,
+		Callable(self, "_on_manager_score"),
+		_mutations
+	)
+	_deck.banned_color = _floor_banned_color
+	_deck.min_group_size = _floor_min_group_size
+	_board_visual.bind(_grid)
+	_board_visual.set_floor_visual_state(
+		_floor_banned_color,
+		_floor_min_group_size,
+		_color_goal_color,
+		_color_goal_target,
+		_color_goal_progress
+	)
+	_board_visual.set_table_yaw(float(data.get("table_yaw", BoardVisual.table_yaw_for_gravity(_gravity.current_dir))))
+	_board_visual.refresh_status_markers()
+	_board_input.configure(_camera_rig.camera, Vector2i(_grid.width, _grid.height), _board_visual)
+	_board_input.cancel_pointer()
+	_selected_cell = INVALID_CELL
+	_is_resolving = false
+	_gravity.set_resolving(false)
+	_can_undo = false
+	_undo_uses_left = clampi(int(data.get("undo_uses_left", UNDO_USES_PER_FLOOR)), 0, UNDO_USES_PER_FLOOR)
+	_undo_redo.clear_history()
+	_hud.update_undo_enabled(false, _undo_uses_left)
+	_shop_offers = _shop_offers_from_variant(data.get("shop_offers", []))
+	_shop_reroll_count = maxi(int(data.get("shop_reroll_count", 0)), 0)
+	_shop_free_rerolls_left = maxi(int(data.get("shop_free_rerolls_left", 0)), 0)
+	_refresh_all_hud()
+	_hud.reset_score_numbers()
+	if _hud != null:
+		_hud.visible = true
+	_update_music_state()
+	if _run_manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
+		_modal_open = true
+		if _run_manager.is_reward_chosen():
+			if _shop_offers.is_empty() and not data.has("shop_offers"):
+				_shop_offers = _generate_shop_offers(_shop_reroll_count)
+			_update_input_state()
+			_refresh_shop_screen()
+		else:
+			_update_input_state()
+			_show_reward_screen()
+	else:
+		_modal_open = false
+		_update_input_state()
+		if _floor_data.floor_number == 1 and not bool(_meta.tutorial_seen):
+			_open_tutorial()
+	return true
 
 
 func _start_new_run(seed_override: int = -1, is_daily: bool = false, daily_date: String = "") -> void:
@@ -231,6 +634,7 @@ func _start_new_run(seed_override: int = -1, is_daily: bool = false, daily_date:
 
 
 func _on_run_started(state: RunState) -> void:
+	_cancel_pending_swap(false)
 	_run_state = state
 	_mutations = DeckMutationManager.new()
 	_mutations.configure(_meta.get_discovered_mutations(), _meta.get_mutation_observations())
@@ -245,6 +649,7 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	var floor_free_rotation := false
 	var lever_blocked := false
 	_floor_cascade_bonus = 0
+	_floor_start_frozen_count = 0
 	_floor_turn_damage = 0
 	_floor_banned_color = -1
 	_floor_min_group_size = MatchThreeLogic.MIN_MATCH_LENGTH
@@ -265,6 +670,10 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 				_apply_immovable_floor_color(modifier.color)
 			FloorModifier.EffectType.TURN_DAMAGE:
 				_floor_turn_damage = maxi(modifier.effect_value, 1)
+			FloorModifier.EffectType.START_FROZEN:
+				_floor_start_frozen_count += maxi(modifier.effect_value, 1)
+	if _floor_start_frozen_count > 0:
+		_apply_start_frozen_cells(_floor_start_frozen_count)
 	var has_free_rotation := RelicEffects.has_free_rotation(_run_state) or floor_free_rotation
 	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0)
 	_lever_uses_left = _lever_uses_max
@@ -272,6 +681,25 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	if has_free_rotation:
 		free_rotations = maxi(RelicEffects.free_rotations_per_floor(_run_state), _lever_uses_max)
 	_run_state.free_rotations_remaining = free_rotations
+
+
+func _apply_start_frozen_cells(count: int) -> void:
+	if _grid == null or _event_rng == null or count <= 0:
+		return
+	var candidates: Array[Vector2i] = []
+	for y in _grid.height:
+		for x in _grid.width:
+			var cell := Vector2i(x, y)
+			if _grid.is_empty(cell) or _grid.is_immovable(cell):
+				continue
+			candidates.append(cell)
+	var frozen := 0
+	while frozen < count and not candidates.is_empty():
+		var pick := _event_rng.pick_index(candidates.size())
+		var cell := candidates[pick]
+		candidates.remove_at(pick)
+		if _grid.freeze_cell(cell, 2):
+			frozen += 1
 
 
 func _apply_immovable_floor_color(color: int) -> void:
@@ -297,12 +725,23 @@ func _update_color_goal_progress(matches: Array[MatchThreeLogic.MatchGroup]) -> 
 	if _color_goal_progress >= _color_goal_target:
 		_color_goal_rewarded = true
 		_run_manager.add_score(60)
+		if _sfx != null:
+			_sfx.play_goal()
 		_fx.show_banner("ЦЕЛЬ ВЫПОЛНЕНА! +60", Color(0.66, 0.96, 0.7, 1.0))
 		_hud.show_message("ЦВЕТОВАЯ ЦЕЛЬ ВЫПОЛНЕНА: +60 ОЧКОВ")
+	if _board_visual != null:
+		_board_visual.set_floor_visual_state(
+			_floor_banned_color,
+			_floor_min_group_size,
+			_color_goal_color,
+			_color_goal_target,
+			_color_goal_progress
+		)
 	_refresh_floor_rules_hud()
 
 
 func _on_floor_started(data: FloorData) -> void:
+	_cancel_pending_swap(false)
 	_floor_data = data
 	_run_state = _run_manager.get_run_state()
 	if _run_state == null:
@@ -313,6 +752,9 @@ func _on_floor_started(data: FloorData) -> void:
 	_logic = MatchThreeLogic.new(_event_rng.get_rng())
 	_grid = data.create_grid()
 	_apply_floor_modifiers(data)
+	if _pending_route_cascade > 0:
+		_floor_cascade_bonus += _pending_route_cascade
+		_pending_route_cascade = 0
 	_gravity = GravityController.new(maxi(_run_state.max_gravity_charges, 1))
 	_gravity.force_direction(data.initial_gravity_direction)
 	_gravity.charges = _run_state.gravity_charges
@@ -343,6 +785,13 @@ func _on_floor_started(data: FloorData) -> void:
 	if PuzzleStateValidator.is_soft_locked(_grid):
 		_ensure_playable_board()
 	_board_visual.bind(_grid)
+	_board_visual.set_floor_visual_state(
+		_floor_banned_color,
+		_floor_min_group_size,
+		_color_goal_color,
+		_color_goal_target,
+		_color_goal_progress
+	)
 	_board_visual.set_table_rotation_for_gravity(data.initial_gravity_direction)
 	_board_visual.refresh_status_markers()
 	_board_input.configure(_camera_rig.camera, Vector2i(_grid.width, _grid.height), _board_visual)
@@ -353,19 +802,30 @@ func _on_floor_started(data: FloorData) -> void:
 	_modal_open = false
 	_timer_remaining = turn_timer_seconds
 	_can_undo = false
+	_undo_uses_left = UNDO_USES_PER_FLOOR
+	_hint_cells.clear()
 	_undo_redo.clear_history()
-	_hud.update_undo_enabled(false)
+	_hud.update_undo_enabled(false, _undo_uses_left)
 	_gravity.set_resolving(false)
 	_refresh_all_hud()
+	_hud.reset_score_numbers()
 	_hud.update_timer(_timer_remaining, true)
-	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state)
+	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state) + _pending_route_turns
+	_pending_route_turns = 0
 	if extra_moves > 0:
 		_run_manager.grant_extra_turns(extra_moves)
-	_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
-	_sfx.play(&"match")
+	_play_transition_wipe(Color(1.0, 0.84, 0.42, 1.0), 0.26, 0.32)
+	if data.floor_type == FloorData.FloorType.BOSS and not data.boss_name.is_empty():
+		_fx.show_banner("БОСС: %s" % data.boss_name, Color(1.0, 0.52, 0.84, 1.0))
+	else:
+		_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
+	if data.has_modifier(FloorModifier.EffectType.IMMOVABLE_COLOR):
+		_hud.show_message("ИНЕЙ: КЛЕТКИ С ИНЕЕМ ДАЮТ +20 ОЧКОВ, КОГДА ГРУППА ИХ ОЧИЩАЕТ", 2.8)
+	_sfx.play_floor_start(data.floor_type == FloorData.FloorType.BOSS)
 	if data.floor_number == 1 and not bool(_meta.tutorial_seen) and not _menu_open:
 		_open_tutorial()
 	_update_input_state()
+	_save_active_run()
 
 
 func _on_floor_cleared(floor_number: int) -> void:
@@ -375,22 +835,25 @@ func _on_floor_cleared(floor_number: int) -> void:
 		var gold_gain := RelicEffects.boosted_gold(_run_state, 10 + floor_number * 2)
 		_run_state.add_gold(gold_gain)
 	_refresh_all_hud()
-	_sfx.play(&"reward")
+	_sfx.play_floor_clear()
+	_save_active_run()
 	call_deferred("_show_reward_screen")
 
 
 func _show_reward_screen() -> void:
 	if _run_manager.get_phase() != RunManagerScript.RunPhase.REWARD_PICK or _floor_data == null:
 		return
+	_cancel_pending_swap(false)
 	_modal_open = true
 	_clear_selection()
 	_update_input_state()
 	var deck_ids: Array[StringName] = []
 	if _run_state != null:
 		deck_ids = _run_state.deck
+	_play_transition_wipe(Color(1.0, 0.8, 0.42, 1.0), 0.24, 0.3)
 	_reward_screen.show_offers(
 		_floor_data.reward_options,
-		"ЭТАЖ %d ПРОЙДЕН - ВЫБЕРИ НАГРАДУ" % _floor_data.floor_number,
+		"ЭТАЖ %d ПРОЙДЕН: ВЫБЕРИ НАГРАДУ" % _floor_data.floor_number,
 		deck_ids
 	)
 
@@ -407,13 +870,144 @@ func _on_reward_chosen(index: int) -> void:
 		_mutations.recompute_from_ids(_run_state.deck)
 		_sync_gravity_from_state()
 	_refresh_all_hud()
-	_sfx.play(&"reward")
+	_sfx.play_card_pick()
 	_open_shop()
+
+
+func _build_shop_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	for offer in _shop_offers:
+		var price := _discounted_shop_price(offer)
+		entries.append(_build_shop_offer_entry(offer, price))
+	return entries
+
+
+func _on_intermission_buy_requested(offer_index: int) -> void:
+	if _run_state == null or _floor_data == null:
+		return
+	if offer_index < 0 or offer_index >= _shop_offers.size():
+		return
+	var offer := _shop_offers[offer_index]
+	var price := _discounted_shop_price(offer)
+	if not _run_state.spend_gold(price):
+		_refresh_intermission_shop()
+		return
+	if not _run_manager.apply_reward(offer):
+		_run_state.add_gold(price)
+		_refresh_intermission_shop()
+		return
+	_shop_offers.remove_at(offer_index)
+	_run_state = _run_manager.get_run_state()
+	if _run_state != null:
+		_mutations.recompute_from_ids(_run_state.deck)
+		_sync_gravity_from_state()
+	_refresh_all_hud()
+	_refresh_intermission_shop()
+	_save_active_run()
+	_sfx.play_cash()
+
+
+func _on_intermission_reroll_requested() -> void:
+	if _run_state == null or _floor_data == null:
+		return
+	if not _run_state.spend_gold(ShopScreen.REROLL_COST):
+		_refresh_intermission_shop()
+		return
+	_shop_reroll_count += 1
+	_shop_offers = _generate_shop_offers(_shop_reroll_count)
+	_refresh_all_hud()
+	_refresh_intermission_shop()
+	_save_active_run()
+	_sfx.play_reroll()
+
+
+func _refresh_intermission_shop() -> void:
+	if _run_state == null:
+		return
+	_reward_screen.update_shop(
+		_build_shop_entries(),
+		_run_state.gold,
+		_run_state.gold >= ShopScreen.REROLL_COST,
+		_build_deck_summary_text(),
+		ShopScreen.REROLL_COST
+	)
+
+
+func _on_intermission_continue_requested() -> void:
+	if _run_manager.get_phase() != RunManagerScript.RunPhase.REWARD_PICK:
+		return
+	if _run_state == null or _floor_data == null:
+		return
+	_reward_screen.hide_screen()
+	_open_route_screen()
+
+
+func _open_route_screen() -> void:
+	var options: Array[RouteOption] = _run_manager.get_route_options()
+	if options.is_empty():
+		_modal_open = false
+		_run_manager.advance_floor()
+		return
+	_modal_open = true
+	_clear_selection()
+	_update_input_state()
+	var act := (_floor_data.floor_number - 1) / 4 + 1
+	_play_transition_wipe(Color(0.45, 0.8, 1.0, 1.0), 0.24, 0.28)
+	_route_screen.show_options(
+		options,
+		act,
+		_floor_data.floor_number,
+		_run_manager.max_floors
+	)
+
+
+func _on_route_chosen(option: RouteOption) -> void:
+	if option == null or _run_manager.get_phase() != RunManagerScript.RunPhase.REWARD_PICK:
+		return
+	_route_screen.hide_screen()
+	if option.kind == RouteOption.Kind.SKIP:
+		_apply_route_tag(option)
+	_modal_open = false
+	_run_manager.advance_through_route(option)
+	_sfx.play(&"lever")
+
+
+func _apply_route_tag(option: RouteOption) -> void:
+	if _run_state == null:
+		return
+	match option.tag_id:
+		RouteOption.TAG_GOLD:
+			_run_state.add_gold(option.value)
+			_hud.show_message("ПОЛУЧЕНО +%d ЗОЛОТА" % option.value)
+		RouteOption.TAG_TURN:
+			_pending_route_turns += option.value
+			_hud.show_message("СЛЕДУЮЩИЙ ЭТАЖ: +%d ХОД" % option.value)
+		RouteOption.TAG_UPGRADE:
+			var upgraded := false
+			for card_index in _run_state.deck.size():
+				var card_id := _run_state.deck[card_index]
+				var upgraded_id := RewardTable.upgraded_card_id(card_id)
+				if upgraded_id == &"":
+					continue
+				_run_state.deck[card_index] = upgraded_id
+				upgraded = true
+				_mutations.recompute_from_ids(_run_state.deck)
+				_hud.show_message("КАРТА УЛУЧШЕНА")
+				break
+			if not upgraded:
+				_run_state.add_gold(30)
+				_hud.show_message("ВСЕ КАРТЫ УЖЕ УЛУЧШЕНЫ - +30 ЗОЛОТА")
+		RouteOption.TAG_CASCADE:
+			_pending_route_cascade += option.value
+			_hud.show_message("КАСКАД СО 2-ГО ШАГА ДАЁТ +%d ЗАРЯД" % option.value)
+	_fx.show_banner("ПРОПУСК: %s" % option.tag_title, Color(0.66, 0.96, 0.7, 1.0))
+	_refresh_all_hud()
 
 
 func _on_run_ended(result: RunResult) -> void:
 	if result == null:
 		return
+	_cancel_pending_swap(false)
 	if _mutations != null:
 		result.discovered_mutations = _mutations.discovered_mutations.duplicate()
 		result.mutation_observations = _mutations.discovery_counts.duplicate(true)
@@ -422,8 +1016,12 @@ func _on_run_ended(result: RunResult) -> void:
 	_journal_screen.hide_screen()
 	_shop_screen.hide_screen()
 	_event_screen.hide_screen()
+	if _route_screen != null:
+		_route_screen.hide_screen()
 	_tutorial_screen.hide_screen()
 	_workshop_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 	_modal_open = true
 	_can_undo = false
 	_is_resolving = false
@@ -431,10 +1029,12 @@ func _on_run_ended(result: RunResult) -> void:
 	_run_state = null
 	_preview_active = false
 	_menu_open = false
+	_clear_saved_run()
 	_board_input.set_enabled(false)
 	_hud.update_undo_enabled(false)
 	_death_screen.show_result(result)
-	_sfx.play(&"damage")
+	_update_music_state()
+	_sfx.play_run_end(result.victory)
 
 
 func _has_active_run() -> bool:
@@ -442,12 +1042,24 @@ func _has_active_run() -> bool:
 
 
 func _handle_escape() -> void:
+	if _board_visual != null and _board_visual.is_dragging():
+		_on_drag_cancelled()
+		return
+	if not _hint_cells.is_empty():
+		_clear_hint_preview()
+		return
+	if _pending_swap_active:
+		_cancel_pending_swap()
+		return
 	if _tutorial_screen.is_open():
 		_tutorial_screen.close()
 		return
 	if _leaderboard_screen.visible:
 		_leaderboard_screen.hide_screen()
 		_on_leaderboard_closed()
+		return
+	if _collection_screen != null and _collection_screen.visible:
+		_on_collection_closed()
 		return
 	if _progress_screen.visible:
 		_progress_screen.hide_screen()
@@ -456,6 +1068,13 @@ func _handle_escape() -> void:
 	if _workshop_screen.visible:
 		_on_workshop_closed()
 		_workshop_screen.hide_screen()
+		return
+	if _settings_screen != null and _settings_screen.visible:
+		_on_settings_closed()
+		_settings_screen.hide_screen()
+		return
+	if _new_run_screen != null and _new_run_screen.visible:
+		_on_new_run_back_requested()
 		return
 	if _main_menu.visible:
 		return
@@ -479,13 +1098,23 @@ func _dismiss_main_menu() -> void:
 		_progress_screen.hide_screen()
 	if _workshop_screen != null:
 		_workshop_screen.hide_screen()
+	if _settings_screen != null:
+		_settings_screen.hide_screen()
+	if _collection_screen != null:
+		_collection_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 	if _hud != null:
 		_hud.visible = true
+	_update_music_state()
 
 
 func _open_main_menu() -> void:
 	if _main_menu == null or _meta == null or _is_resolving:
 		return
+	_cancel_pending_swap(false)
+	if _board_visual != null and _board_visual.is_dragging():
+		_board_visual.cancel_drag()
 	_menu_open = true
 	_modal_open = true
 	_clear_selection()
@@ -497,37 +1126,101 @@ func _open_main_menu() -> void:
 		_progress_screen.hide_screen()
 	if _workshop_screen != null:
 		_workshop_screen.hide_screen()
+	if _settings_screen != null:
+		_settings_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 	if _hud != null:
 		_hud.visible = false
-	_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run())
+	_update_music_state()
+	_play_transition_wipe(Color(0.05, 0.04, 0.12, 1.0), 0.28, 0.5)
+	_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run() or _has_saved_run())
 	_update_input_state()
 
 
 func _refresh_menu_if_visible() -> void:
 	if _main_menu != null and _main_menu.visible:
-		_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run())
+		_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run() or _has_saved_run())
 
 
 func _on_menu_new_run() -> void:
-	_dismiss_main_menu()
-	_modal_open = false
-	_start_new_run()
-	_sfx.play(&"swap")
-
-
-func _on_menu_continue() -> void:
-	_dismiss_main_menu()
-	_modal_open = false
+	if _new_run_screen == null or _meta == null:
+		return
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_menu_open = true
+	_modal_open = true
+	_new_run_screen.show_setup(_meta, int(_meta.ascension_level))
 	_update_input_state()
+
+
+func _on_new_run_back_requested() -> void:
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
+	if _main_menu != null:
+		_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run() or _has_saved_run())
+	_menu_open = true
+	_modal_open = true
+	_update_input_state()
+
+
+func _on_new_run_daily_requested() -> void:
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_menu_open = false
+	_preview_active = false
+	_modal_open = false
+	_clear_saved_run()
+	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
+	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
+
+
+func _on_new_run_started(config: Dictionary) -> void:
+	_play_transition_wipe(Color(0.58, 0.86, 1.0, 1.0), 0.3, 0.4)
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_menu_open = false
+	_preview_active = false
+	_modal_open = false
+	var loadout: Dictionary = _meta.get_starting_loadout()
+	var cards_value: Variant = config.get("cards", [])
+	if cards_value is Array:
+		var cards: Array = cards_value
+		var deck_ids: Array[StringName] = []
+		for card_value in cards:
+			var card_id := StringName(str(card_value))
+			if card_id != &"":
+				deck_ids.append(card_id)
+		if not deck_ids.is_empty():
+			loadout["deck"] = deck_ids
+	var deck_id_text := str(config.get("deck_id", "base"))
+	loadout["deck_id"] = StringName(deck_id_text) if not deck_id_text.is_empty() else &"base"
+	loadout["ascension"] = clampi(
+		int(config.get("ascension", 0)),
+		0,
+		RunSetupCatalog.max_stake_level()
+	)
+	if _meta != null and bool(_meta.ascension_unlocked()):
+		_meta.set_ascension_level(int(loadout["ascension"]))
+	loadout["is_daily"] = bool(config.get("is_daily", false))
+	loadout["daily_date"] = str(config.get("daily_date", ""))
+	loadout["endless"] = bool(config.get("endless", false))
+	var seed_value := int(config.get("seed", -1))
+	if seed_value < 0 and start_seed >= 0:
+		seed_value = start_seed
+	_clear_saved_run()
+	_run_manager.start_run(seed_value, loadout)
 	_sfx.play(&"swap")
-	if _run_manager.get_run_state() != null:
-		if _floor_data != null and _floor_data.floor_number == 1 and not bool(_meta.tutorial_seen):
-			_open_tutorial()
 
 
 func _on_menu_daily() -> void:
 	_dismiss_main_menu()
 	_modal_open = false
+	_clear_saved_run()
 	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
 	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
 	_sfx.play(&"swap")
@@ -547,12 +1240,17 @@ func _on_menu_ascension_changed(level: int) -> void:
 
 
 func _on_menu_sound_toggled() -> void:
-	_sfx.set_muted(not _sfx.is_muted())
+	_toggle_sound_mute()
 	_refresh_menu_if_visible()
 
 
 func _on_menu_quit() -> void:
 	get_tree().quit()
+
+
+func _play_transition_wipe(color: Color, duration: float = 0.26, peak_alpha: float = 0.35) -> void:
+	if _transition_fx != null:
+		_transition_fx.play_wipe(color, duration, peak_alpha)
 
 
 func _on_hud_menu_pressed() -> void:
@@ -600,21 +1298,39 @@ func _on_progress_closed() -> void:
 	_update_input_state()
 
 
+func _open_collection() -> void:
+	if _collection_screen == null or _meta == null:
+		return
+	_collection_screen.show_collection(_meta)
+
+
+func _on_collection_closed() -> void:
+	_collection_screen.hide_screen()
+	_modal_open = _main_menu.visible or _death_screen.visible or _progress_screen.visible
+	_update_input_state()
+
+
 func _on_restart_requested() -> void:
 	_death_screen.hide_screen()
 	_workshop_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 	_menu_open = false
 	_preview_active = false
 	_modal_open = false
+	_clear_saved_run()
 	_start_new_run()
 
 
 func _on_daily_requested() -> void:
 	_death_screen.hide_screen()
 	_workshop_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 	_menu_open = false
 	_preview_active = false
 	_modal_open = false
+	_clear_saved_run()
 	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
 	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
 
@@ -644,7 +1360,7 @@ func _on_workshop_buy_requested(upgrade_id: String) -> void:
 	if _meta == null:
 		return
 	if _meta.buy_upgrade(upgrade_id):
-		_sfx.play(&"reward")
+		_sfx.play_cash()
 	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
 	_refresh_menu_if_visible()
 
@@ -659,9 +1375,67 @@ func _on_workshop_ascension_changed(level: int) -> void:
 
 
 func _on_workshop_sound_toggled() -> void:
-	_sfx.set_muted(not _sfx.is_muted())
+	_toggle_sound_mute()
 	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
 	_refresh_menu_if_visible()
+
+
+func _apply_settings() -> void:
+	if _meta == null:
+		return
+	if _sfx != null:
+		_sfx.set_volumes(int(_meta.get_setting("master_volume")), int(_meta.get_setting("sfx_volume")))
+	if _music != null:
+		_music.set_volumes(
+			int(_meta.get_setting("master_volume")),
+			int(_meta.get_setting("music_volume"))
+		)
+	if _camera_rig != null:
+		_camera_rig.set_shake_scale(float(_meta.get_setting("screen_shake")) / 100.0)
+	var fx_scale := float(_meta.get_setting("fx_intensity")) / 100.0
+	if _screen_fx != null:
+		_screen_fx.set_intensity(fx_scale)
+	if _fx != null:
+		_fx.set_intensity(fx_scale)
+
+
+func _open_settings() -> void:
+	if _is_resolving or _settings_screen == null or _meta == null:
+		return
+	if _modal_open and not _death_screen.visible and not _main_menu.visible and not _settings_screen.visible:
+		return
+	_modal_open = true
+	_clear_selection()
+	_settings_screen.show_settings(_meta, _sfx.is_muted())
+	_update_input_state()
+
+
+func _on_settings_closed() -> void:
+	_settings_screen.hide_screen()
+	if _main_menu.visible:
+		_modal_open = true
+		_refresh_menu_if_visible()
+	elif not _death_screen.visible:
+		_modal_open = false
+	_update_input_state()
+
+
+func _on_setting_changed(key: String, value: int) -> void:
+	if _meta == null:
+		return
+	if _meta.set_setting(key, value):
+		_apply_settings()
+
+
+func _on_settings_sound_toggled() -> void:
+	_toggle_sound_mute()
+	_settings_screen.show_settings(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
+
+
+func _on_settings_fullscreen_toggled() -> void:
+	_toggle_fullscreen()
+	_settings_screen.show_settings(_meta, _sfx.is_muted())
 
 
 func _on_shards_granted(shard_ids: Array[StringName]) -> void:
@@ -695,9 +1469,18 @@ func _on_hover_changed(cell: Vector2i) -> void:
 	if _board_visual == null:
 		return
 	if cell == INVALID_CELL or not _can_player_act() or _grid == null \
-			or _grid.is_empty(cell) or _grid.is_immovable(cell):
+			or _grid.is_empty(cell):
 		_board_visual.set_hover_cell(INVALID_CELL)
+		_hud.hide_status_info()
 		return
+	if _grid.is_immovable(cell):
+		_board_visual.set_hover_cell(INVALID_CELL)
+		_hud.hide_status_info()
+		return
+	if _grid.is_frozen(cell):
+		_hud.show_status_info(_frozen_hint_text(cell), Color(0.55, 0.9, 1.0, 1.0))
+	else:
+		_hud.hide_status_info()
 	if _board_visual.get_hover_cell() == cell:
 		return
 	_board_visual.set_hover_cell(cell)
@@ -709,7 +1492,12 @@ func _on_hover_changed(cell: Vector2i) -> void:
 func _on_drag_started(cell: Vector2i) -> void:
 	if not _can_player_act():
 		return
+	_clear_hint_preview()
+	if _pending_swap_active:
+		_cancel_pending_swap(false)
+	_hud.hide_status_info()
 	_hud.hide_score_preview()
+	_board_visual.clear_match_preview()
 	_board_visual.begin_drag(cell)
 	if not _board_visual.is_dragging():
 		return
@@ -744,8 +1532,9 @@ func _on_drag_moved(world_position: Vector3) -> void:
 func _on_drag_cancelled() -> void:
 	_hud.hide_score_preview()
 	if _board_visual != null:
+		_board_visual.clear_match_preview()
 		var was_dragging := _board_visual.is_dragging()
-		_board_visual.end_drag(true)
+		_board_visual.cancel_drag()
 		if was_dragging and _can_player_act():
 			_sfx.play(&"invalid")
 
@@ -753,6 +1542,8 @@ func _on_drag_cancelled() -> void:
 func _on_drag_target_changed(from_cell: Vector2i, target_cell: Vector2i) -> void:
 	if not _can_player_act() or not _is_valid_swap(from_cell, target_cell):
 		_hud.hide_score_preview()
+		if _board_visual != null:
+			_board_visual.clear_match_preview()
 		return
 	if target_cell != INVALID_CELL and _grid != null and not _grid.is_empty(target_cell):
 		_sfx.play(&"slot")
@@ -765,48 +1556,77 @@ func _on_drag_target_changed(from_cell: Vector2i, target_cell: Vector2i) -> void
 	var preview := _preview_swap_score(from_cell, target_cell)
 	if preview.is_empty():
 		_hud.hide_score_preview()
+		if _board_visual != null:
+			_board_visual.clear_match_preview()
 		return
-	_hud.show_score_preview(
-		int(preview["chips"]),
-		int(preview["mult"]),
-		int(preview["score"]),
-		int(preview["card_count"]),
-		int(preview["match_count"])
-	)
+	_hud.show_score_preview(int(preview["score"]))
+	if _board_visual != null:
+		_board_visual.show_match_preview(_preview_match_cells(preview))
 
 
 func _preview_swap_score(from_cell: Vector2i, target_cell: Vector2i) -> Dictionary:
-	if _grid == null or _deck == null:
+	if _grid == null:
 		return {}
 	var probe := _grid.copy()
 	probe.swap(from_cell, target_cell)
 	var matches := MatchThreeLogic.find_matches(probe)
 	if matches.is_empty():
 		return {}
-	var total_chips := 0
-	var total_mult := 0
 	var total_score := 0
-	var total_cards := 0
+	var groups: Array[Dictionary] = []
+	var matched_cells: Array[Vector2i] = []
 	for match_group in matches:
-		var preview := _deck.preview_match_group(match_group)
-		total_chips += int(preview["chips"])
-		total_mult = maxi(total_mult, int(preview["mult"]))
-		total_score += int(preview["score"])
-		total_cards += int(preview["card_count"])
+		matched_cells.append_array(match_group.cells)
+		var banned := _floor_banned_color >= 0 and match_group.piece_type == _floor_banned_color
+		var blocked := match_group.cells.size() < _floor_min_group_size
+		var group_score := 0
+		if not banned and not blocked:
+			group_score = DeckManager.base_chips_for(match_group)
+		total_score += group_score
+		groups.append({
+			"color": match_group.piece_type,
+			"color_name": RewardScreen._color_name(match_group.piece_type),
+			"cells": match_group.cells.size(),
+			"score": group_score,
+			"banned": banned,
+			"blocked": blocked,
+		})
+	var current_score: int = _run_manager.get_floor_score() if _run_manager != null else 0
+	var target_score: int = _run_manager.get_target_score() if _run_manager != null else 0
 	return {
-		"chips": total_chips,
-		"mult": total_mult,
 		"score": total_score,
-		"card_count": total_cards,
-		"match_count": matches.size(),
+		"groups": groups,
+		"matched_cells": matched_cells,
+		"current_score": current_score,
+		"target_score": target_score,
+		"total_after": current_score + total_score,
 	}
+
+
+func _preview_match_cells(preview: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var cells_value: Variant = preview.get("matched_cells", [])
+	if cells_value is Array:
+		var raw_cells: Array = cells_value
+		for cell_value in raw_cells:
+			if cell_value is Vector2i:
+				var cell: Vector2i = cell_value
+				cells.append(cell)
+	return cells
 
 
 func _on_cell_clicked(cell: Vector2i) -> void:
 	_hud.hide_score_preview()
+	_clear_hint_preview()
+	if _board_visual != null:
+		_board_visual.clear_match_preview()
+	if _pending_swap_active:
+		_cancel_pending_swap()
 	if _board_visual.is_dragging():
-		_board_visual.end_drag(true)
-	if not _can_player_act() or _grid.is_empty(cell) or _grid.is_immovable(cell):
+		_board_visual.cancel_drag()
+	if not _can_player_act() or _grid == null or _grid.is_empty(cell):
+		return
+	if _grid.is_immovable(cell):
 		return
 	if _selected_cell == INVALID_CELL:
 		_select_cell(cell)
@@ -815,23 +1635,117 @@ func _on_cell_clicked(cell: Vector2i) -> void:
 	elif _are_adjacent(_selected_cell, cell):
 		var from := _selected_cell
 		_clear_selection()
-		_attempt_swap(from, cell)
+		_try_begin_swap_preview(from, cell)
 	else:
 		_select_cell(cell)
 
 
 func _on_swap_requested(from: Vector2i, to: Vector2i) -> void:
 	_hud.hide_score_preview()
+	_clear_hint_preview()
+	_board_visual.clear_match_preview()
 	if not _can_player_act():
 		_board_visual.cancel_drag()
 		return
+	if _pending_swap_active:
+		_cancel_pending_swap(false)
 	if not _is_valid_swap(from, to):
-		_board_visual.end_drag(true)
+		_board_visual.cancel_drag()
 		return
 	_clear_selection()
 	if _board_visual.is_dragging():
-		_board_visual.end_drag(false)
+		_board_visual.cancel_drag()
+	_try_begin_swap_preview(from, to)
+
+
+func _try_begin_swap_preview(from: Vector2i, to: Vector2i) -> void:
+	if not _can_player_act() or not _is_valid_swap(from, to):
+		return
+	var preview := _preview_swap_score(from, to)
+	if preview.is_empty() or int(preview.get("score", 0)) <= 0:
+		_attempt_swap(from, to)
+		return
+	_begin_swap_preview(from, to, preview)
+
+
+func _begin_swap_preview(from: Vector2i, to: Vector2i, preview: Dictionary) -> void:
+	_clear_hint_preview()
+	_pending_swap_active = true
+	_pending_swap_from = from
+	_pending_swap_to = to
+	_pending_preview = preview
+	_hud.hide_score_preview()
+	_hud.hide_status_info()
+	_board_visual.show_swap_preview(from, to)
+	_board_visual.show_match_preview(_preview_match_cells(preview))
+	_hud.show_aim_preview(preview)
+	_camera_rig.set_aim_mode(true)
+	_hud.show_status_info("ХОД ГОТОВ: ПОДТВЕРДИ ИЛИ ОТМЕНИ", Color(1.0, 0.81, 0.46, 1.0))
+	_sfx.play(&"slot")
+	var target_color := PieceVisual.color_for(_grid.get_piece(to))
+	_fx.spawn_sparkle(
+		_board_visual.cell_to_world_global(to) + Vector3.UP * 0.25,
+		target_color,
+		3
+	)
+
+
+func _cancel_pending_swap(play_sound: bool = true) -> void:
+	if not _pending_swap_active:
+		return
+	_pending_swap_active = false
+	_pending_swap_from = INVALID_CELL
+	_pending_swap_to = INVALID_CELL
+	_pending_preview = {}
+	if _board_visual != null:
+		_board_visual.clear_swap_preview()
+		_board_visual.clear_match_preview()
+	if _hud != null:
+		_hud.hide_aim_preview()
+		_hud.hide_status_info()
+		_hud.hide_score_preview()
+	_camera_rig.set_aim_mode(false)
+	if play_sound:
+		_sfx.play(&"invalid")
+
+
+func _confirm_pending_swap() -> void:
+	if not _pending_swap_active or not _can_player_act():
+		return
+	var from := _pending_swap_from
+	var to := _pending_swap_to
+	_pending_swap_active = false
+	_pending_swap_from = INVALID_CELL
+	_pending_swap_to = INVALID_CELL
+	_pending_preview = {}
+	if _board_visual != null:
+		_board_visual.clear_swap_preview()
+		_board_visual.clear_match_preview()
+	if _hud != null:
+		_hud.hide_aim_preview()
+		_hud.hide_status_info()
+	_camera_rig.set_aim_mode(false)
 	_attempt_swap(from, to)
+
+
+func _frozen_hint_text(cell: Vector2i) -> String:
+	if _grid == null:
+		return ""
+	var turns := _grid.get_frozen_turns(cell)
+	if turns >= 100:
+		return "ИНЕЙ: +20 ОЧКОВ, КОГДА ГРУППА ОЧИЩАЕТ ЭТУ КЛЕТКУ"
+	return "ИНЕЙ: +20 ОЧКОВ ПРИ СБОРЕ / ДЕЙСТВУЕТ ХОДОВ: %d" % maxi(turns, 1)
+
+
+func _show_frozen_feedback(cell: Vector2i) -> void:
+	if _grid == null or not _grid.is_frozen(cell):
+		return
+	var world := _board_visual.cell_to_world_global(cell)
+	_fx.float_text_at_world(world + Vector3.UP * 1.05, "ИНЕЙ +20", Color(0.62, 0.94, 1.0, 1.0), 24, 0.7, 48.0)
+	_fx.spawn_ring(world + Vector3.UP * 0.08, Color(0.55, 0.92, 1.0, 1.0), 0.85, 0.26)
+	_sfx.play(&"freeze")
+	_hud.show_message(_frozen_hint_text(cell), 1.6)
+	_hud.show_status_info(_frozen_hint_text(cell), Color(0.55, 0.9, 1.0, 1.0))
 
 
 func _is_valid_swap(from: Vector2i, to: Vector2i) -> bool:
@@ -853,6 +1767,7 @@ func _attempt_swap(from: Vector2i, to: Vector2i) -> void:
 		return
 	if not _is_valid_swap(from, to):
 		return
+	_reset_turn_combo()
 	var before_snapshot := _capture_undo_snapshot()
 	var from_color := _grid.get_piece(from)
 	var to_color := _grid.get_piece(to)
@@ -895,9 +1810,11 @@ func _play_swap_fx(from: Vector2i, to: Vector2i, from_type: int, to_type: int) -
 func _on_rotate_gravity_requested() -> void:
 	if not _can_player_act():
 		return
+	_clear_hint_preview()
 	var state: RunState = _run_manager.get_run_state()
 	if _lever_uses_left <= 0:
 		return
+	_reset_turn_combo()
 	var before_snapshot := _capture_undo_snapshot()
 	var before_direction := _gravity.current_dir
 	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
@@ -947,6 +1864,7 @@ func _finish_turn_effects(before_snapshot: Dictionary) -> void:
 		if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
 			_push_undo(before_snapshot)
 	_set_resolving(false)
+	_save_active_run()
 
 
 func _handle_floor_failure() -> void:
@@ -969,16 +1887,37 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 		if matches.is_empty():
 			break
 		cascade_depth += 1
+		var step_colors: Dictionary = {}
+		for match_group in matches:
+			step_colors[match_group.piece_type] = true
+			_turn_combo_colors[match_group.piece_type] = true
+		_turn_combo_hits += matches.size()
+		var distinct_colors := _turn_combo_colors.size()
+		var multi_color_step := step_colors.size() >= 2
+		var frozen_cleared := 0
+		for match_group in matches:
+			for cell in match_group.cells:
+				if _grid.is_frozen(cell) and _grid.get_piece(cell) == match_group.piece_type:
+					frozen_cleared += 1
 		_update_color_goal_progress(matches)
 		var cleared_cells := MatchThreeLogic.clear_matches(_grid, matches)
 		if cleared_cells.is_empty():
 			break
 		_play_match_clear_fx(matches, cascade_depth)
-		_sfx.play(&"match" if cascade_depth == 1 else &"combo")
+		_sfx.play_match(_turn_combo_hits, distinct_colors, matches[0].piece_type, cascade_depth)
+		_play_combo_fx(
+			matches,
+			cascade_depth,
+			distinct_colors,
+			multi_color_step,
+			matches.size(),
+			step_colors.size()
+		)
 		var pre_effect_rows := _grid.to_rows()
+		var group_entries: Array[Dictionary] = []
 		for match_group in matches:
-			var group_logs := _deck.resolve_match_group(match_group, cascade_depth)
-			_play_card_logs_fx(group_logs, match_group)
+			var group_logs := _deck.resolve_match_group(match_group, cascade_depth, false)
+			group_entries.append({"logs": group_logs, "match_group": match_group})
 		_run_state = _run_manager.get_run_state()
 		var diff := _diff_grid_since(pre_effect_rows)
 		_apply_visual_diff(diff)
@@ -988,6 +1927,38 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 		var all_cleared := cleared_cells.duplicate()
 		all_cleared.append_array(extra_cleared)
 		await _board_visual.animate_clear(all_cleared)
+		for group_entry in group_entries:
+			var logs_value: Variant = group_entry.get("logs", [])
+			var match_value: Variant = group_entry.get("match_group", null)
+			if logs_value is Array and match_value is MatchThreeLogic.MatchGroup:
+				var logs: Array = logs_value
+				var typed_logs: Array[Dictionary] = []
+				for log_entry in logs:
+					if log_entry is Dictionary:
+						var typed_log: Dictionary = log_entry
+						typed_logs.append(typed_log)
+				var match_group: MatchThreeLogic.MatchGroup = match_value
+				await _animate_group_score_logs(typed_logs, match_group, cascade_depth)
+		var combo_bonus := _combo_score_bonus(matches.size(), step_colors.size())
+		var ice_bonus_value := 20
+		if _run_state != null:
+			ice_bonus_value += _run_state.ice_break_bonus_extra
+		var frozen_bonus := frozen_cleared * ice_bonus_value
+		if combo_bonus > 0:
+			_run_manager.add_score(combo_bonus)
+		if cascade_depth >= 2 and _run_state != null and _run_state.cascade_score_bonus > 0:
+			_run_manager.add_score(_run_state.cascade_score_bonus)
+		if frozen_bonus > 0:
+			_run_manager.add_score(frozen_bonus)
+			_fx.float_text_at_world(
+				Vector3(0.0, 1.55, 0.0),
+				"ИНЕЙ +%d" % frozen_bonus,
+				Color(0.62, 0.94, 1.0, 1.0),
+				24,
+				0.85,
+				58.0
+			)
+		_run_state = _run_manager.get_run_state()
 		var pre_spawned: Array[Vector2i] = diff["spawned_cells"]
 		if not pre_spawned.is_empty():
 			await _board_visual.animate_spawn(pre_spawned, _grid)
@@ -1062,7 +2033,7 @@ func _apply_cascade_bonuses(cascade_depth: int) -> void:
 	if _run_state == null:
 		return
 	var relic_bonus := RelicEffects.cascade_charge_bonus(_run_state)
-	var total_bonus := relic_bonus + _floor_cascade_bonus
+	var total_bonus := relic_bonus + _floor_cascade_bonus + _run_state.cascade_charge_perk
 	if total_bonus <= 0:
 		return
 	var granted := _run_state.add_gravity_charges(total_bonus)
@@ -1076,9 +2047,6 @@ func _apply_cascade_bonuses(cascade_depth: int) -> void:
 			0.8,
 			60.0
 		)
-	if cascade_depth >= 3:
-		_fx.show_banner("КАСКАД x%d" % cascade_depth, Color(1.0, 0.3, 0.95, 1.0))
-
 
 func _apply_side_effects_for_matches(matches: Array[MatchThreeLogic.MatchGroup]) -> void:
 	if _side_effects == null or _run_state == null:
@@ -1219,6 +2187,128 @@ func _play_side_effect_result_fx(result: SideEffectResult) -> void:
 		_sfx.play(&"clear")
 
 
+func _animate_group_score_logs(
+	logs: Array[Dictionary],
+	match_group: MatchThreeLogic.MatchGroup,
+	cascade_depth: int
+) -> void:
+	if logs.is_empty():
+		return
+	var score_data: Dictionary = {}
+	for entry in logs:
+		if str(entry.get("event", "")) == "score_calculated":
+			score_data = entry
+	if score_data.is_empty():
+		return
+	var center := Vector3(0.0, 1.5, 0.0)
+	if _grid != null and match_group != null and not match_group.cells.is_empty():
+		center = Vector3.ZERO
+		for cell in match_group.cells:
+			center += _board_visual.cell_to_world_global(cell)
+		center /= float(match_group.cells.size())
+		center.y += 0.9
+	if bool(score_data.get("banned", false)):
+		_fx.float_text_at_world(center, "ТАБУ: 0", Color(1.0, 0.45, 0.5, 1.0), 30, 0.9, 70.0)
+		_hud.show_formula(0, 0, 0, 0)
+		await _wait_scoring_delay(0.12)
+		return
+	if bool(score_data.get("blocked", false)):
+		_fx.float_text_at_world(center, "СЛАБО: 0", Color(1.0, 0.55, 0.35, 1.0), 30, 0.9, 70.0)
+		_hud.show_formula(0, 0, 0, 0)
+		await _wait_scoring_delay(0.12)
+		return
+	var base_chips := int(score_data.get("base_chips", 0))
+	var base_mult := int(score_data.get("base_mult", 1))
+	var running_chips := base_chips
+	var running_mult := base_mult
+	var score := int(score_data.get("score", 0))
+	var card_count := int(score_data.get("card_count", 0))
+	_hud.set_score_numbers(running_chips, running_mult)
+	_sfx.play_score_tick(false, 0)
+	await _wait_scoring_delay(0.07)
+	var step_index := 0
+	for entry in logs:
+		var event_name := str(entry.get("event", ""))
+		if event_name == "card_triggered":
+			var card_id := StringName(str(entry.get("card_id", "")))
+			var card_chips := int(entry.get("chips", 0))
+			var card_mult := int(entry.get("mult", 0))
+			var entry_color := int(entry.get("color", -1))
+			var card_color := Color(1.0, 0.81, 0.46, 1.0)
+			if entry_color >= 0:
+				card_color = PieceVisual.color_for(entry_color)
+			running_chips += card_chips
+			running_mult += card_mult
+			_hud.set_score_numbers(running_chips, running_mult)
+			var pulse_ids: Array[StringName] = [card_id]
+			_hud.pulse_cards(pulse_ids)
+			var parts: Array[String] = []
+			if card_chips > 0:
+				parts.append("+%d СИЛЫ" % card_chips)
+			if card_mult > 0:
+				parts.append("+%d К МНОЖИТЕЛЮ" % card_mult)
+			if parts.is_empty():
+				parts.append("ЭФФЕКТ")
+			var popup_offset := Vector3(
+				float((step_index % 2) * 2 - 1) * 0.45,
+				0.3 + 0.12 * float(step_index % 3),
+				0.2
+			)
+			_fx.float_text_at_world(
+				center + popup_offset,
+				"%s %s" % [str(entry.get("display_name", "")).to_upper(), " ".join(parts)],
+				card_color,
+				20,
+				0.75,
+				48.0
+			)
+			_sfx.play_score_tick(card_mult > 0 and card_chips == 0, step_index)
+			step_index += 1
+			await _wait_scoring_delay(0.11)
+		elif event_name == "card_effect":
+			var status_value: Variant = entry.get("status_cells", [])
+			if status_value is Array:
+				var status_cells: Array = status_value
+				if not status_cells.is_empty():
+					_play_freeze_applied_fx(status_cells)
+					await _wait_scoring_delay(0.1)
+	_hud.set_score_numbers(running_chips, running_mult)
+	_hud.show_formula(running_chips, running_mult, score, card_count)
+	var center_color := Color(1.0, 0.86, 0.5, 1.0)
+	if score >= 300:
+		center_color = Color(0.66, 0.96, 0.7, 1.0)
+	_fx.float_text_at_world(center, "СИЛА %d x МНОЖИТЕЛЬ %d = %d" % [running_chips, running_mult, score], center_color, 30, 0.98, 92.0)
+	if score > 0:
+		_fx.spawn_ring(center, center_color, 0.85 if score < 300 else 1.25, 0.26)
+		_fx.spawn_sparkle(center, center_color, 3)
+	_sfx.play_score_total(cascade_depth, score)
+	if score >= 300:
+		_screen_fx.pulse_flash(center_color, 0.1, 0.2)
+	if score >= 500:
+		_fx.show_banner("МЕГА-ХОД!", Color(0.66, 0.96, 0.7, 1.0))
+		_fx.spawn_ring(center, Color(1.0, 0.95, 0.5, 1.0), 1.9, 0.36)
+		_fx.spawn_burst(center, Color(1.0, 0.9, 0.35, 1.0), 1.35)
+		_screen_fx.pulse_flash(Color(0.66, 0.96, 0.7, 1.0), 0.16, 0.24)
+		_screen_fx.pulse_warp(0.35, 0.32)
+		_camera_rig.shake(0.12, 0.18)
+	if score > 0:
+		_run_manager.add_score(score)
+	await _wait_scoring_delay(0.14)
+
+
+func _wait_scoring_delay(seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	var duration := seconds
+	if _fast_resolving:
+		duration *= 0.3
+	if DisplayServer.get_name() == "headless":
+		duration = minf(duration, 0.005)
+	if duration <= 0.0:
+		return
+	await get_tree().create_timer(duration).timeout
+
+
 func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.MatchGroup) -> void:
 	var triggered_ids: Array[StringName] = []
 	var triggered: Dictionary = {}
@@ -1243,6 +2333,12 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 				item["mult"] = int(item["mult"]) + int(entry.get("mult", 0))
 			"score_calculated":
 				score_data = entry
+			"card_effect":
+				var status_value: Variant = entry.get("status_cells", [])
+				if status_value is Array:
+					var status_cells: Array = status_value
+					if not status_cells.is_empty():
+						_play_freeze_applied_fx(status_cells)
 	if not triggered_ids.is_empty():
 		_hud.pulse_cards(triggered_ids)
 	var center := Vector3.ZERO
@@ -1271,7 +2367,7 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 	var center_color := Color(1.0, 0.86, 0.5, 1.0)
 	if score >= 300:
 		center_color = Color(0.66, 0.96, 0.7, 1.0)
-	_fx.float_text_at_world(center, "%d x %d = %d" % [chips, mult, score], center_color, 38, 0.98, 92.0)
+	_fx.float_text_at_world(center, "СИЛА %d x МНОЖИТЕЛЬ %d = %d" % [chips, mult, score], center_color, 30, 0.98, 92.0)
 	if score > 0:
 		_fx.spawn_ring(center, center_color, 0.85 if score < 300 else 1.25, 0.26)
 		_fx.spawn_sparkle(center, center_color, 3)
@@ -1294,9 +2390,9 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 		var chips_value := int(item["chips"])
 		var mult_value := int(item["mult"])
 		if chips_value > 0:
-			parts.append("+%d ЧИП" % chips_value)
+			parts.append("+%d СИЛЫ" % chips_value)
 		if mult_value > 0:
-			parts.append("+%d МНОЖ" % mult_value)
+			parts.append("+%d К МНОЖИТЕЛЮ" % mult_value)
 		if parts.is_empty():
 			continue
 		var card_name := str(item["name"]).to_upper()
@@ -1320,6 +2416,131 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 			55.0
 		)
 		popup_index += 1
+
+
+func _reset_turn_combo() -> void:
+	_turn_combo_hits = 0
+	_turn_combo_colors = {}
+
+
+func _play_freeze_applied_fx(cells: Array) -> void:
+	var frozen_count := 0
+	for cell_value in cells:
+		if not cell_value is Vector2i:
+			continue
+		var cell: Vector2i = cell_value
+		var world := _board_visual.cell_to_world_global(cell)
+		_fx.spawn_burst(world + Vector3.UP * 0.55, Color(0.55, 0.92, 1.0, 1.0), 0.85)
+		_fx.spawn_ring(world + Vector3.UP * 0.08, Color(0.55, 0.92, 1.0, 1.0), 1.15, 0.34)
+		_fx.float_text_at_world(
+			world + Vector3.UP * 1.15,
+			"ПОКРЫТО ИНЕЕМ!",
+			Color(0.72, 0.96, 1.0, 1.0),
+			22,
+			0.82,
+			50.0
+		)
+		frozen_count += 1
+	if frozen_count <= 0:
+		return
+	var piece_word := "ФИШЕК"
+	if frozen_count == 1:
+		piece_word = "ФИШКА"
+	elif frozen_count <= 4:
+		piece_word = "ФИШКИ"
+	var verb := "ПОКРЫТА" if frozen_count == 1 else "ПОКРЫТЫ"
+	_screen_fx.pulse_flash(Color(0.55, 0.9, 1.0, 1.0), 0.12, 0.22)
+	_sfx.play(&"freeze")
+	_hud.show_message(
+		"ИНЕЙ: %d %s %s НА %d ХОДА - +20 ОЧКОВ ПРИ СБОРЕ" % [
+			frozen_count,
+			piece_word,
+			verb,
+			DeckManager.FREEZE_TURNS,
+		],
+		2.4
+	)
+
+
+func _play_combo_fx(
+	matches: Array[MatchThreeLogic.MatchGroup],
+	cascade_depth: int,
+	distinct_colors: int,
+	multi_color_step: bool,
+	step_groups: int,
+	step_distinct_colors: int
+) -> void:
+	var combo_level := maxi(_turn_combo_hits, cascade_depth)
+	if combo_level < 2 and multi_color_step:
+		combo_level = 2
+	if combo_level < 2:
+		return
+	var banner_color := Color(1.0, 0.45, 0.9, 1.0)
+	if distinct_colors >= 3:
+		banner_color = Color(1.0, 0.86, 0.35, 1.0)
+	elif distinct_colors >= 2:
+		banner_color = Color(1.0, 0.62, 0.96, 1.0)
+	var banner_size := 36 + mini(combo_level, 5) * 4
+	var combo_bonus := _combo_score_bonus(step_groups, step_distinct_colors)
+	_fx.show_banner(
+		_combo_banner_text(combo_level, distinct_colors, cascade_depth),
+		banner_color,
+		banner_size,
+		1.05 + 0.04 * float(mini(combo_level, 6)),
+		42.0
+	)
+	if combo_bonus > 0:
+		_fx.float_text_at_world(
+			Vector3(0.0, 1.8, 0.0),
+			"КОМБО +%d" % combo_bonus,
+			banner_color,
+			26,
+			0.95,
+			66.0
+		)
+	var strength := float(mini(combo_level, 6))
+	var center := Vector3(0.0, 0.55, 0.0)
+	if distinct_colors >= 2:
+		for match_group in matches:
+			var group_color := PieceVisual.color_for(match_group.piece_type)
+			var group_center := Vector3.ZERO
+			for cell in match_group.cells:
+				group_center += _board_visual.cell_to_world_global(cell)
+			group_center /= float(match_group.cells.size())
+			group_center.y += 0.55
+			_fx.spawn_ring(group_center, group_color, 1.5 + 0.2 * strength, 0.44)
+			_fx.spawn_burst(group_center, group_color, 1.0 + 0.15 * strength)
+	_fx.spawn_ring(center, banner_color, 2.2 + 0.35 * strength, 0.46 + 0.03 * strength)
+	_fx.spawn_burst(center, banner_color, 0.9 + 0.22 * strength)
+	_fx.spawn_burst(center, Color(1.0, 0.96, 0.72, 1.0), 0.7 + 0.16 * strength)
+	_camera_rig.shake(0.16 + 0.035 * strength, 0.24 + 0.025 * strength)
+	_camera_rig.play_zoom_punch(0.24 + 0.065 * strength, 0.32 + 0.03 * strength)
+	_screen_fx.pulse_aberration(0.006 + 0.0022 * strength, 0.3 + 0.04 * strength)
+	_screen_fx.pulse_flash(banner_color, 0.12 + 0.035 * strength, 0.26 + 0.02 * strength)
+	_screen_fx.pulse_warp(0.35 + 0.14 * strength, 0.38 + 0.04 * strength)
+	if distinct_colors >= 3:
+		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.95), 3.2, 0.58)
+		_fx.spawn_burst(center, Color(1.0, 0.45, 0.95, 1.0), 1.4)
+		_screen_fx.pulse_flash(Color(1.0, 0.95, 1.0, 1.0), 0.22, 0.32)
+		_screen_fx.pulse_warp(0.95, 0.52)
+
+
+func _combo_banner_text(combo_level: int, distinct_colors: int, cascade_depth: int) -> String:
+	if distinct_colors >= 3:
+		return "РАДУЖНОЕ КОМБО x%d!" % combo_level
+	if distinct_colors >= 2:
+		return "ЦВЕТНОЕ КОМБО x%d!" % combo_level
+	if cascade_depth >= 2:
+		return "КАСКАД x%d!" % cascade_depth
+	if combo_level >= 4:
+		return "БЕЗУМНОЕ КОМБО x%d!" % combo_level
+	return "КОМБО x%d!" % combo_level
+
+
+func _combo_score_bonus(step_groups: int, distinct_colors: int) -> int:
+	if step_groups < 2 and distinct_colors < 2:
+		return 0
+	return 15 * maxi(step_groups - 1, 0) + 25 * maxi(distinct_colors - 1, 0)
 
 
 func _observe_mutation_event(event_type: String, color: int, explicit: bool) -> void:
@@ -1420,32 +2641,53 @@ func _on_tutorial_closed() -> void:
 		_refresh_menu_if_visible()
 	else:
 		_modal_open = false
+	var was_first_tutorial := _meta != null and not bool(_meta.tutorial_seen)
 	if _meta != null and not bool(_meta.tutorial_seen):
 		_meta.mark_tutorial_seen()
 	_update_input_state()
+	if was_first_tutorial and not _main_menu.visible and _floor_data != null \
+			and _floor_data.floor_number == 1 and _can_player_act():
+		_call_hint_after_tutorial.call_deferred()
+
+
+func _call_hint_after_tutorial() -> void:
+	if not _can_player_act():
+		return
+	_on_hint_requested()
+	_hud.show_message("ПЕРВЫЙ ХОД: ПОДТВЕРДИ ОБМЕН КНОПКОЙ ИЛИ SPACE", 2.4)
 
 
 func _tutorial_pages() -> Array[Dictionary]:
 	var pages: Array[Dictionary] = [
 		{
 			"title": "ЦЕЛЬ ЗАБЕГА",
-			"body": "12 ЭТАЖЕЙ, БОССЫ НА 4-М, 8-М И 12-М. НА КАЖДОМ ЭТАЖЕ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ ЗА ОТВЕДЁННЫЕ ХОДЫ. НЕ ДОБРАЛ ЦЕЛЬ - ЗАБЕГ ЗАВЕРШЁН. ЗА ПРОЙДЕННЫЙ ЭТАЖ ДАЮТ ЗОЛОТО, ТЫ ВЫБИРАЕШЬ ОДНУ НАГРАДУ, А ЗАТЕМ ЗАХОДИШЬ В МАГАЗИН.",
-			"hint": "ПОСМОТРИ ВВЕРХ: ЦЕЛЬ ПО ОЧКАМ, ОСТАТОК ХОДОВ И ЗОЛОТО.",
+			"body": "ПЕРЕД СТАРТОМ ВЫБИРАЕШЬ КОЛОДУ И СТАВКУ. В ЗАБЕГЕ 12 ЭТАЖЕЙ, БОССЫ НА 4-М, 8-М И 12-М. НА КАЖДОМ ЭТАЖЕ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ ЗА ОТВЕДЁННЫЕ ХОДЫ. НЕ ДОБРАЛ ЦЕЛЬ - ЗАБЕГ ЗАВЕРШЁН. ПОСЛЕ ЭТАЖА ТЫ ВЫБИРАЕШЬ НАГРАДУ И МОЖЕШЬ КУПИТЬ ЧТО-ТО В МАГАЗИНЕ, А ЗАТЕМ ВЫБИРАЕШЬ ДВЕРЬ: ОБЫЧНЫЙ ЭТАЖ, МИНИ-БОССА ИЛИ ПРОПУСК С ТЕГОМ.",
+			"hint": "ВВЕРХУ: АКТ, ЭТАЖ, ЗОЛОТО, ТОЧКИ ХОДОВ, ОЧКИ И ПРАВИЛА ЭТАЖА.",
 		},
 		{
 			"title": "КАК СОБИРАТЬ ОЧКИ",
-			"body": "МЕНЯЙ МЕСТАМИ ДВЕ СОСЕДНИЕ ФИШКИ: КЛИКНИ ПО ОДНОЙ, ПОТОМ ПО ДРУГОЙ ИЛИ ПОТЯНИ ФИШКУ МЫШКОЙ. ПОКА ТЯНЕШЬ, ВНИЗУ ПОКАЗЫВАЕТСЯ ПРЕДПРОСМОТР ОЧКОВ. ГРУППА 3+ ОДИНАКОВЫХ ФИШЕК РЯДОМ ДАЁТ ЧИПЫ: 3 ФИШКИ = 30, 4 = 60, 5+ = 100. ОЧКИ ЗА МАТЧ = ЧИПЫ x МНОЖИТЕЛЬ. КАРТЫ ДОБАВЛЯЮТ ЧИПЫ ИЛИ МНОЖИТЕЛЬ.",
-			"hint": "СОБЕРИ ЛЮБУЮ ГРУППУ ИЗ 3 ФИШЕК И СЛЕДИ ЗА ФОРМУЛОЙ ВВЕРХУ.",
+			"body": "МЕНЯЙ МЕСТАМИ ДВЕ СОСЕДНИЕ ФИШКИ: КЛИКНИ ПО ОДНОЙ, ПОТОМ ПО ДРУГОЙ ИЛИ ПОТЯНИ ФИШКУ МЫШКОЙ. ХОД НЕ СОВЕРШАЕТСЯ СРАЗУ: ПОЯВЛЯЕТСЯ ПРЕДПРОСМОТР С КАРТАМИ И ИТОГОМ, ЕГО НУЖНО ПОДТВЕРДИТЬ КНОПКОЙ ИЛИ SPACE, А ESC ИЛИ ПРАВАЯ КНОПКА МЫШИ ОТМЕНЯЮТ. ГРУППА 3+ ФИШЕК ДАЁТ СИЛУ: 3 = 30, 4 = 60, 5+ = 100. ОЧКИ = СИЛА x МНОЖИТЕЛЬ. КАРТЫ ДОБАВЛЯЮТ СИЛУ ИЛИ МНОЖИТЕЛЬ ПО ОЧЕРЕДИ.",
+			"hint": "ВЫБЕРИ ОБМЕН, ИЗУЧИ ПРОГНОЗ И ТОЛЬКО ПОТОМ ПОДТВЕРДИ ХОД.",
 		},
 		{
-			"title": "КОЛОДА - ТВОЙ БИЛД",
-			"body": "СПРАВА ВСЕГДА ВИДНЫ ТВОИ КАРТЫ И ЧТО ОНИ ДАЮТ. КРАСНЫЕ ДАЮТ МНОЖИТЕЛЬ, ЖЁЛТЫЕ - ЧИПЫ, СИНИЕ ЗАМОРАЖИВАЮТ, ЗЕЛЁНЫЕ СПАВНЯТ ФИШКИ, ФИОЛЕТОВЫЕ ДАЮТ ЗАРЯД РЫЧАГА, ОРАНЖЕВЫЕ СНОСЯТ ФИШКИ. КАРТЫ СРАБАТЫВАЮТ САМИ НА ГРУППУ СВОЕГО ЦВЕТА: 3+ ДЛЯ БАЗОВОЙ, 4+ ДЛЯ УСИЛЕННОЙ. НОВЫЕ КАРТЫ БЕРИ В НАГРАДЕ И ПОКУПАЙ В МАГАЗИНЕ.",
-			"hint": "СОБИРАЙ ОДИН-ДВА ЦВЕТА КАРТ, ЧТОБЫ МНОЖИТЕЛЬ И ЧИПЫ РОСЛИ ВМЕСТЕ.",
+			"title": "КОЛОДА - ТВОЯ СБОРКА",
+			"body": "СПИСОК КАРТ И РЕЛИКВИЙ ВСЕГДА ВИДЕН СЛЕВА. КРАСНЫЕ КАРТЫ ДОБАВЛЯЮТ МНОЖИТЕЛЬ, ЖЁЛТЫЕ - СИЛУ, СИНИЕ ЗАМОРАЖИВАЮТ, ЗЕЛЁНЫЕ ДОБАВЛЯЮТ ФИШКИ, ФИОЛЕТОВЫЕ ДАЮТ ЗАРЯД РЫЧАГА, ОРАНЖЕВЫЕ УБИРАЮТ СЛУЧАЙНЫЕ ФИШКИ. В НАГРАДЕ И МАГАЗИНЕ ПИШЕТСЯ, КАК КАРТА ИЗМЕНИТ ПРИМЕР ГРУППЫ 3.",
+			"hint": "СОБИРАЙ ОДИН-ДВА ЦВЕТА КАРТ, ЧТОБЫ СИЛА И МНОЖИТЕЛЬ РОСЛИ ВМЕСТЕ.",
 		},
 		{
-			"title": "РЫЧАГ, МАГАЗИН, БОССЫ",
-			"body": "РЫЧАГ СПРАВА ВНИЗУ ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ НИЖНИЙ КРАЙ И ПЕРЕСЫПАЕТ ФИШКИ ВНИЗ. ЭТО ХОД И 1 ЗАРЯД, ОБЫЧНО 1 РАЗ ЗА ЭТАЖ. ПОСЛЕ КАЖДОГО ЭТАЖА МАГАЗИН: 3 ТОВАРА, РЕРОЛЛ ЗА 5 ЗОЛОТА. БОССЫ МОГУТ ЗАПРЕТИТЬ ЦВЕТ, ЗАМОРОЗИТЬ ФИШКИ ИЛИ ВКЛЮЧИТЬ ГНИЛЬ - СМОТРИ ПРАВИЛА ЭТАЖА СЛЕВА. Z - ОТМЕНА ХОДА, H - ОБУЧЕНИЕ.",
+			"title": "КОЛОДЫ, СТАВКИ И НАГРАДЫ",
+			"body": "У КАЖДОЙ СТАРТОВОЙ КОЛОДЫ СВОЯ ОСОБЕННОСТЬ И СВОИ ШТРАФЫ СТАВОК. СЛЕДУЮЩАЯ КОЛОДА ОТКРЫВАЕТСЯ ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ, А СЛЕДУЮЩАЯ СТАВКА - ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ СТАВКЕ ЭТОЙ ЖЕ КОЛОДЫ. НА ВЫСОКИХ СТАВКАХ РАСТЁТ ЦЕЛЬ И ДОБАВЛЯЮТСЯ ШТРАФЫ ПО ХОДАМ, ЗАРЯДАМ ИЛИ ЗОЛОТУ - У КАЖДОЙ КОЛОДЫ ПО-РАЗНОМУ. МИНИ-БОССЫ НЕСУТ ПРОКЛЯТИЕ, А НА ЭТАЖАХ ВСТРЕЧАЮТСЯ БЛАГОСЛОВЕНИЯ И ПРОКЛЯТИЯ.",
+			"hint": "ЗА НОВЫЕ ПРОЙДЕННЫЕ СТАВКИ ДАЮТ ВАЛЮТУ МАСТЕРСКОЙ И ТИТУЛЫ В ПРОФИЛЬ.",
+		},
+		{
+			"title": "РЫЧАГ, ПРАВИЛА, БОССЫ",
+			"body": "РЫЧАГ СБОКУ СПРАВА ОТ АППАРАТА ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ НИЖНИЙ КРАЙ И ПЕРЕСЫПАЕТ ФИШКИ ВНИЗ. ЭТО ХОД И 1 ЗАРЯД, ОБЫЧНО 1 РАЗ ЗА ЭТАЖ. ПРАВИЛА ЭТАЖА ПОКАЗАНЫ КОРОТКИМИ ПЛАШКАМИ ВВЕРХУ - НАВЕДИ НА ПЛАШКУ, ЧТОБЫ ПРОЧИТАТЬ ПРАВИЛО. БОССЫ МОГУТ ЗАПРЕТИТЬ ЦВЕТ (КРАСНЫЕ КОЛЬЦА НА ФИШКАХ), ПОКРЫТЬ ФИШКИ ИНЕЕМ, ВКЛЮЧИТЬ ГНИЛЬ ИЛИ ДОБАВИТЬ ПРОКЛЯТИЕ. Z - ОТМЕНА, ESC - МЕНЮ.",
 			"hint": "ПРОБУЙ РАЗНЫЕ ЦВЕТА КАРТ - КАЖДЫЙ ЗАБЕГ СОБИРАЕТСЯ ПО-НОВОМУ.",
+		},
+		{
+			"title": "ИНЕЙ И КОМБО",
+			"body": "ИНЕЙ НЕ МЕШАЕТ ДВИЖЕНИЮ И ПАДЕНИЮ ФИШЕК. ЕСЛИ ГРУППА ОЧИЩАЕТ КЛЕТКУ С ИНЕЕМ, ТЫ ПОЛУЧАЕШЬ +20 ОЧКОВ. СИНИЕ КАРТЫ ПОКРЫВАЮТ ИНЕЕМ СЛУЧАЙНЫЕ КЛЕТКИ НА 2 ХОДА. ЕСЛИ ЗА ОДИН ХОД СОБИРАЮТСЯ ГРУППЫ РАЗНЫХ ЦВЕТОВ ИЛИ ИДЁТ КАСКАД - РАСТЁТ КОМБО И ДАЁТ БОНУСНЫЕ ОЧКИ, А ЗВУК И ЭФФЕКТЫ СТАНОВЯТСЯ ЯРЧЕ.",
+			"hint": "НАВЕДИ НА КЛЕТКУ С ИНЕЕМ - УВИДИШЬ, СКОЛЬКО ХОДОВ ОН ДЕЙСТВУЕТ.",
 		},
 	]
 	return pages
@@ -1483,10 +2725,12 @@ func _open_shop() -> void:
 		return
 	_modal_open = true
 	_shop_reroll_count = 0
+	_shop_free_rerolls_left = _run_state.free_shop_rerolls_per_shop
 	_shop_offers = _generate_shop_offers(_shop_reroll_count)
 	_clear_selection()
 	_update_input_state()
 	_refresh_shop_screen()
+	_save_active_run()
 
 
 func _generate_shop_offers(reroll_index: int) -> Array[RewardOffer]:
@@ -1511,13 +2755,96 @@ func _refresh_shop_screen() -> void:
 	for offer in _shop_offers:
 		var price := _discounted_shop_price(offer)
 		entries.append(_build_shop_offer_entry(offer, price))
+	var reroll_cost := 0 if _shop_free_rerolls_left > 0 else ShopScreen.REROLL_COST
 	_shop_screen.show_shop(
 		entries,
 		_run_state.gold,
-		_run_state.gold >= ShopScreen.REROLL_COST,
+		reroll_cost == 0 or _run_state.gold >= reroll_cost,
 		_build_deck_summary_text(),
-		ShopScreen.REROLL_COST
+		reroll_cost,
+		_build_cleanup_entries()
 	)
+
+
+func _cleanup_price(base_price: int) -> int:
+	if _run_state == null or _floor_data == null:
+		return base_price
+	var price := base_price + maxi(_floor_data.floor_number - 1, 0) * 2
+	var discounted := floori(float(price) * RelicEffects.shop_discount_multiplier(_run_state))
+	return maxi(discounted, 1)
+
+
+func _build_cleanup_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if _run_state == null or _floor_data == null:
+		return entries
+	var order: Array[StringName] = []
+	var counts: Dictionary = {}
+	for card_id in _run_state.deck:
+		if not counts.has(card_id):
+			order.append(card_id)
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	var remove_price := _cleanup_price(CLEANUP_REMOVE_BASE_PRICE)
+	var merge_price := _cleanup_price(CLEANUP_MERGE_BASE_PRICE)
+	for card_id in order:
+		var card := CardCatalog.get_card(card_id)
+		if card == null:
+			continue
+		var count := int(counts[card_id])
+		var upgraded_id := RewardTable.upgraded_card_id(card_id)
+		entries.append({
+			"card_id": card_id,
+			"name": card.display_name,
+			"color": card.color,
+			"count": count,
+			"remove_price": remove_price,
+			"can_remove": _run_state.deck.size() > 1 and _run_state.gold >= remove_price,
+			"merge_price": merge_price,
+			"can_merge": count >= 2 and upgraded_id != &"" and _run_state.gold >= merge_price,
+		})
+	return entries
+
+
+func _on_shop_card_remove_requested(card_id: StringName) -> void:
+	if _run_state == null or _floor_data == null or _run_state.deck.size() <= 1:
+		return
+	var price := _cleanup_price(CLEANUP_REMOVE_BASE_PRICE)
+	if not _run_state.spend_gold(price):
+		_refresh_shop_screen()
+		return
+	if not _run_state.remove_card(card_id):
+		_run_state.add_gold(price)
+		_refresh_shop_screen()
+		return
+	_after_cleanup_change()
+
+
+func _on_shop_card_merge_requested(card_id: StringName) -> void:
+	if _run_state == null or _floor_data == null:
+		return
+	var upgraded_id := RewardTable.upgraded_card_id(card_id)
+	if upgraded_id == &"":
+		return
+	var price := _cleanup_price(CLEANUP_MERGE_BASE_PRICE)
+	if not _run_state.spend_gold(price):
+		_refresh_shop_screen()
+		return
+	if not _run_state.merge_cards(card_id, upgraded_id):
+		_run_state.add_gold(price)
+		_refresh_shop_screen()
+		return
+	_after_cleanup_change()
+
+
+func _after_cleanup_change() -> void:
+	_run_state = _run_manager.get_run_state()
+	if _run_state != null:
+		_mutations.recompute_from_ids(_run_state.deck)
+		_sync_gravity_from_state()
+	_refresh_all_hud()
+	_refresh_shop_screen()
+	_save_active_run()
+	_sfx.play_cash()
 
 
 func _discounted_shop_price(offer: RewardOffer) -> int:
@@ -1547,14 +2874,14 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 					if owned != null and owned.color == card.color:
 						matches += 1
 				if matches > 0:
-					synergy = "СИНЕРГИЯ: В КОЛОДЕ %d ШТ. ЭТОГО ЦВЕТА" % matches
+					synergy = "В КОЛОДЕ УЖЕ %d КАРТ ЭТОГО ЦВЕТА" % matches
 				else:
 					synergy = "НОВЫЙ ЦВЕТ ДЛЯ КОЛОДЫ"
 			badges = Hud._card_badges(card)
 	elif offer.type == RewardOffer.Type.RELIC:
 		kind = "РЕЛИКВИЯ"
 		accent = Color(0.58, 0.86, 1.0, 1.0)
-		synergy = "ПАССИВНЫЙ БОНУС НА ЗАБЕГ"
+		synergy = "РАБОТАЕТ ВЕСЬ ЗАБЕГ"
 	elif offer.type == RewardOffer.Type.UPGRADE:
 		kind = "УЛУЧШЕНИЕ КАРТЫ"
 		accent = Color(1.0, 0.86, 0.5, 1.0)
@@ -1563,12 +2890,16 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 		var from_card := CardCatalog.get_card(from_id)
 		if from_card != null:
 			icon_color = from_card.color
+	var deck_ids: Array[StringName] = []
+	if _run_state != null:
+		deck_ids = _run_state.deck
 	return {
 		"kind": kind,
 		"name": offer.display_name,
 		"description": offer.description,
 		"badges": badges,
 		"synergy": synergy,
+		"impact": RewardScreen.impact_text(offer, deck_ids),
 		"accent": accent,
 		"icon_color": icon_color,
 		"price": price,
@@ -1611,20 +2942,24 @@ func _on_shop_buy_requested(offer_index: int) -> void:
 		_sync_gravity_from_state()
 	_refresh_all_hud()
 	_refresh_shop_screen()
-	_sfx.play(&"reward")
+	_save_active_run()
+	_sfx.play_cash()
 
 
 func _on_shop_reroll_requested() -> void:
 	if _run_state == null or _floor_data == null:
 		return
-	if not _run_state.spend_gold(ShopScreen.REROLL_COST):
+	if _shop_free_rerolls_left > 0:
+		_shop_free_rerolls_left -= 1
+	elif not _run_state.spend_gold(ShopScreen.REROLL_COST):
 		_refresh_shop_screen()
 		return
 	_shop_reroll_count += 1
 	_shop_offers = _generate_shop_offers(_shop_reroll_count)
 	_refresh_all_hud()
 	_refresh_shop_screen()
-	_sfx.play(&"lever")
+	_save_active_run()
+	_sfx.play_reroll()
 
 
 func _on_shop_continue_requested() -> void:
@@ -1633,8 +2968,7 @@ func _on_shop_continue_requested() -> void:
 	if _floor_data == null:
 		return
 	_shop_screen.hide_screen()
-	_modal_open = false
-	_run_manager.advance_floor()
+	_open_route_screen()
 
 
 func _open_event() -> void:
@@ -1701,18 +3035,74 @@ func _push_undo(before_snapshot: Dictionary) -> void:
 	_undo_redo.add_do_method(_restore_undo_snapshot.bind(after_snapshot))
 	_undo_redo.add_undo_method(_restore_undo_snapshot.bind(before_snapshot))
 	_undo_redo.commit_action(false)
-	_can_undo = _undo_redo.has_undo()
-	_hud.update_undo_enabled(_can_undo)
+	_can_undo = _undo_redo.has_undo() and _undo_uses_left > 0
+	_hud.update_undo_enabled(_can_undo, _undo_uses_left)
+
+
+func _on_hint_requested() -> void:
+	if not _can_player_act():
+		return
+	var hint := _find_hint_swap()
+	if hint.is_empty():
+		_hud.show_message("ХОДОВ НЕТ - ПОЛЕ ПЕРЕМЕШАНО")
+		return
+	var from: Vector2i = hint["from"]
+	var to: Vector2i = hint["to"]
+	_clear_hint_preview()
+	_hint_cells = [from, to]
+	_board_visual.show_swap_preview(from, to)
+	var preview := _preview_swap_score(from, to)
+	if not preview.is_empty():
+		_board_visual.show_match_preview(_preview_match_cells(preview))
+	_hud.show_message("ПОДСКАЗКА: ПОМЕНЯЙ ПОДСВЕЧЕННЫЕ ФИШКИ", 1.6)
+	_sfx.play(&"slot")
+
+
+func _clear_hint_preview() -> void:
+	if _hint_cells.is_empty():
+		return
+	_hint_cells.clear()
+	if _pending_swap_active or _board_visual == null:
+		return
+	_board_visual.clear_swap_preview()
+	if not _board_visual.is_dragging():
+		_board_visual.clear_match_preview()
+
+
+func _find_hint_swap() -> Dictionary:
+	if _grid == null:
+		return {}
+	var offsets: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1)]
+	var best: Dictionary = {}
+	var best_score := 0
+	for y in _grid.height:
+		for x in _grid.width:
+			var from := Vector2i(x, y)
+			if _grid.is_empty(from) or _grid.is_immovable(from):
+				continue
+			for offset in offsets:
+				var to := from + offset
+				if not _is_valid_swap(from, to):
+					continue
+				var preview := _preview_swap_score(from, to)
+				var score := int(preview.get("score", 0))
+				if score > best_score:
+					best_score = score
+					best = {"from": from, "to": to}
+	return best
 
 
 func _request_undo() -> void:
-	if not _can_player_act() or not _can_undo:
+	if not _can_player_act() or not _can_undo or _undo_uses_left <= 0:
 		return
 	if not _undo_redo.has_undo():
 		return
+	_clear_hint_preview()
 	_undo_redo.undo()
-	_can_undo = _undo_redo.has_undo()
-	_hud.update_undo_enabled(_can_undo)
+	_undo_uses_left = maxi(_undo_uses_left - 1, 0)
+	_can_undo = _undo_redo.has_undo() and _undo_uses_left > 0
+	_hud.update_undo_enabled(_can_undo, _undo_uses_left)
+	_save_active_run()
 	_sfx.play(&"undo")
 
 
@@ -1755,6 +3145,8 @@ func _close_all_modals_silent() -> void:
 		_journal_screen.hide_screen()
 	if _shop_screen != null:
 		_shop_screen.hide_screen()
+	if _route_screen != null:
+		_route_screen.hide_screen()
 	if _event_screen != null:
 		_event_screen.hide_screen()
 	if _tutorial_screen != null:
@@ -1767,6 +3159,12 @@ func _close_all_modals_silent() -> void:
 		_progress_screen.hide_screen()
 	if _workshop_screen != null:
 		_workshop_screen.hide_screen()
+	if _settings_screen != null:
+		_settings_screen.hide_screen()
+	if _collection_screen != null:
+		_collection_screen.hide_screen()
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
 
 
 func _can_player_act() -> bool:
@@ -1791,6 +3189,8 @@ func _can_time_tick() -> bool:
 
 func _set_resolving(value: bool) -> void:
 	_is_resolving = value
+	if not value:
+		_fast_resolving = false
 	if value and _hud != null:
 		_hud.hide_score_preview()
 	if _gravity != null:
@@ -1808,11 +3208,30 @@ func _update_input_state() -> void:
 		_board_input.set_enabled(can_act)
 	if _hud != null:
 		_hud.visible = not _menu_open
-		_hud.update_undo_enabled(_can_undo and not _is_resolving and not _modal_open and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE)
+		var can_undo_now: bool = _can_undo and _undo_uses_left > 0 \
+				and not _is_resolving and not _modal_open \
+				and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE
+		_hud.update_undo_enabled(can_undo_now, _undo_uses_left)
+		_hud.update_hint_enabled(can_act)
+	_sync_lever_enabled()
 	_refresh_shards_hud()
 
 
+func _sync_lever_enabled() -> void:
+	if _gravity_lever == null:
+		return
+	var can_pull := _can_player_act()
+	if can_pull and _gravity != null:
+		var state: RunState = _run_manager.get_run_state()
+		var free_rotations := 0
+		if state != null and RelicEffects.has_free_rotation(state):
+			free_rotations = state.free_rotations_remaining
+		can_pull = _lever_uses_left > 0 and (_gravity.charges > 0 or free_rotations > 0)
+	_gravity_lever.call("set_enabled", can_pull)
+
+
 func _select_cell(cell: Vector2i) -> void:
+	_clear_hint_preview()
 	_selected_cell = cell
 	_board_visual.set_selected_cell(cell, true)
 	if _grid != null and _grid.is_valid_position(cell) and not _grid.is_empty(cell):
@@ -1871,21 +3290,29 @@ func _refresh_all_hud() -> void:
 	_refresh_shards_hud()
 	_refresh_relics_hud()
 	if _hud != null:
-		_hud.update_undo_enabled(_can_undo and not _is_resolving and not _modal_open and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE)
+		var can_undo_now: bool = _can_undo and _undo_uses_left > 0 \
+				and not _is_resolving and not _modal_open \
+				and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE
+		_hud.update_undo_enabled(can_undo_now, _undo_uses_left)
 
 
 func _refresh_run_hud() -> void:
 	if _run_state == null or _floor_data == null:
 		return
+	var type_label := _floor_type_label(_floor_data.floor_type)
+	if _floor_data.floor_type == FloorData.FloorType.BOSS and not _floor_data.boss_name.is_empty():
+		type_label = "БОСС: %s" % _floor_data.boss_name
 	_hud.update_run(
 		_run_state,
 		_floor_data.floor_number,
 		_run_manager.max_floors,
-		_floor_type_label(_floor_data.floor_type)
+		type_label,
+		_run_state.endless
 	)
 	_hud.update_score(_run_manager.get_floor_score(), _run_manager.get_target_score())
 	_hud.update_turns(_run_manager.get_turns_used(), _run_manager.get_turn_limit())
 	_refresh_floor_rules_hud()
+	_update_music_state()
 
 
 func _refresh_gravity_hud() -> void:
@@ -1905,6 +3332,7 @@ func _refresh_gravity_hud() -> void:
 		_lever_uses_left,
 		_lever_uses_max
 	)
+	_sync_lever_enabled()
 
 
 func _refresh_shards_hud() -> void:
@@ -2019,7 +3447,9 @@ func _ensure_playable_board() -> void:
 	if replacement == null:
 		return
 	_grid.from_rows(replacement.to_rows())
-	_hud.show_message("Ходов нет - поле перемешано")
+	if _sfx != null:
+		_sfx.play_shuffle()
+	_hud.show_message("ХОДОВ НЕТ - ПОЛЕ ПЕРЕМЕШАНО")
 	_fx.show_banner("ПЕРЕМЕШАЛИ!", Color(0.35, 1.0, 0.45, 1.0))
 	_screen_fx.pulse_warp(0.55, 0.45)
 	_camera_rig.shake(0.18, 0.22)
@@ -2043,8 +3473,8 @@ func _play_lever_fx() -> void:
 	_fx.float_text_at_world(Vector3(-1.8, 0.9, 2.4), "КРУТИ!", pink, 24, 0.75, 60.0)
 	_fx.float_text_at_world(Vector3(1.8, 0.9, 2.4), "ДАВАЙ!", yellow, 24, 0.75, 60.0)
 	_fx.spawn_ring(Vector3(0.0, 0.6, 0.0), yellow, 2.6, 0.46)
-	_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), yellow, 1.4)
-	_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), pink, 1.2)
+	_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), yellow, 1.15)
+	_fx.spawn_sparkle(Vector3(0.0, 0.7, 0.0), pink, 4, 1.2)
 	_screen_fx.pulse_flash(yellow, 0.24, 0.32)
 	_screen_fx.pulse_aberration(0.007, 0.36)
 	_screen_fx.pulse_warp(0.75, 0.5)
@@ -2061,10 +3491,8 @@ func _play_sweep_fx(cells: Array[Vector2i], piece_types: Array[int]) -> void:
 		if piece_types[index] == GridManager.EMPTY:
 			continue
 		var color := PieceVisual.color_for(piece_types[index])
-		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 1.0)
-		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 0.92, 0.25, 1.0), 0.45)
-		_fx.spawn_burst(world_position + Vector3.UP * 0.2, Color(1.0, 1.0, 1.0, 1.0), 0.2)
-		_fx.spawn_sparkle(world_position + Vector3.UP * 0.2, color, 3)
+		_fx.spawn_burst(world_position + Vector3.UP * 0.2, color, 0.9)
+		_fx.spawn_sparkle(world_position + Vector3.UP * 0.2, Color(1.0, 0.94, 0.55, 1.0), 2)
 	center /= float(cells.size())
 	var pink := Color(1.0, 0.25, 0.9, 1.0)
 	_fx.float_text_at_world(Vector3(center.x, 1.0, center.z), "СДУЛО!", pink, 32, 0.78, 60.0)
@@ -2114,12 +3542,11 @@ func _play_match_clear_fx(
 		_fx.spawn_ring(center, color, ring_scale, 0.34)
 		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.95), ring_scale * 1.5, 0.24)
 		_fx.spawn_sparkle(center, color, 4, 1.2)
+		_fx.spawn_burst(center, Color(1.0, 0.92, 0.35, 1.0), 0.85)
 		for cell in match_group.cells:
 			var burst_center := _board_visual.cell_to_world_global(cell)
 			burst_center.y += 0.2
-			_fx.spawn_burst(burst_center, color, 0.95)
-			_fx.spawn_burst(burst_center, Color(1.0, 0.92, 0.25, 1.0), 0.44)
-			_fx.spawn_burst(burst_center, Color(1.0, 1.0, 1.0, 1.0), 0.22)
+			_fx.spawn_burst(burst_center, color, 0.85)
 			_fx.spawn_sparkle(burst_center, Color(1.0, 1.0, 1.0, 1.0), 2)
 	_camera_rig.shake(0.18 + 0.08 * float(cascade_depth) + 0.015 * float(total_cells), 0.24 + 0.045 * float(cascade_depth))
 	_camera_rig.play_zoom_punch(0.22 + 0.07 * float(cascade_depth), 0.26)
@@ -2129,7 +3556,6 @@ func _play_match_clear_fx(
 		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.26, 0.3)
 		_screen_fx.pulse_warp(0.65, 0.46)
 	if cascade_depth >= 2:
-		_fx.show_banner("КАСКАД x%d!" % cascade_depth, Color(1.0, 0.3, 0.95, 1.0))
 		_fx.spawn_ring(Vector3(0.0, 0.55, 0.0), Color(1.0, 0.35, 0.9, 1.0), 3.0, 0.44)
 		_fx.spawn_burst(Vector3(0.0, 0.65, 0.0), Color(1.0, 0.35, 0.9, 1.0), 1.1)
 		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.24, 0.28)

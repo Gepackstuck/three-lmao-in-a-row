@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_storm"
 display_name = "Жёлтый шквал"
-description = "4+ жёлтых: +40 чипов. Каскад 2+ даёт ещё +40 чипов."
+description = "Группа 4+ жёлтых: +40 силы. На каскаде со 2-го шага: ещё +40 силы."
 color = 3
 tier = 1
 effect_type = &"none"

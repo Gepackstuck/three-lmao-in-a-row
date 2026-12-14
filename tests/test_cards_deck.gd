@@ -40,7 +40,7 @@ func _find_log(logs: Array[Dictionary], event_name: String) -> Dictionary:
 
 func test_card_catalog_and_match_lookup() -> void:
 	var cards := CardCatalog.all_cards()
-	assert_equal(cards.size(), 26)
+	assert_equal(cards.size(), 38)
 	var ids: Array[StringName] = []
 	for card in cards:
 		assert_false(card.id == &"")
@@ -122,8 +122,9 @@ func test_blue_ice_freezes_and_green_growth_spawns() -> void:
 	var blue_manager := _manager(blue_grid, blue_state, blue_scores)
 	var blue_logs := blue_manager.resolve_match_group(_line_group(GridManager.PieceType.BLUE, MatchThreeLogic.Tier.BASE))
 	assert_equal(blue_scores, [45])
-	assert_equal(blue_grid.get_immovable_cells().size(), 1)
-	assert_equal(blue_grid.get_frozen_turns(blue_grid.get_immovable_cells()[0]), 2)
+	assert_equal(blue_grid.get_frosted_cells().size(), 1)
+	assert_equal(blue_grid.get_frozen_turns(blue_grid.get_frosted_cells()[0]), 2)
+	assert_false(blue_grid.is_immovable(blue_grid.get_frosted_cells()[0]))
 	assert_true(_has_log(blue_logs, "card_effect"))
 	var green_grid := BoardFixture.from_layout(PackedStringArray([
 		"RBG.",
@@ -157,7 +158,7 @@ func test_laser_bolt_ram_and_charge_cards() -> void:
 			Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1),
 		])
 	)
-	assert_equal(laser_scores, [300])
+	assert_equal(laser_scores, [240])
 	for x in laser_grid.width:
 		assert_true(laser_grid.is_empty(Vector2i(x, 1)))
 	assert_true(_has_log(laser_logs, "extra_clear"))
@@ -241,7 +242,7 @@ func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
 	])
 	mirror_manager.resolve_match_group(four_group)
 	mirror_manager.resolve_match_group(four_group, 2)
-	assert_equal(mirror_scores, [240, 360])
+	assert_equal(mirror_scores, [180, 240])
 	var tide_state := RunState.new()
 	tide_state.deck = [&"blue_tide", &"purple_vortex", &"purple_maelstrom"]
 	var tide_scores: Array[int] = []

@@ -53,7 +53,7 @@ func generate_options(
 	run_state: RunState
 ) -> Array[RewardOffer]:
 	var deck_colors := _deck_colors(run_state)
-	var card_templates := _card_templates()
+	var card_templates := _card_templates_for_state(run_state)
 	var relic_templates := _relic_templates(run_state)
 	var upgrade_template := _build_card_upgrade_template(run_state)
 	var offers: Array[RewardOffer] = []
@@ -106,13 +106,19 @@ func generate_shop_options(
 	floor_number: int,
 	run_state: RunState
 ) -> Array[RewardOffer]:
-	var candidates := _card_templates()
+	var candidates := _card_templates_for_state(run_state)
 	candidates.append_array(_relic_templates(run_state))
 	var upgrade_template := _build_card_upgrade_template(run_state)
 	if upgrade_template != null:
 		candidates.append(upgrade_template)
 	var offers: Array[RewardOffer] = []
 	var used_ids: Array[StringName] = []
+	var featured: Array[OfferTemplate] = []
+	for template in candidates:
+		if template.rarity != RewardOffer.Rarity.COMMON:
+			featured.append(template)
+	if not featured.is_empty():
+		_append_pick(rng, featured, floor_number, FloorData.FloorType.ELITE, used_ids, offers)
 	while offers.size() < REWARD_OPTION_COUNT:
 		var available: Array[OfferTemplate] = []
 		for template in candidates:
@@ -250,6 +256,18 @@ func _card_templates() -> Array[OfferTemplate]:
 			card.color
 		))
 	return templates
+
+
+func _card_templates_for_state(run_state: RunState) -> Array[OfferTemplate]:
+	var templates := _card_templates()
+	if run_state == null:
+		return templates
+	var filtered: Array[OfferTemplate] = []
+	for template in templates:
+		if template.rarity != RewardOffer.Rarity.COMMON and run_state.deck.has(template.id):
+			continue
+		filtered.append(template)
+	return filtered
 
 
 func _relic_templates(run_state: RunState) -> Array[OfferTemplate]:

@@ -1,6 +1,6 @@
 extends Node
 
-const CURRENT_VERSION := 3
+const CURRENT_VERSION := 4
 const DEFAULT_SAVE_PATH := "user://meta.save"
 const MAX_LEADERBOARD_ENTRIES := 100
 const UPGRADE_COSTS := {
@@ -13,7 +13,14 @@ const UPGRADE_MAX_LEVELS := {
 	"extra_gravity_charge": 2,
 	"shop_discount": 3,
 }
-const ASCENSION_MAX := 5
+const ASCENSION_MAX := 7
+const DEFAULT_SETTINGS := {
+	"master_volume": 100,
+	"music_volume": 65,
+	"sfx_volume": 100,
+	"screen_shake": 100,
+	"fx_intensity": 100,
+}
 
 const CARD_UNLOCK_FLOORS := {
 	&"orange_ram": 2,
@@ -69,6 +76,15 @@ var daily_runs_played: int = 0
 var best_ascension_cleared: int = -1
 var max_deck_size: int = 0
 var max_relic_count: int = 0
+var deck_progress: Dictionary = {}
+var unlocked_titles: Array[String] = []
+var equipped_title: String = ""
+var saved_run: Dictionary = {}
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
+var seen_cards: Array[StringName] = []
+var seen_relics: Array[StringName] = []
+var card_usage: Dictionary = {}
+var relic_usage: Dictionary = {}
 
 
 func _ready() -> void:
@@ -103,6 +119,66 @@ func reset_meta() -> void:
 	best_ascension_cleared = -1
 	max_deck_size = 0
 	max_relic_count = 0
+	deck_progress = {}
+	unlocked_titles = []
+	equipped_title = ""
+	saved_run = {}
+	settings = DEFAULT_SETTINGS.duplicate()
+	seen_cards = []
+	seen_relics = []
+	card_usage = {}
+	relic_usage = {}
+
+
+func is_card_seen(card_id: StringName) -> bool:
+	return seen_cards.has(card_id)
+
+
+func is_relic_seen(relic_id: StringName) -> bool:
+	return seen_relics.has(relic_id)
+
+
+func card_usage_count(card_id: StringName) -> int:
+	return int(card_usage.get(String(card_id), 0))
+
+
+func relic_usage_count(relic_id: StringName) -> int:
+	return int(relic_usage.get(String(relic_id), 0))
+
+
+func get_setting(key: String) -> int:
+	return clampi(int(settings.get(key, DEFAULT_SETTINGS.get(key, 0))), 0, 100)
+
+
+func set_setting(key: String, value: int) -> bool:
+	if not DEFAULT_SETTINGS.has(key):
+		return false
+	var clamped := clampi(value, 0, 100)
+	if int(settings.get(key, -1)) == clamped:
+		return false
+	settings[key] = clamped
+	save_meta()
+	return true
+
+
+func has_saved_run() -> bool:
+	return not saved_run.is_empty() and saved_run.has("run_state")
+
+
+func get_saved_run() -> Dictionary:
+	return saved_run.duplicate(true)
+
+
+func store_saved_run(data: Dictionary) -> void:
+	saved_run = data.duplicate(true)
+	save_meta()
+
+
+func clear_saved_run() -> void:
+	if saved_run.is_empty():
+		return
+	saved_run = {}
+	save_meta()
 
 
 func load_meta() -> void:
@@ -143,11 +219,29 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 	var score_value := maxi(result.final_score, 0)
 	meta_currency += maxi(result.meta_currency_gained, 0)
 	runs_played += 1
+	var result_deck_id := result.deck_id
+	if result_deck_id == &"":
+		result_deck_id = StringName(str(result.final_state.get("deck_id", "base")))
 	if result.victory:
 		wins += 1
 		win_streak += 1
 		best_win_streak = maxi(best_win_streak, win_streak)
 		best_ascension_cleared = maxi(best_ascension_cleared, result.ascension_level)
+		var deck_key := String(result_deck_id)
+		var previous_deck_best := int(deck_progress.get(deck_key, -1))
+		if result.ascension_level > previous_deck_best:
+			deck_progress[deck_key] = clampi(result.ascension_level, 0, ASCENSION_MAX)
+			var stake_bonus := 15 + 10 * (result.ascension_level + 1)
+			result.meta_currency_gained += stake_bonus
+			meta_currency += stake_bonus
+			var deck_info := RunSetupCatalog.deck_by_id(result_deck_id)
+			var title_text := "МАСТЕР КОЛОДЫ %s (A%d)" % [
+				str(deck_info.get("title", "БАЗОВАЯ")),
+				result.ascension_level,
+			]
+			if not unlocked_titles.has(title_text):
+				unlocked_titles.append(title_text)
+			equipped_title = title_text
 	else:
 		win_streak = 0
 	best_floor = maxi(best_floor, result.floors_cleared)
@@ -159,6 +253,16 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 	var relic_list := _string_array(result.final_state.get("relic_ids", []))
 	max_deck_size = maxi(max_deck_size, deck_list.size())
 	max_relic_count = maxi(max_relic_count, relic_list.size())
+	for card_text in deck_list:
+		var card_id := StringName(card_text)
+		if not seen_cards.has(card_id):
+			seen_cards.append(card_id)
+		card_usage[card_text] = int(card_usage.get(card_text, 0)) + 1
+	for relic_text in relic_list:
+		var relic_id := StringName(relic_text)
+		if not seen_relics.has(relic_id):
+			seen_relics.append(relic_id)
+		relic_usage[relic_text] = int(relic_usage.get(relic_text, 0)) + 1
 	var entry_daily := result.is_daily
 	var entry_daily_date := result.daily_date
 	if entry_daily:
@@ -185,6 +289,7 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 		"floors": maxi(result.floors_cleared, 0),
 		"victory": result.victory,
 		"ascension": clampi(result.ascension_level, 0, ASCENSION_MAX),
+		"deck_id": String(result_deck_id),
 		"daily": entry_daily,
 		"daily_date": entry_daily_date,
 		"seed": result.run_seed,
@@ -259,6 +364,43 @@ func upgrade_max_level(upgrade_id: String) -> int:
 
 func ascension_unlocked() -> bool:
 	return wins > 0
+
+
+func get_equipped_title() -> String:
+	if equipped_title.is_empty():
+		return "НОВИЧОК"
+	return equipped_title
+
+
+func deck_cleared_level(deck_id: StringName) -> int:
+	return int(deck_progress.get(String(deck_id), -1))
+
+
+func is_deck_unlocked(deck_id: StringName) -> bool:
+	var decks := RunSetupCatalog.all_decks()
+	var index := RunSetupCatalog.deck_index(deck_id)
+	if index < 0:
+		return false
+	if index == 0:
+		return true
+	var previous_id: StringName = decks[index - 1].get("id", &"base")
+	return deck_cleared_level(previous_id) >= 0
+
+
+func unlocked_stake_level(deck_id: StringName) -> int:
+	if not is_deck_unlocked(deck_id):
+		return -1
+	var max_level := RunSetupCatalog.max_stake_level()
+	var unlocked := 0
+	while unlocked < max_level and deck_cleared_level(deck_id) >= unlocked:
+		unlocked += 1
+	return unlocked
+
+
+func is_stake_unlocked(deck_id: StringName, level: int) -> bool:
+	if level < 0 or not is_deck_unlocked(deck_id):
+		return false
+	return level <= unlocked_stake_level(deck_id)
 
 
 func get_daily_date_key() -> String:
@@ -357,8 +499,8 @@ func get_achievements() -> Array[Dictionary]:
 		},
 		{
 			"id": &"ascension_3",
-			"name": "ИСПЫТАНИЕ 3",
-			"description": "Победить на испытании уровня 3 или выше.",
+			"name": "СТАВКА A3",
+			"description": "Победить на ставке A3 или выше.",
 			"unlocked": best_ascension_cleared >= 3,
 			"progress": "%d / 3" % clampi(best_ascension_cleared, 0, 3),
 		},
@@ -461,6 +603,10 @@ func _migrate(old_version: int, data: Dictionary) -> Dictionary:
 				migrating_version = 2
 			2:
 				migrating_version = 3
+			3:
+				if not migrated.has("deck_progress"):
+					migrated["deck_progress"] = {}
+				migrating_version = 4
 			_:
 				migrating_version = CURRENT_VERSION
 		migrated["version"] = migrating_version
@@ -500,6 +646,15 @@ func _default_dict() -> Dictionary:
 		"best_ascension_cleared": -1,
 		"max_deck_size": 0,
 		"max_relic_count": 0,
+		"deck_progress": {},
+		"unlocked_titles": [],
+		"equipped_title": "",
+		"saved_run": {},
+		"settings": DEFAULT_SETTINGS.duplicate(),
+		"seen_cards": [],
+		"seen_relics": [],
+		"card_usage": {},
+		"relic_usage": {},
 	}
 
 
@@ -532,6 +687,15 @@ func _to_dict() -> Dictionary:
 		"best_ascension_cleared": best_ascension_cleared,
 		"max_deck_size": max_deck_size,
 		"max_relic_count": max_relic_count,
+		"deck_progress": deck_progress.duplicate(true),
+		"unlocked_titles": unlocked_titles.duplicate(),
+		"equipped_title": equipped_title,
+		"saved_run": saved_run.duplicate(true),
+		"settings": settings.duplicate(true),
+		"seen_cards": _ids_to_strings(seen_cards),
+		"seen_relics": _ids_to_strings(seen_relics),
+		"card_usage": card_usage.duplicate(true),
+		"relic_usage": relic_usage.duplicate(true),
 	}
 
 
@@ -573,6 +737,75 @@ func _apply_dict(data: Dictionary) -> void:
 	best_ascension_cleared = clampi(int(data.get("best_ascension_cleared", -1)), -1, ASCENSION_MAX)
 	max_deck_size = maxi(int(data.get("max_deck_size", 0)), 0)
 	max_relic_count = maxi(int(data.get("max_relic_count", 0)), 0)
+	deck_progress = {}
+	var deck_progress_value: Variant = data.get("deck_progress", {})
+	if deck_progress_value is Dictionary:
+		var deck_progress_data: Dictionary = deck_progress_value
+		for key in deck_progress_data.keys():
+			var deck_key := str(key)
+			if deck_key.is_empty():
+				continue
+			deck_progress[deck_key] = clampi(int(deck_progress_data[key]), -1, ASCENSION_MAX)
+	unlocked_titles = []
+	var titles_value: Variant = data.get("unlocked_titles", [])
+	if titles_value is Array:
+		var raw_titles: Array = titles_value
+		for title_value in raw_titles:
+			var title_text := str(title_value)
+			if not title_text.is_empty() and not unlocked_titles.has(title_text):
+				unlocked_titles.append(title_text)
+	equipped_title = str(data.get("equipped_title", ""))
+	saved_run = {}
+	var saved_run_value: Variant = data.get("saved_run", {})
+	if saved_run_value is Dictionary:
+		var saved_run_data: Dictionary = saved_run_value
+		if saved_run_data.has("run_state"):
+			saved_run = saved_run_data.duplicate(true)
+	settings = DEFAULT_SETTINGS.duplicate()
+	var settings_value: Variant = data.get("settings", {})
+	if settings_value is Dictionary:
+		var settings_data: Dictionary = settings_value
+		for key in DEFAULT_SETTINGS.keys():
+			if settings_data.has(key):
+				settings[key] = clampi(int(settings_data[key]), 0, 100)
+	seen_cards = _strings_to_ids(data.get("seen_cards", []))
+	seen_relics = _strings_to_ids(data.get("seen_relics", []))
+	card_usage = {}
+	var card_usage_value: Variant = data.get("card_usage", {})
+	if card_usage_value is Dictionary:
+		var card_usage_data: Dictionary = card_usage_value
+		for key in card_usage_data.keys():
+			card_usage[str(key)] = maxi(int(card_usage_data[key]), 0)
+	relic_usage = {}
+	var relic_usage_value: Variant = data.get("relic_usage", {})
+	if relic_usage_value is Dictionary:
+		var relic_usage_data: Dictionary = relic_usage_value
+		for key in relic_usage_data.keys():
+			relic_usage[str(key)] = maxi(int(relic_usage_data[key]), 0)
+	_backfill_collection_from_leaderboard()
+	for card_id in CardCatalog.get_card_ids():
+		if not unlocked_cards.has(card_id):
+			unlocked_cards.append(card_id)
+
+
+func _backfill_collection_from_leaderboard() -> void:
+	if not seen_cards.is_empty() or not seen_relics.is_empty():
+		return
+	if leaderboard.is_empty():
+		return
+	for entry in leaderboard:
+		var deck_list := _string_array(entry.get("deck", []))
+		for card_text in deck_list:
+			var card_id := StringName(card_text)
+			if not seen_cards.has(card_id):
+				seen_cards.append(card_id)
+			card_usage[card_text] = int(card_usage.get(card_text, 0)) + 1
+		var relic_list := _string_array(entry.get("relics", []))
+		for relic_text in relic_list:
+			var relic_id := StringName(relic_text)
+			if not seen_relics.has(relic_id):
+				seen_relics.append(relic_id)
+			relic_usage[relic_text] = int(relic_usage.get(relic_text, 0)) + 1
 
 
 func _parse_leaderboard(raw: Variant) -> Array[Dictionary]:
@@ -586,11 +819,15 @@ func _parse_leaderboard(raw: Variant) -> Array[Dictionary]:
 		var data: Dictionary = item
 		var deck := _string_array(data.get("deck", []))
 		var relics := _string_array(data.get("relics", []))
+		var deck_id_text := str(data.get("deck_id", "base"))
+		if deck_id_text.is_empty():
+			deck_id_text = "base"
 		entries.append({
 			"score": maxi(int(data.get("score", 0)), 0),
 			"floors": clampi(int(data.get("floors", 0)), 0, 99),
 			"victory": bool(data.get("victory", false)),
 			"ascension": clampi(int(data.get("ascension", 0)), 0, ASCENSION_MAX),
+			"deck_id": deck_id_text,
 			"daily": bool(data.get("daily", false)),
 			"daily_date": str(data.get("daily_date", "")),
 			"seed": int(data.get("seed", 0)),

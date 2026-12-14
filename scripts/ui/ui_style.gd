@@ -108,9 +108,42 @@ static func style_button(button: Button, font_size: int = 24, accent_color: Colo
 static func attach_hover_lift(control: Control, scale_up: float = 1.045) -> void:
 	if control == null:
 		return
-	control.mouse_entered.connect(func() -> void: _tween_control_scale(control, scale_up))
+	control.mouse_entered.connect(func() -> void:
+		_tween_control_scale(control, scale_up)
+		_play_ui_sound(control, &"play_hover")
+	)
 	control.mouse_exited.connect(func() -> void: _tween_control_scale(control, 1.0))
-	control.pressed.connect(func() -> void: _tween_control_scale(control, 1.0))
+	control.pressed.connect(func() -> void:
+		_tween_control_scale(control, 1.0)
+		_play_ui_sound(control, &"play_ui_click")
+	)
+
+
+static func play_panel_intro(panel: Control) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	panel.pivot_offset = panel.size * 0.5
+	panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	panel.scale = Vector2(0.94, 0.94)
+	var tween := panel.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(panel, "modulate", Color.WHITE, 0.22) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_OUT)
+	tween.tween_property(panel, "scale", Vector2.ONE, 0.3) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+
+
+static func _play_ui_sound(control: Control, method_name: StringName) -> void:
+	if control == null or not control.is_inside_tree():
+		return
+	var main := control.get_tree().root.get_node_or_null("Main")
+	if main == null:
+		return
+	var sfx := main.get_node_or_null("SfxDirector")
+	if sfx != null and sfx.has_method(method_name):
+		sfx.call(method_name)
 
 
 static func _tween_control_scale(control: Control, target_scale: float) -> void:

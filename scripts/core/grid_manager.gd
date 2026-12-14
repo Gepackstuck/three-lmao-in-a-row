@@ -115,7 +115,7 @@ func is_blocked(position: Vector2i) -> bool:
 
 
 func is_immovable(position: Vector2i) -> bool:
-	return is_frozen(position) or is_blocked(position)
+	return is_blocked(position)
 
 
 func get_frozen_turns(position: Vector2i) -> int:
@@ -132,6 +132,16 @@ func get_immovable_cells() -> Array[Vector2i]:
 		for x in width:
 			var position := Vector2i(x, y)
 			if is_immovable(position):
+				cells.append(position)
+	return cells
+
+
+func get_frosted_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var position := Vector2i(x, y)
+			if is_frozen(position):
 				cells.append(position)
 	return cells
 

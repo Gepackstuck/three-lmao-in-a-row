@@ -1,6 +1,7 @@
 extends TestCase
 
 const TEST_SEEDS: Array[int] = [0, 1, 2, 7, 42, 777, 12345]
+const FloorSolvabilityValidator := preload("res://scripts/run/floor_solvability_validator.gd")
 
 
 func _fresh_state() -> RunState:
@@ -175,15 +176,15 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	var generator := FloorGenerator.new()
 	var first := generator.generate(12345, 1, _fresh_state())
 	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
-	assert_equal(first.target_score, 240)
+	assert_equal(first.target_score, 130)
 	assert_equal(first.turn_limit, FloorGenerator.turn_limit_for_floor(1))
-	assert_equal(first.turn_limit, 3)
+	assert_equal(first.turn_limit, 4)
 	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
 	assert_equal(final_floor.floor_type, FloorData.FloorType.BOSS)
-	assert_true(final_floor.target_score >= 8000)
+	assert_true(final_floor.target_score >= 3000)
 	assert_true(final_floor.target_score > first.target_score * 20)
 	assert_equal(final_floor.turn_limit, FloorGenerator.turn_limit_for_floor(FloorGenerator.FINAL_FLOOR))
-	assert_equal(final_floor.turn_limit, 8)
+	assert_equal(final_floor.turn_limit, 9)
 	for floor_number in range(4, FloorGenerator.FINAL_FLOOR + 1):
 		var data := generator.generate(777, floor_number, _fresh_state())
 		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)
@@ -192,10 +193,10 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 func test_hard_difficulty_curve_values() -> void:
 	var generator := FloorGenerator.new()
 	var guaranteed_targets := {
-		1: 240,
-		4: 1210,
-		8: 3930,
-		12: 8330,
+		1: 130,
+		4: 570,
+		8: 1470,
+		12: 3260,
 	}
 	for floor_number in guaranteed_targets.keys():
 		var data := generator.generate(12345, floor_number, _fresh_state())
@@ -212,18 +213,73 @@ func test_hard_difficulty_curve_values() -> void:
 			var expected := int(round(
 				FloorGenerator.base_target_for_floor(floor_number) * multiplier / 10.0
 			)) * 10
+			if data.board_size.x < GridManager.DEFAULT_SIZE.x or data.board_size.y < GridManager.DEFAULT_SIZE.y:
+				expected = int(round(float(expected) * 0.9 / 10.0)) * 10
 			assert_equal(data.target_score, expected)
 			assert_equal(data.turn_limit, FloorGenerator.turn_limit_for_floor(floor_number))
-	assert_equal(FloorGenerator.base_target_for_floor(1), 240.0)
-	assert_equal(FloorGenerator.base_target_for_floor(2), 409.0)
-	assert_equal(FloorGenerator.base_target_for_floor(3), 666.0)
-	assert_equal(FloorGenerator.base_target_for_floor(6), 1965.0)
-	assert_equal(FloorGenerator.turn_limit_for_floor(1), 3)
-	assert_equal(FloorGenerator.turn_limit_for_floor(2), 3)
-	assert_equal(FloorGenerator.turn_limit_for_floor(3), 4)
-	assert_equal(FloorGenerator.turn_limit_for_floor(12), 8)
+	assert_equal(FloorGenerator.base_target_for_floor(1), 130.0)
+	assert_equal(FloorGenerator.base_target_for_floor(2), 215.0)
+	assert_equal(FloorGenerator.base_target_for_floor(3), 330.0)
+	assert_equal(FloorGenerator.base_target_for_floor(6), 855.0)
+	assert_equal(FloorGenerator.turn_limit_for_floor(1), 4)
+	assert_equal(FloorGenerator.turn_limit_for_floor(2), 4)
+	assert_equal(FloorGenerator.turn_limit_for_floor(3), 5)
+	assert_equal(FloorGenerator.turn_limit_for_floor(12), 9)
 	for floor_number in range(2, FloorGenerator.FINAL_FLOOR + 1):
 		assert_true(
 			FloorGenerator.base_target_for_floor(floor_number)
 			> FloorGenerator.base_target_for_floor(floor_number - 1)
 		)
+
+
+func test_solvability_validator_accepts_reachable_and_rejects_impossible_target() -> void:
+	var generator := FloorGenerator.new()
+	var state := _fresh_state()
+	var data := generator.generate(12345, 1, state)
+	assert_true(FloorSolvabilityValidator.is_passable(
+		data,
+		state,
+		data.target_score,
+		data.turn_limit,
+		data.seed_value
+	))
+	assert_false(FloorSolvabilityValidator.is_passable(
+		data,
+		state,
+		999999,
+		data.turn_limit,
+		data.seed_value
+	))
+	generator.ensure_solvable_floor(data, state)
+	var repaired_grid := data.create_grid()
+	assert_true(MatchThreeLogic.find_matches(repaired_grid).is_empty())
+	assert_true(PuzzleStateValidator.has_valid_move(repaired_grid))
+
+
+func test_early_floor_modifiers_stay_fair_and_color_goals_match_deck() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		var first := generator.generate(seed_value, 1, _fresh_state())
+		assert_true(first.modifiers.size() >= 1 and first.modifiers.size() <= 2)
+		for modifier in first.modifiers:
+			assert_false(modifier.effect_type == FloorModifier.EffectType.IMMOVABLE_COLOR)
+			assert_false(modifier.effect_type == FloorModifier.EffectType.BANE_COLOR)
+		for floor_number in range(1, FloorGenerator.FINAL_FLOOR + 1):
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			for modifier in data.modifiers:
+				if modifier.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL \
+						or modifier.effect_type == FloorModifier.EffectType.BANE_COLOR:
+					assert_true(
+						modifier.color == GridManager.PieceType.RED
+						or modifier.color == GridManager.PieceType.BLUE
+						or modifier.color == GridManager.PieceType.GREEN
+					)
+	var yellow_state := RunState.new()
+	yellow_state.deck = [&"red_orb", &"yellow_spark"]
+	var yellow_data := generator.generate(12345, 2, yellow_state)
+	for modifier in yellow_data.modifiers:
+		if modifier.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL:
+			assert_true(
+				modifier.color == GridManager.PieceType.RED
+				or modifier.color == GridManager.PieceType.YELLOW
+			)

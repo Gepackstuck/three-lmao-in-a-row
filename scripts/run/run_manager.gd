@@ -67,6 +67,38 @@ func get_timeout_damage() -> int:
 	return 4 + maxi(_run_state.floor_number, 1)
 
 
+func is_reward_chosen() -> bool:
+	return _reward_chosen
+
+
+func restore_saved_run(data: Dictionary) -> bool:
+	if data.is_empty():
+		return false
+	var state_value: Variant = data.get("run_state", {})
+	if not state_value is Dictionary:
+		return false
+	var state_data: Dictionary = state_value
+	_run_state = RunState.from_dict(state_data)
+	_phase = _phase_from_int(int(data.get("phase", int(RunPhase.FLOOR_ACTIVE))))
+	floor_score = maxi(int(data.get("floor_score", 0)), 0)
+	turns_used = maxi(int(data.get("turns_used", 0)), 0)
+	turn_limit_value = maxi(int(data.get("turn_limit", 0)), 0)
+	target_score = maxi(int(data.get("target_score", 0)), 0)
+	_reward_chosen = bool(data.get("reward_chosen", false))
+	var floor_value: Variant = data.get("floor", {})
+	if floor_value is Dictionary:
+		var floor_data: Dictionary = floor_value
+		_current_floor = FloorData.from_dict(floor_data)
+	else:
+		_current_floor = null
+	_last_result = null
+	ascension_level = _run_state.ascension_level
+	hp_changed.emit(_run_state.hp, _run_state.max_hp)
+	score_changed.emit(floor_score, target_score)
+	turns_changed.emit(turns_used, turn_limit_value)
+	return _current_floor != null
+
+
 func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	var chosen_seed := seed
 	if chosen_seed < 0:
@@ -74,18 +106,39 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 		seed_rng.randomize()
 		chosen_seed = seed_rng.randi()
 	_run_state = RunState.new()
-	ascension_level = clampi(int(loadout.get("ascension", 0)), 0, 5)
+	ascension_level = clampi(int(loadout.get("ascension", 0)), 0, RunSetupCatalog.max_stake_level())
 	_run_state.run_seed = chosen_seed
+	var deck_text := str(loadout.get("deck_id", "base"))
+	_run_state.deck_id = StringName(deck_text) if not deck_text.is_empty() else &"base"
+	var deck_entry := RunSetupCatalog.deck_by_id(_run_state.deck_id)
+	var deck_bonuses: Dictionary = deck_entry.get("bonuses", {})
+	var stake_effects := RunSetupCatalog.stake_effects_for(_run_state.deck_id, ascension_level)
+	_run_state.bonus_turns_per_floor = maxi(int(deck_bonuses.get("turns", 0)), 0)
+	_run_state.ice_break_bonus_extra = maxi(int(deck_bonuses.get("ice_break_bonus", 0)), 0)
+	_run_state.cascade_score_bonus = maxi(int(deck_bonuses.get("cascade_score", 0)), 0)
+	_run_state.cascade_charge_perk = maxi(int(deck_bonuses.get("cascade_charge", 0)), 0)
+	_run_state.free_shop_rerolls_per_shop = maxi(int(deck_bonuses.get("free_rerolls", 0)), 0)
 	_run_state.is_daily = bool(loadout.get("is_daily", false))
 	_run_state.daily_date = str(loadout.get("daily_date", ""))
+	_run_state.endless = bool(loadout.get("endless", false))
 	_run_state.ascension_level = ascension_level
 	_run_state.floor_number = 1
 	_run_state.floors_cleared = 0
 	var max_hp_value := maxi(int(loadout.get("max_hp", RunState.DEFAULT_MAX_HP)), 1)
 	_run_state.max_hp = max_hp_value
 	_run_state.hp = max_hp_value
-	_run_state.gold = maxi(int(loadout.get("gold", 0)), 0)
-	var max_charges := maxi(int(loadout.get("gravity_charges", RunState.DEFAULT_GRAVITY_CHARGES)), 0)
+	_run_state.gold = maxi(
+		int(loadout.get("gold", 0))
+		+ int(deck_bonuses.get("gold", 0))
+		- int(stake_effects.get("gold_penalty", 0)),
+		0
+	)
+	var max_charges := maxi(
+		int(loadout.get("gravity_charges", RunState.DEFAULT_GRAVITY_CHARGES))
+		+ int(deck_bonuses.get("gravity_charges", 0))
+		- int(stake_effects.get("charge_penalty", 0)),
+		0
+	)
 	_run_state.max_gravity_charges = max_charges
 	_run_state.gravity_charges = max_charges
 	_run_state.unlocked_cards = _ids_from_variant(loadout.get("unlocked_cards", []))
@@ -115,6 +168,56 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 
 
 func advance_floor() -> FloorData:
+	return _advance_floor_internal(1, -1)
+
+
+func _floor_cap() -> int:
+	if _run_state != null and _run_state.endless:
+		return 999
+	return max_floors
+
+
+func get_route_options() -> Array[RouteOption]:
+	if _run_state == null or _current_floor == null:
+		return []
+	var next_floor := _run_state.floor_number + 1
+	var cap := _floor_cap()
+	if next_floor > cap:
+		return []
+	var target_multiplier := 1.0
+	if _run_state.ascension_level > 0:
+		var stake_effects := RunSetupCatalog.stake_effects_for(
+			_run_state.deck_id,
+			_run_state.ascension_level
+		)
+		target_multiplier = float(stake_effects.get("target_multiplier", 1.0))
+	return RouteOption.generate_options(_run_state.run_seed, next_floor, cap, target_multiplier)
+
+
+func advance_through_route(option: RouteOption) -> FloorData:
+	if option == null:
+		return advance_floor()
+	if _run_state == null or _phase != RunPhase.REWARD_PICK:
+		push_error("Route can only be chosen after a cleared floor.")
+		return null
+	if option.kind == RouteOption.Kind.SKIP and option.target_floor > _floor_cap():
+		push_error("Cannot skip past the final floor.")
+		return null
+	var step := 1
+	if option.kind == RouteOption.Kind.SKIP:
+		step = 2
+	var forced_type := -1
+	match option.kind:
+		RouteOption.Kind.NORMAL:
+			forced_type = int(FloorData.FloorType.NORMAL)
+		RouteOption.Kind.ELITE:
+			forced_type = int(FloorData.FloorType.ELITE)
+		RouteOption.Kind.BOSS:
+			forced_type = int(FloorData.FloorType.BOSS)
+	return _advance_floor_internal(step, forced_type)
+
+
+func _advance_floor_internal(step: int, forced_floor_type: int) -> FloorData:
 	if _run_state == null or _phase == RunPhase.RUN_OVER:
 		push_error("Cannot advance floor without an active run.")
 		return null
@@ -122,21 +225,31 @@ func advance_floor() -> FloorData:
 		if not _reward_chosen:
 			push_error("Choose a reward before advancing to the next floor.")
 			return null
-		_run_state.floor_number += 1
+		_run_state.floor_number += step
 	elif _phase != RunPhase.IDLE:
 		push_error("advance_floor() is not allowed in phase %s." % _phase_name(_phase))
 		return null
 	var data := _get_floor_generator().generate(
 		_run_state.run_seed,
 		_run_state.floor_number,
-		_run_state
+		_run_state,
+		forced_floor_type
 	)
+	for modifier in data.modifiers:
+		if modifier.effect_type == FloorModifier.EffectType.TURN_MODIFIER:
+			data.turn_limit = maxi(data.turn_limit + modifier.effect_value, 2)
+	var stake_effects := RunSetupCatalog.stake_effects_for(_run_state.deck_id, ascension_level)
 	if ascension_level > 0:
 		data.target_score = int(round(
-			float(data.target_score) * (1.0 + 0.08 * float(ascension_level)) / 10.0
+			float(data.target_score) * float(stake_effects.get("target_multiplier", 1.0)) / 10.0
 		)) * 10
-		if ascension_level >= 3:
-			data.turn_limit = maxi(data.turn_limit - 1, 3)
+		data.turn_limit = maxi(
+			data.turn_limit - int(stake_effects.get("turn_penalty", 0)),
+			3
+		)
+	if _run_state.bonus_turns_per_floor > 0 and (_run_state.floor_number - 1) % 4 == 0:
+		data.turn_limit = maxi(data.turn_limit + _run_state.bonus_turns_per_floor, 2)
+	_get_floor_generator().ensure_solvable_floor(data, _run_state)
 	_current_floor = data
 	_reward_chosen = false
 	floor_score = 0
@@ -195,7 +308,7 @@ func complete_floor() -> bool:
 	_run_state.floors_cleared += 1
 	_phase = RunPhase.FLOOR_CLEARED
 	floor_cleared.emit(cleared_floor)
-	if cleared_floor >= max_floors:
+	if cleared_floor >= max_floors and not _run_state.endless:
 		end_run(true)
 		return true
 	_reward_chosen = false
@@ -271,7 +384,7 @@ func end_run(victory: bool) -> RunResult:
 func capture_snapshot() -> Dictionary:
 	if _run_state == null:
 		return {}
-	return {
+	var snapshot := {
 		"run_state": _run_state.to_dict(),
 		"phase": int(_phase),
 		"floor_score": floor_score,
@@ -280,6 +393,9 @@ func capture_snapshot() -> Dictionary:
 		"target_score": target_score,
 		"reward_chosen": _reward_chosen,
 	}
+	if _current_floor != null:
+		snapshot["floor"] = _current_floor.to_dict()
+	return snapshot
 
 
 func restore_snapshot(snapshot: Dictionary) -> bool:
