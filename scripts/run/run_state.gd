@@ -19,6 +19,9 @@ var unlocked_cards: Array[StringName] = []
 var cheat_death_used: bool = false
 var free_rotations_remaining: int = 0
 var run_score: int = 0
+var is_daily: bool = false
+var daily_date: String = ""
+var ascension_level: int = 0
 
 
 func add_gold(amount: int) -> void:
@@ -164,6 +167,9 @@ func to_dict() -> Dictionary:
 		"cheat_death_used": cheat_death_used,
 		"free_rotations_remaining": free_rotations_remaining,
 		"run_score": run_score,
+		"is_daily": is_daily,
+		"daily_date": daily_date,
+		"ascension_level": ascension_level,
 	}
 
 
@@ -184,6 +190,9 @@ func restore_from_dict(data: Dictionary) -> void:
 	cheat_death_used = restored.cheat_death_used
 	free_rotations_remaining = restored.free_rotations_remaining
 	run_score = restored.run_score
+	is_daily = restored.is_daily
+	daily_date = restored.daily_date
+	ascension_level = restored.ascension_level
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -210,6 +219,9 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.cheat_death_used = bool(data.get("cheat_death_used", false))
 	state.free_rotations_remaining = maxi(int(data.get("free_rotations_remaining", 0)), 0)
 	state.run_score = maxi(int(data.get("run_score", 0)), 0)
+	state.is_daily = bool(data.get("is_daily", false))
+	state.daily_date = str(data.get("daily_date", ""))
+	state.ascension_level = clampi(int(data.get("ascension_level", 0)), 0, 5)
 	return state
 
 

@@ -46,3 +46,20 @@ func test_to_dict_serializes_unlocked_ids() -> void:
 	assert_equal(data["meta_currency_gained"], 10 + 25 + 25)
 	data["unlocked_ids"].append("mutated")
 	assert_equal(result.unlocked_ids.size(), 2)
+
+
+func test_result_copies_daily_and_ascension_fields() -> void:
+	var state := RunState.new()
+	state.is_daily = true
+	state.daily_date = "2026-12-14"
+	state.ascension_level = 3
+	var result := RunResult.new(state, false)
+	assert_true(result.is_daily)
+	assert_equal(result.daily_date, "2026-12-14")
+	assert_equal(result.ascension_level, 3)
+	assert_equal(result.leaderboard_rank, 0)
+	assert_false(result.is_new_best_score)
+	var data := result.to_dict()
+	assert_true(bool(data["is_daily"]))
+	assert_equal(data["daily_date"], "2026-12-14")
+	assert_equal(data["ascension_level"], 3)

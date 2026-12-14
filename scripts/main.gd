@@ -58,6 +58,11 @@ var _color_goal_rewarded := false
 var _run_manager
 var _meta
 var _workshop_screen: WorkshopScreen
+var _main_menu: MainMenuScreen
+var _leaderboard_screen: LeaderboardScreen
+var _progress_screen: ProgressScreen
+var _menu_open := false
+var _preview_active := false
 
 
 func _ready() -> void:
@@ -70,6 +75,15 @@ func _ready() -> void:
 	_workshop_screen.ascension_changed.connect(_on_workshop_ascension_changed)
 	_workshop_screen.sound_toggled.connect(_on_workshop_sound_toggled)
 	_workshop_screen.closed.connect(_on_workshop_closed)
+	_main_menu = MainMenuScreen.new()
+	_main_menu.name = "MainMenuScreen"
+	add_child(_main_menu)
+	_leaderboard_screen = LeaderboardScreen.new()
+	_leaderboard_screen.name = "LeaderboardScreen"
+	add_child(_leaderboard_screen)
+	_progress_screen = ProgressScreen.new()
+	_progress_screen.name = "ProgressScreen"
+	add_child(_progress_screen)
 	_undo_redo = UndoRedo.new()
 	_undo_redo.clear_history()
 	if _world_env != null and _world_env.environment != null and _world_env.environment.sky != null:
@@ -79,7 +93,12 @@ func _ready() -> void:
 	_load_shard_catalog()
 	_fx.bind(_camera_rig.camera)
 	_connect_signals()
+	_preview_active = true
+	_menu_open = true
+	_modal_open = true
 	_start_new_run()
+	_preview_active = true
+	_open_main_menu()
 
 
 func _exit_tree() -> void:
@@ -136,9 +155,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				_workshop_screen.hide_screen()
 			else:
 				_open_workshop()
+		KEY_ESCAPE:
+			_handle_escape()
 		KEY_F2:
 			_sfx.set_muted(not _sfx.is_muted())
 			_hud.show_message("ЗВУК: ВЫКЛ" if _sfx.is_muted() else "ЗВУК: ВКЛ")
+			_refresh_menu_if_visible()
 
 
 func _connect_signals() -> void:
@@ -157,8 +179,22 @@ func _connect_signals() -> void:
 	_hud.undo_requested.connect(_request_undo)
 	_hud.tutorial_requested.connect(_open_tutorial)
 	_hud.workshop_requested.connect(_open_workshop)
+	_hud.menu_requested.connect(_on_hud_menu_pressed)
 	_death_screen.workshop_requested.connect(_open_workshop)
 	_death_screen.daily_requested.connect(_on_daily_requested)
+	_death_screen.menu_requested.connect(_on_death_menu_requested)
+	_main_menu.new_run_requested.connect(_on_menu_new_run)
+	_main_menu.continue_requested.connect(_on_menu_continue)
+	_main_menu.daily_requested.connect(_on_menu_daily)
+	_main_menu.leaderboard_requested.connect(_open_leaderboard)
+	_main_menu.progress_requested.connect(_open_progress)
+	_main_menu.workshop_requested.connect(_open_workshop)
+	_main_menu.tutorial_requested.connect(_on_menu_tutorial)
+	_main_menu.ascension_changed.connect(_on_menu_ascension_changed)
+	_main_menu.sound_toggled.connect(_on_menu_sound_toggled)
+	_main_menu.quit_requested.connect(_on_menu_quit)
+	_leaderboard_screen.closed.connect(_on_leaderboard_closed)
+	_progress_screen.closed.connect(_on_progress_closed)
 	_tutorial_screen.closed.connect(_on_tutorial_closed)
 	_board_input.cell_clicked.connect(_on_cell_clicked)
 	_board_input.swap_requested.connect(_on_swap_requested)
@@ -183,9 +219,12 @@ func _toggle_fullscreen() -> void:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
-func _start_new_run(seed_override: int = -1) -> void:
+func _start_new_run(seed_override: int = -1, is_daily: bool = false, daily_date: String = "") -> void:
 	var loadout: Dictionary = _meta.get_starting_loadout()
 	var chosen_seed := start_seed if seed_override < 0 else seed_override
+	if is_daily:
+		loadout["is_daily"] = true
+		loadout["daily_date"] = daily_date if not daily_date.is_empty() else str(_meta.get_daily_date_key())
 	_run_manager.start_run(chosen_seed, loadout)
 
 
@@ -322,7 +361,7 @@ func _on_floor_started(data: FloorData) -> void:
 		_run_manager.grant_extra_turns(extra_moves)
 	_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
 	_sfx.play(&"match")
-	if data.floor_number == 1 and not bool(_meta.tutorial_seen):
+	if data.floor_number == 1 and not bool(_meta.tutorial_seen) and not _menu_open:
 		_open_tutorial()
 	_update_input_state()
 
@@ -388,15 +427,182 @@ func _on_run_ended(result: RunResult) -> void:
 	_is_resolving = false
 	_gravity.set_resolving(false)
 	_run_state = null
+	_preview_active = false
+	_menu_open = false
 	_board_input.set_enabled(false)
 	_hud.update_undo_enabled(false)
 	_death_screen.show_result(result)
 	_sfx.play(&"damage")
 
 
+func _has_active_run() -> bool:
+	return not _preview_active and _run_manager.get_run_state() != null
+
+
+func _handle_escape() -> void:
+	if _tutorial_screen.is_open():
+		_tutorial_screen.close()
+		return
+	if _leaderboard_screen.visible:
+		_leaderboard_screen.hide_screen()
+		_on_leaderboard_closed()
+		return
+	if _progress_screen.visible:
+		_progress_screen.hide_screen()
+		_on_progress_closed()
+		return
+	if _workshop_screen.visible:
+		_on_workshop_closed()
+		_workshop_screen.hide_screen()
+		return
+	if _main_menu.visible:
+		return
+	if _death_screen.visible:
+		_on_death_menu_requested()
+		return
+	if _modal_open or _is_resolving:
+		return
+	if _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
+		_open_main_menu()
+
+
+func _dismiss_main_menu() -> void:
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_menu_open = false
+	_preview_active = false
+	if _leaderboard_screen != null:
+		_leaderboard_screen.hide_screen()
+	if _progress_screen != null:
+		_progress_screen.hide_screen()
+	if _workshop_screen != null:
+		_workshop_screen.hide_screen()
+	if _hud != null:
+		_hud.visible = true
+
+
+func _open_main_menu() -> void:
+	if _main_menu == null or _meta == null or _is_resolving:
+		return
+	_menu_open = true
+	_modal_open = true
+	_clear_selection()
+	if _board_input != null:
+		_board_input.cancel_pointer()
+	if _leaderboard_screen != null:
+		_leaderboard_screen.hide_screen()
+	if _progress_screen != null:
+		_progress_screen.hide_screen()
+	if _workshop_screen != null:
+		_workshop_screen.hide_screen()
+	if _hud != null:
+		_hud.visible = false
+	_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run())
+	_update_input_state()
+
+
+func _refresh_menu_if_visible() -> void:
+	if _main_menu != null and _main_menu.visible:
+		_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run())
+
+
+func _on_menu_new_run() -> void:
+	_dismiss_main_menu()
+	_modal_open = false
+	_start_new_run()
+	_sfx.play(&"swap")
+
+
+func _on_menu_continue() -> void:
+	_dismiss_main_menu()
+	_modal_open = false
+	_update_input_state()
+	_sfx.play(&"swap")
+	if _run_manager.get_run_state() != null:
+		if _floor_data != null and _floor_data.floor_number == 1 and not bool(_meta.tutorial_seen):
+			_open_tutorial()
+
+
+func _on_menu_daily() -> void:
+	_dismiss_main_menu()
+	_modal_open = false
+	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
+	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
+	_sfx.play(&"swap")
+
+
+func _on_menu_tutorial() -> void:
+	if _main_menu != null and _main_menu.visible:
+		_open_tutorial()
+
+
+func _on_menu_ascension_changed(level: int) -> void:
+	if _meta == null:
+		return
+	if _meta.set_ascension_level(level):
+		_sfx.play(&"swap")
+	_refresh_menu_if_visible()
+
+
+func _on_menu_sound_toggled() -> void:
+	_sfx.set_muted(not _sfx.is_muted())
+	_refresh_menu_if_visible()
+
+
+func _on_menu_quit() -> void:
+	get_tree().quit()
+
+
+func _on_hud_menu_pressed() -> void:
+	if _is_resolving or _modal_open:
+		return
+	if _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
+		_open_main_menu()
+
+
+func _on_death_menu_requested() -> void:
+	_death_screen.hide_screen()
+	_preview_active = false
+	_open_main_menu()
+
+
+func _open_leaderboard() -> void:
+	if _leaderboard_screen == null or _meta == null or _is_resolving:
+		return
+	_modal_open = true
+	_clear_selection()
+	_leaderboard_screen.show_leaderboard(_meta)
+	_update_input_state()
+
+
+func _on_leaderboard_closed() -> void:
+	_leaderboard_screen.hide_screen()
+	_modal_open = _main_menu.visible or _death_screen.visible
+	_refresh_menu_if_visible()
+	_update_input_state()
+
+
+func _open_progress() -> void:
+	if _progress_screen == null or _meta == null or _is_resolving:
+		return
+	_modal_open = true
+	_clear_selection()
+	_progress_screen.show_progress(_meta)
+	_update_input_state()
+
+
+func _on_progress_closed() -> void:
+	_progress_screen.hide_screen()
+	_modal_open = _main_menu.visible or _death_screen.visible
+	_refresh_menu_if_visible()
+	_update_input_state()
+
+
 func _on_restart_requested() -> void:
 	_death_screen.hide_screen()
 	_workshop_screen.hide_screen()
+	_menu_open = false
+	_preview_active = false
 	_modal_open = false
 	_start_new_run()
 
@@ -404,15 +610,17 @@ func _on_restart_requested() -> void:
 func _on_daily_requested() -> void:
 	_death_screen.hide_screen()
 	_workshop_screen.hide_screen()
+	_menu_open = false
+	_preview_active = false
 	_modal_open = false
-	_start_new_run(_meta.get_daily_seed())
+	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
 	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
 
 
 func _open_workshop() -> void:
 	if _is_resolving or _workshop_screen == null or _meta == null:
 		return
-	if _modal_open and not _death_screen.visible and not _workshop_screen.visible:
+	if _modal_open and not _death_screen.visible and not _main_menu.visible and not _workshop_screen.visible:
 		return
 	_modal_open = true
 	_clear_selection()
@@ -422,7 +630,10 @@ func _open_workshop() -> void:
 
 func _on_workshop_closed() -> void:
 	_workshop_screen.hide_screen()
-	if not _death_screen.visible:
+	if _main_menu.visible:
+		_modal_open = true
+		_refresh_menu_if_visible()
+	elif not _death_screen.visible:
 		_modal_open = false
 	_update_input_state()
 
@@ -433,6 +644,7 @@ func _on_workshop_buy_requested(upgrade_id: String) -> void:
 	if _meta.buy_upgrade(upgrade_id):
 		_sfx.play(&"reward")
 	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
 
 
 func _on_workshop_ascension_changed(level: int) -> void:
@@ -441,11 +653,13 @@ func _on_workshop_ascension_changed(level: int) -> void:
 	if _meta.set_ascension_level(level):
 		_sfx.play(&"swap")
 	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
 
 
 func _on_workshop_sound_toggled() -> void:
 	_sfx.set_muted(not _sfx.is_muted())
 	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
 
 
 func _on_shards_granted(shard_ids: Array[StringName]) -> void:
@@ -1106,7 +1320,9 @@ func _activate_shards(shards: Array[RuleShardResource]) -> void:
 
 
 func _open_tutorial() -> void:
-	if _is_resolving or _modal_open or _run_state == null:
+	if _is_resolving or _run_state == null:
+		return
+	if _modal_open and not _main_menu.visible:
 		return
 	if _tutorial_screen.is_open():
 		return
@@ -1117,7 +1333,11 @@ func _open_tutorial() -> void:
 
 
 func _on_tutorial_closed() -> void:
-	_modal_open = false
+	if _main_menu.visible:
+		_modal_open = true
+		_refresh_menu_if_visible()
+	else:
+		_modal_open = false
 	if _meta != null and not bool(_meta.tutorial_seen):
 		_meta.mark_tutorial_seen()
 	_update_input_state()
@@ -1457,12 +1677,20 @@ func _close_all_modals_silent() -> void:
 		_event_screen.hide_screen()
 	if _tutorial_screen != null:
 		_tutorial_screen.hide_screen()
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	if _leaderboard_screen != null:
+		_leaderboard_screen.hide_screen()
+	if _progress_screen != null:
+		_progress_screen.hide_screen()
+	if _workshop_screen != null:
+		_workshop_screen.hide_screen()
 
 
 func _can_player_act() -> bool:
 	if _grid == null or _gravity == null:
 		return false
-	if _is_resolving or _modal_open:
+	if _is_resolving or _modal_open or _menu_open:
 		return false
 	return _run_manager.get_run_state() != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE
 
@@ -1472,7 +1700,7 @@ func _can_use_shards() -> bool:
 
 
 func _can_time_tick() -> bool:
-	if _is_resolving or _modal_open:
+	if _is_resolving or _modal_open or _menu_open:
 		return false
 	if _run_manager.get_run_state() == null:
 		return false
@@ -1497,6 +1725,7 @@ func _update_input_state() -> void:
 	if _board_input != null:
 		_board_input.set_enabled(can_act)
 	if _hud != null:
+		_hud.visible = not _menu_open
 		_hud.update_undo_enabled(_can_undo and not _is_resolving and not _modal_open and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE)
 	_refresh_shards_hud()
 

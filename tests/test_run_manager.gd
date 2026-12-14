@@ -431,3 +431,26 @@ func test_ascension_scales_target_and_turns() -> void:
 	assert_equal(hard.get_target_score(), int(round(float(normal_target) * (1.0 + 0.08 * 4.0) / 10.0)) * 10)
 	assert_equal(hard.get_turn_limit(), maxi(normal_limit - 1, 3))
 	hard.free()
+
+
+func test_daily_metadata_is_captured_in_state_and_result() -> void:
+	var manager = _new_manager()
+	manager.start_run(777, {
+		"ascension": 2,
+		"is_daily": true,
+		"daily_date": "2026-12-14",
+	})
+	var state: RunState = manager.get_run_state()
+	assert_true(state.is_daily)
+	assert_equal(state.daily_date, "2026-12-14")
+	assert_equal(state.ascension_level, 2)
+	var snapshot: Dictionary = manager.capture_snapshot()
+	state.daily_date = "broken"
+	assert_true(manager.restore_snapshot(snapshot))
+	assert_equal(manager.get_run_state().daily_date, "2026-12-14")
+	assert_true(manager.get_run_state().is_daily)
+	var result: RunResult = manager.end_run(false)
+	assert_true(result.is_daily)
+	assert_equal(result.daily_date, "2026-12-14")
+	assert_equal(result.ascension_level, 2)
+	manager.free()

@@ -161,3 +161,162 @@ func test_tutorial_seen_flag_persists() -> void:
 	meta.free()
 	loaded.free()
 	_cleanup()
+
+
+func test_leaderboard_sorting_rank_filters_and_persistence() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	var first_state := RunState.new()
+	first_state.floors_cleared = 3
+	first_state.run_score = 500
+	first_state.deck = [&"red_orb", &"red_laser"]
+	first_state.relic_ids = [&"stone_heart"]
+	var first_result := _result_for_state(first_state, false)
+	meta.apply_run_result(first_result)
+	assert_equal(meta.leaderboard.size(), 1)
+	assert_equal(first_result.leaderboard_rank, 1)
+	assert_true(first_result.is_new_best_score)
+	assert_equal(meta.leaderboard[0]["score"], 500)
+	assert_equal(meta.leaderboard[0]["deck"], ["red_orb", "red_laser"])
+	assert_equal(meta.leaderboard[0]["relics"], ["stone_heart"])
+	var win_state := RunState.new()
+	win_state.floors_cleared = 12
+	win_state.run_score = 900
+	win_state.run_seed = 777
+	win_state.ascension_level = 2
+	win_state.deck = [&"red_orb", &"red_laser", &"blue_ice"]
+	win_state.relic_ids = [&"stone_heart", &"red_pulse"]
+	var win_result := _result_for_state(win_state, true)
+	meta.apply_run_result(win_result)
+	assert_equal(win_result.leaderboard_rank, 1)
+	assert_true(win_result.is_new_best_score)
+	assert_equal(meta.leaderboard.size(), 2)
+	assert_equal(meta.leaderboard[0]["score"], 900)
+	assert_equal(meta.leaderboard[1]["score"], 500)
+	assert_equal(meta.get_leaderboard("wins").size(), 1)
+	assert_equal(meta.get_leaderboard("daily").size(), 0)
+	assert_equal(meta.win_streak, 1)
+	assert_equal(meta.best_win_streak, 1)
+	assert_equal(meta.best_ascension_cleared, 2)
+	var low_state := RunState.new()
+	low_state.floors_cleared = 2
+	low_state.run_score = 300
+	var low_result := _result_for_state(low_state, false)
+	meta.apply_run_result(low_result)
+	assert_equal(low_result.leaderboard_rank, 3)
+	assert_false(low_result.is_new_best_score)
+	assert_equal(meta.leaderboard[2]["score"], 300)
+	assert_equal(meta.win_streak, 0)
+	assert_equal(meta.best_win_streak, 1)
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_equal(loaded.leaderboard.size(), 3)
+	assert_equal(loaded.leaderboard[0]["score"], 900)
+	assert_equal(loaded.leaderboard[0]["ascension"], 2)
+	assert_equal(loaded.best_win_streak, 1)
+	assert_equal(loaded.best_ascension_cleared, 2)
+	meta.free()
+	loaded.free()
+	_cleanup()
+
+
+func test_daily_streak_daily_filter_and_achievements() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	var first_daily := RunState.new()
+	first_daily.floors_cleared = 4
+	first_daily.run_score = 400
+	first_daily.is_daily = true
+	first_daily.daily_date = "2026-12-10"
+	meta.apply_run_result(_result_for_state(first_daily, false))
+	assert_equal(meta.daily_runs_played, 1)
+	assert_equal(meta.daily_streak, 1)
+	assert_equal(meta.best_daily_score, 400)
+	assert_equal(meta.get_daily_best_for_date("2026-12-10"), 400)
+	var second_daily := RunState.new()
+	second_daily.floors_cleared = 5
+	second_daily.run_score = 600
+	second_daily.is_daily = true
+	second_daily.daily_date = "2026-12-10"
+	meta.apply_run_result(_result_for_state(second_daily, false))
+	assert_equal(meta.daily_streak, 1)
+	assert_equal(meta.best_daily_score, 600)
+	assert_equal(meta.get_daily_best_for_date("2026-12-10"), 600)
+	var next_day := RunState.new()
+	next_day.floors_cleared = 5
+	next_day.run_score = 700
+	next_day.is_daily = true
+	next_day.daily_date = "2026-12-11"
+	next_day.victory = false
+	meta.apply_run_result(_result_for_state(next_day, false))
+	assert_equal(meta.daily_streak, 2)
+	assert_equal(meta.best_daily_streak, 2)
+	var skipped_day := RunState.new()
+	skipped_day.floors_cleared = 1
+	skipped_day.run_score = 50
+	skipped_day.is_daily = true
+	skipped_day.daily_date = "2026-12-13"
+	meta.apply_run_result(_result_for_state(skipped_day, false))
+	assert_equal(meta.daily_streak, 1)
+	assert_equal(meta.best_daily_streak, 2)
+	assert_equal(meta.get_leaderboard("daily").size(), 4)
+	assert_equal(meta.get_leaderboard("all").size(), 4)
+	assert_equal(meta.get_daily_best_for_date("2026-12-12"), 0)
+	var big_state := RunState.new()
+	big_state.floors_cleared = 12
+	big_state.run_score = 12000
+	big_state.deck = [&"red_orb", &"blue_ice", &"green_growth", &"red_laser", &"red_ember", &"yellow_spark", &"yellow_bolt", &"purple_vortex"]
+	big_state.relic_ids = [&"stone_heart", &"red_pulse", &"overtime", &"haggler"]
+	meta.apply_run_result(_result_for_state(big_state, true))
+	var achievements: Array[Dictionary] = meta.get_achievements()
+	assert_equal(achievements.size(), 10)
+	var unlocked_ids: Array[StringName] = []
+	for achievement in achievements:
+		if bool(achievement.get("unlocked", false)):
+			unlocked_ids.append(StringName(str(achievement.get("id", ""))))
+	assert_true(unlocked_ids.has(&"first_win"))
+	assert_true(unlocked_ids.has(&"boss_4"))
+	assert_true(unlocked_ids.has(&"boss_8"))
+	assert_true(unlocked_ids.has(&"score_10000"))
+	assert_true(unlocked_ids.has(&"big_deck"))
+	assert_true(unlocked_ids.has(&"relics_4"))
+	assert_false(unlocked_ids.has(&"daily_7"))
+	meta.meta_currency = 1000
+	for upgrade_id in ["start_gold", "start_gold", "start_gold", "extra_gravity_charge", "extra_gravity_charge", "shop_discount", "shop_discount", "shop_discount"]:
+		assert_true(meta.buy_upgrade(upgrade_id))
+	var updated_achievements: Array[Dictionary] = meta.get_achievements()
+	for achievement in updated_achievements:
+		if str(achievement.get("id", "")) == "upgrades_all":
+			assert_true(bool(achievement.get("unlocked", false)))
+	meta.free()
+	_cleanup()
+
+
+func test_version_two_migration_adds_leaderboard_fields() -> void:
+	_cleanup()
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	file.store_string(JSON.stringify({
+		"version": 2,
+		"meta_currency": 55,
+		"runs_played": 3,
+		"wins": 1,
+		"best_floor": 6,
+		"best_run_score": 4321,
+		"upgrades": {"start_gold": 1, "extra_gravity_charge": 0, "shop_discount": 1},
+	}))
+	file.close()
+	var meta = _make_meta()
+	meta.load_meta()
+	assert_equal(meta.version, meta.CURRENT_VERSION)
+	assert_equal(meta.meta_currency, 55)
+	assert_equal(meta.best_run_score, 4321)
+	assert_equal(meta.upgrades["start_gold"], 1)
+	assert_true(meta.leaderboard.is_empty())
+	assert_equal(meta.win_streak, 0)
+	assert_equal(meta.best_daily_streak, 0)
+	assert_equal(meta.best_ascension_cleared, -1)
+	assert_equal(meta.get_achievements().size(), 10)
+	meta.free()
+	_cleanup()

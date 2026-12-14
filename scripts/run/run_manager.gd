@@ -76,6 +76,9 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	_run_state = RunState.new()
 	ascension_level = clampi(int(loadout.get("ascension", 0)), 0, 5)
 	_run_state.run_seed = chosen_seed
+	_run_state.is_daily = bool(loadout.get("is_daily", false))
+	_run_state.daily_date = str(loadout.get("daily_date", ""))
+	_run_state.ascension_level = ascension_level
 	_run_state.floor_number = 1
 	_run_state.floors_cleared = 0
 	var max_hp_value := maxi(int(loadout.get("max_hp", RunState.DEFAULT_MAX_HP)), 1)

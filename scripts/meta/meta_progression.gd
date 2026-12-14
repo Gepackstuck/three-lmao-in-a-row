@@ -1,7 +1,8 @@
 extends Node
 
-const CURRENT_VERSION := 2
+const CURRENT_VERSION := 3
 const DEFAULT_SAVE_PATH := "user://meta.save"
+const MAX_LEADERBOARD_ENTRIES := 100
 const UPGRADE_COSTS := {
 	"start_gold": 30,
 	"extra_gravity_charge": 40,
@@ -57,6 +58,17 @@ var upgrades: Dictionary = {}
 var ascension_level: int = 0
 var best_run_score: int = 0
 var tutorial_seen: bool = false
+var leaderboard: Array[Dictionary] = []
+var win_streak: int = 0
+var best_win_streak: int = 0
+var daily_streak: int = 0
+var best_daily_streak: int = 0
+var last_daily_date: String = ""
+var best_daily_score: int = 0
+var daily_runs_played: int = 0
+var best_ascension_cleared: int = -1
+var max_deck_size: int = 0
+var max_relic_count: int = 0
 
 
 func _ready() -> void:
@@ -80,6 +92,17 @@ func reset_meta() -> void:
 	ascension_level = 0
 	best_run_score = 0
 	tutorial_seen = false
+	leaderboard = []
+	win_streak = 0
+	best_win_streak = 0
+	daily_streak = 0
+	best_daily_streak = 0
+	last_daily_date = ""
+	best_daily_score = 0
+	daily_runs_played = 0
+	best_ascension_cleared = -1
+	max_deck_size = 0
+	max_relic_count = 0
 
 
 func load_meta() -> void:
@@ -116,14 +139,64 @@ func save_meta() -> bool:
 func apply_run_result(result: RunResult) -> Array[StringName]:
 	if result == null:
 		return []
+	var previous_best := best_run_score
+	var score_value := maxi(result.final_score, 0)
 	meta_currency += maxi(result.meta_currency_gained, 0)
 	runs_played += 1
 	if result.victory:
 		wins += 1
+		win_streak += 1
+		best_win_streak = maxi(best_win_streak, win_streak)
+		best_ascension_cleared = maxi(best_ascension_cleared, result.ascension_level)
+	else:
+		win_streak = 0
 	best_floor = maxi(best_floor, result.floors_cleared)
 	total_floors_cleared += maxi(result.floors_cleared, 0)
 	total_gold += maxi(result.final_gold, 0)
-	best_run_score = maxi(best_run_score, maxi(result.final_score, 0))
+	best_run_score = maxi(best_run_score, score_value)
+	result.is_new_best_score = score_value > previous_best and score_value > 0
+	var deck_list := _string_array(result.final_state.get("deck", []))
+	var relic_list := _string_array(result.final_state.get("relic_ids", []))
+	max_deck_size = maxi(max_deck_size, deck_list.size())
+	max_relic_count = maxi(max_relic_count, relic_list.size())
+	var entry_daily := result.is_daily
+	var entry_daily_date := result.daily_date
+	if entry_daily:
+		daily_runs_played += 1
+		best_daily_score = maxi(best_daily_score, score_value)
+		if entry_daily_date.is_empty():
+			entry_daily_date = get_daily_date_key()
+		_update_daily_streak(entry_daily_date)
+	var rank := 1
+	for existing in leaderboard:
+		if int(existing.get("score", 0)) > score_value:
+			rank += 1
+	result.leaderboard_rank = rank
+	var date_dict := Time.get_datetime_dict_from_system()
+	var time_text := "%02d.%02d.%02d %02d:%02d" % [
+		int(date_dict.get("day", 1)),
+		int(date_dict.get("month", 1)),
+		int(date_dict.get("year", 2026)) % 100,
+		int(date_dict.get("hour", 0)),
+		int(date_dict.get("minute", 0)),
+	]
+	var entry := {
+		"score": score_value,
+		"floors": maxi(result.floors_cleared, 0),
+		"victory": result.victory,
+		"ascension": clampi(result.ascension_level, 0, ASCENSION_MAX),
+		"daily": entry_daily,
+		"daily_date": entry_daily_date,
+		"seed": result.run_seed,
+		"time": time_text,
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"deck": deck_list.duplicate(),
+		"relics": relic_list.duplicate(),
+	}
+	leaderboard.append(entry)
+	_sort_leaderboard(leaderboard)
+	if leaderboard.size() > MAX_LEADERBOARD_ENTRIES:
+		leaderboard.resize(MAX_LEADERBOARD_ENTRIES)
 	for mutation_id in result.discovered_mutations:
 		if not discovered_mutations.has(mutation_id):
 			discovered_mutations.append(mutation_id)
@@ -138,6 +211,19 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 			result.unlocked_ids.append(unlocked_id)
 	save_meta()
 	return new_unlocks
+
+
+func _update_daily_streak(date_key: String) -> void:
+	if date_key.is_empty() or date_key == last_daily_date:
+		return
+	var current_ordinal := _date_key_to_ordinal(date_key)
+	var last_ordinal := _date_key_to_ordinal(last_daily_date)
+	if last_ordinal >= 0 and current_ordinal == last_ordinal + 1:
+		daily_streak += 1
+	else:
+		daily_streak = 1
+	last_daily_date = date_key
+	best_daily_streak = maxi(best_daily_streak, daily_streak)
 
 
 func buy_upgrade(upgrade_id: String) -> bool:
@@ -175,9 +261,130 @@ func ascension_unlocked() -> bool:
 	return wins > 0
 
 
-func get_daily_seed() -> int:
+func get_daily_date_key() -> String:
 	var date := Time.get_date_dict_from_system()
-	return absi(hash([date.get("year", 2026), date.get("month", 1), date.get("day", 1), "daily"]))
+	return "%04d-%02d-%02d" % [
+		int(date.get("year", 2026)),
+		int(date.get("month", 1)),
+		int(date.get("day", 1)),
+	]
+
+
+func get_daily_seed() -> int:
+	return daily_seed_for_date_key(get_daily_date_key())
+
+
+static func daily_seed_for_date_key(date_key: String) -> int:
+	return absi(hash([date_key, "daily"]))
+
+
+func get_daily_best_for_date(date_key: String) -> int:
+	var best := 0
+	for entry in leaderboard:
+		if not bool(entry.get("daily", false)):
+			continue
+		if str(entry.get("daily_date", "")) != date_key:
+			continue
+		best = maxi(best, int(entry.get("score", 0)))
+	return best
+
+
+func get_leaderboard(filter: String = "all") -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry in leaderboard:
+		if filter == "daily" and not bool(entry.get("daily", false)):
+			continue
+		if filter == "wins" and not bool(entry.get("victory", false)):
+			continue
+		result.append(entry)
+	return result
+
+
+func get_win_rate() -> float:
+	if runs_played <= 0:
+		return 0.0
+	return float(wins) / float(runs_played)
+
+
+func get_achievements() -> Array[Dictionary]:
+	var total_upgrade_levels := 0
+	var max_upgrade_levels := 0
+	for upgrade_id in UPGRADE_MAX_LEVELS.keys():
+		total_upgrade_levels += upgrade_level(str(upgrade_id))
+		max_upgrade_levels += int(UPGRADE_MAX_LEVELS[upgrade_id])
+	var achievements: Array[Dictionary] = [
+		{
+			"id": &"first_win",
+			"name": "ПЕРВАЯ ПОБЕДА",
+			"description": "Победить в забеге.",
+			"unlocked": wins >= 1,
+			"progress": "%d / 1" % mini(wins, 1),
+		},
+		{
+			"id": &"boss_4",
+			"name": "ПЕРВЫЙ БОСС",
+			"description": "Пройти 4 этажа за один забег.",
+			"unlocked": best_floor >= 4,
+			"progress": "%d / 4" % mini(best_floor, 4),
+		},
+		{
+			"id": &"boss_8",
+			"name": "СЕРЕДИНА ПУТИ",
+			"description": "Пройти 8 этажей за один забег.",
+			"unlocked": best_floor >= 8,
+			"progress": "%d / 8" % mini(best_floor, 8),
+		},
+		{
+			"id": &"score_10000",
+			"name": "10 000 ОЧКОВ",
+			"description": "Набрать 10 000 очков за забег.",
+			"unlocked": best_run_score >= 10000,
+			"progress": "%d / 10000" % mini(best_run_score, 10000),
+		},
+		{
+			"id": &"streak_3",
+			"name": "ХЕТ-ТРИК",
+			"description": "Выиграть 3 забега подряд.",
+			"unlocked": best_win_streak >= 3,
+			"progress": "%d / 3" % mini(best_win_streak, 3),
+		},
+		{
+			"id": &"daily_7",
+			"name": "НЕДЕЛЯ ДЕЙЛИ",
+			"description": "Сыграть дейли-забег 7 дней подряд.",
+			"unlocked": best_daily_streak >= 7,
+			"progress": "%d / 7" % mini(best_daily_streak, 7),
+		},
+		{
+			"id": &"ascension_3",
+			"name": "ИСПЫТАНИЕ 3",
+			"description": "Победить на испытании уровня 3 или выше.",
+			"unlocked": best_ascension_cleared >= 3,
+			"progress": "%d / 3" % clampi(best_ascension_cleared, 0, 3),
+		},
+		{
+			"id": &"big_deck",
+			"name": "БОЛЬШАЯ КОЛОДА",
+			"description": "Собрать 8 карт в колоде за забег.",
+			"unlocked": max_deck_size >= 8,
+			"progress": "%d / 8" % mini(max_deck_size, 8),
+		},
+		{
+			"id": &"relics_4",
+			"name": "КОЛЛЕКЦИОНЕР",
+			"description": "Собрать 4 реликвии за забег.",
+			"unlocked": max_relic_count >= 4,
+			"progress": "%d / 4" % mini(max_relic_count, 4),
+		},
+		{
+			"id": &"upgrades_all",
+			"name": "МАСТЕР",
+			"description": "Прокачать все улучшения мастерской.",
+			"unlocked": total_upgrade_levels >= max_upgrade_levels,
+			"progress": "%d / %d" % [total_upgrade_levels, max_upgrade_levels],
+		},
+	]
+	return achievements
 
 
 func set_ascension_level(level: int) -> bool:
@@ -252,6 +459,8 @@ func _migrate(old_version: int, data: Dictionary) -> Dictionary:
 					migrated["upgrades"] = upgrade_defaults
 				migrated["unlocked_cards"] = _ids_to_strings(CardCatalog.get_card_ids())
 				migrating_version = 2
+			2:
+				migrating_version = 3
 			_:
 				migrating_version = CURRENT_VERSION
 		migrated["version"] = migrating_version
@@ -280,6 +489,17 @@ func _default_dict() -> Dictionary:
 		"ascension_level": 0,
 		"best_run_score": 0,
 		"tutorial_seen": false,
+		"leaderboard": [],
+		"win_streak": 0,
+		"best_win_streak": 0,
+		"daily_streak": 0,
+		"best_daily_streak": 0,
+		"last_daily_date": "",
+		"best_daily_score": 0,
+		"daily_runs_played": 0,
+		"best_ascension_cleared": -1,
+		"max_deck_size": 0,
+		"max_relic_count": 0,
 	}
 
 
@@ -301,6 +521,17 @@ func _to_dict() -> Dictionary:
 		"ascension_level": ascension_level,
 		"best_run_score": best_run_score,
 		"tutorial_seen": tutorial_seen,
+		"leaderboard": leaderboard.duplicate(true),
+		"win_streak": win_streak,
+		"best_win_streak": best_win_streak,
+		"daily_streak": daily_streak,
+		"best_daily_streak": best_daily_streak,
+		"last_daily_date": last_daily_date,
+		"best_daily_score": best_daily_score,
+		"daily_runs_played": daily_runs_played,
+		"best_ascension_cleared": best_ascension_cleared,
+		"max_deck_size": max_deck_size,
+		"max_relic_count": max_relic_count,
 	}
 
 
@@ -331,6 +562,94 @@ func _apply_dict(data: Dictionary) -> void:
 	ascension_level = clampi(int(data.get("ascension_level", 0)), 0, ASCENSION_MAX)
 	best_run_score = maxi(int(data.get("best_run_score", 0)), 0)
 	tutorial_seen = bool(data.get("tutorial_seen", false))
+	leaderboard = _parse_leaderboard(data.get("leaderboard", []))
+	win_streak = maxi(int(data.get("win_streak", 0)), 0)
+	best_win_streak = maxi(int(data.get("best_win_streak", 0)), win_streak)
+	daily_streak = maxi(int(data.get("daily_streak", 0)), 0)
+	best_daily_streak = maxi(int(data.get("best_daily_streak", 0)), daily_streak)
+	last_daily_date = str(data.get("last_daily_date", ""))
+	best_daily_score = maxi(int(data.get("best_daily_score", 0)), 0)
+	daily_runs_played = maxi(int(data.get("daily_runs_played", 0)), 0)
+	best_ascension_cleared = clampi(int(data.get("best_ascension_cleared", -1)), -1, ASCENSION_MAX)
+	max_deck_size = maxi(int(data.get("max_deck_size", 0)), 0)
+	max_relic_count = maxi(int(data.get("max_relic_count", 0)), 0)
+
+
+func _parse_leaderboard(raw: Variant) -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if not raw is Array:
+		return entries
+	var items: Array = raw
+	for item in items:
+		if not item is Dictionary:
+			continue
+		var data: Dictionary = item
+		var deck := _string_array(data.get("deck", []))
+		var relics := _string_array(data.get("relics", []))
+		entries.append({
+			"score": maxi(int(data.get("score", 0)), 0),
+			"floors": clampi(int(data.get("floors", 0)), 0, 99),
+			"victory": bool(data.get("victory", false)),
+			"ascension": clampi(int(data.get("ascension", 0)), 0, ASCENSION_MAX),
+			"daily": bool(data.get("daily", false)),
+			"daily_date": str(data.get("daily_date", "")),
+			"seed": int(data.get("seed", 0)),
+			"time": str(data.get("time", "")),
+			"timestamp": int(data.get("timestamp", 0)),
+			"deck": deck,
+			"relics": relics,
+		})
+	_sort_leaderboard(entries)
+	if entries.size() > MAX_LEADERBOARD_ENTRIES:
+		entries.resize(MAX_LEADERBOARD_ENTRIES)
+	return entries
+
+
+func _sort_leaderboard(entries: Array[Dictionary]) -> void:
+	entries.sort_custom(func(first: Dictionary, second: Dictionary) -> bool:
+		var first_score := int(first.get("score", 0))
+		var second_score := int(second.get("score", 0))
+		if first_score != second_score:
+			return first_score > second_score
+		var first_victory := bool(first.get("victory", false))
+		var second_victory := bool(second.get("victory", false))
+		if first_victory != second_victory:
+			return first_victory
+		return int(first.get("timestamp", 0)) > int(second.get("timestamp", 0))
+	)
+
+
+static func _date_key_to_ordinal(date_key: String) -> int:
+	if date_key.is_empty():
+		return -1
+	var parts := date_key.split("-")
+	if parts.size() != 3:
+		return -1
+	var year := int(parts[0])
+	var month := int(parts[1])
+	var day := int(parts[2])
+	if year <= 0 or month < 1 or month > 12 or day < 1 or day > 31:
+		return -1
+	var dt := {
+		"year": year,
+		"month": month,
+		"day": day,
+		"hour": 12,
+		"minute": 0,
+		"second": 0,
+	}
+	return int(Time.get_unix_time_from_datetime_dict(dt) / 86400.0)
+
+
+static func _string_array(raw: Variant) -> Array[String]:
+	var result: Array[String] = []
+	if raw is Array:
+		var items: Array = raw
+		for value in items:
+			var text := str(value)
+			if not text.is_empty():
+				result.append(text)
+	return result
 
 
 static func _ids_to_strings(ids: Array[StringName]) -> Array[String]:

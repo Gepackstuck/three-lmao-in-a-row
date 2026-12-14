@@ -174,6 +174,20 @@ static func make_dim_rect() -> ColorRect:
 	return dim
 
 
+static func format_number(value: int) -> String:
+	var text := str(absi(value))
+	var result := ""
+	var digits := 0
+	for index in range(text.length() - 1, -1, -1):
+		if digits > 0 and digits % 3 == 0:
+			result = " " + result
+		result = text.substr(index, 1) + result
+		digits += 1
+	if value < 0:
+		return "-" + result
+	return result
+
+
 static func clear_children(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)

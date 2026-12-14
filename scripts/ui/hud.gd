@@ -8,6 +8,7 @@ signal journal_requested
 signal undo_requested
 signal tutorial_requested
 signal workshop_requested
+signal menu_requested
 
 const TOAST_HOLD_SECONDS := 2.2
 const TOAST_FADE_SECONDS := 0.35
@@ -50,6 +51,7 @@ var _card_pulse_tweens: Dictionary = {}
 var _undo_button: Button
 var _tutorial_button: Button
 var _workshop_button: Button
+var _menu_button: Button
 
 
 func _ready() -> void:
@@ -169,7 +171,7 @@ func show_formula(chips: int, mult: int, score: int, card_count: int = 0) -> voi
 	else:
 		var card_note := ""
 		if card_count > 0:
-			card_note = "  |  КАРТ: %d" % card_count
+			card_note = " / КАРТ: %d" % card_count
 		_last_formula_text = "ХОД: %d ЧИПОВ x %d МНОЖ = %d%s" % [chips, mult, score, card_note]
 	_last_formula_color = COLOR_CYAN
 	if not _preview_active:
@@ -193,7 +195,7 @@ func show_score_preview(
 		return
 	var card_note := ""
 	if card_count > 0:
-		card_note = "  |  КАРТ: %d" % card_count
+		card_note = " / КАРТ: %d" % card_count
 	if match_count > 1:
 		_formula_label.text = "ПРЕДПРОСМОТР: +%d ОЧКОВ (%d МАТЧА)%s" % [score, match_count, card_note]
 	else:
@@ -345,6 +347,10 @@ func _on_workshop_pressed() -> void:
 	workshop_requested.emit()
 
 
+func _on_menu_pressed() -> void:
+	menu_requested.emit()
+
+
 func _on_undo_pressed() -> void:
 	undo_requested.emit()
 
@@ -436,6 +442,10 @@ func _build_extra_panels() -> void:
 	_deck_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_deck_content.add_theme_constant_override("separation", 4)
 	deck_scroll.add_child(_deck_content)
+	_menu_button = _make_small_button()
+	_menu_button.text = "МЕНЮ (ESC)"
+	_menu_button.pressed.connect(_on_menu_pressed)
+	side_box.add_child(_menu_button)
 	_workshop_button = _make_small_button()
 	_workshop_button.text = "МАСТЕРСКАЯ (M)"
 	_workshop_button.pressed.connect(_on_workshop_pressed)

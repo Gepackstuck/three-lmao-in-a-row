@@ -181,3 +181,18 @@ func test_remove_merge_cards_and_shards_and_unlocked_cards_roundtrip() -> void:
 	assert_equal(restored.shard_ids, [&"shard_score_lens"])
 	assert_equal(restored.unlocked_cards, [&"red_orb", &"blue_ice"])
 	assert_true(restored.cheat_death_used)
+
+
+func test_daily_and_ascension_roundtrip() -> void:
+	var state := RunState.new()
+	state.is_daily = true
+	state.daily_date = "2026-12-14"
+	state.ascension_level = 4
+	var data := state.to_dict()
+	assert_true(bool(data["is_daily"]))
+	assert_equal(data["daily_date"], "2026-12-14")
+	assert_equal(data["ascension_level"], 4)
+	var restored := RunState.from_dict(data)
+	assert_true(restored.is_daily)
+	assert_equal(restored.daily_date, "2026-12-14")
+	assert_equal(restored.ascension_level, 4)

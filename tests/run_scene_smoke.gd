@@ -33,6 +33,19 @@ func _run() -> void:
 	var death_screen: DeathScreen = main.get_node("DeathScreen")
 	var tutorial_screen: TutorialScreen = main.get_node("TutorialScreen")
 	var shop_screen: ShopScreen = main.get_node("ShopScreen")
+	var main_menu: MainMenuScreen = main.get_node("MainMenuScreen")
+	var leaderboard_screen: LeaderboardScreen = main.get_node("LeaderboardScreen")
+	var progress_screen: ProgressScreen = main.get_node("ProgressScreen")
+	_check(main_menu.visible, "main menu opens on launch")
+	_check(not hud.visible, "HUD is hidden behind the main menu")
+	_check(not tutorial_screen.is_open(), "tutorial waits until a run starts from the menu")
+	_check(not main_menu._continue_button.visible, "preview run offers no continue button")
+	_check(main.get_grid() != null, "menu renders a live board behind the panel")
+	main_menu.new_run_requested.emit()
+	await process_frame
+	await process_frame
+	_check(not main_menu.visible, "starting a run hides the main menu")
+	_check(hud.visible, "HUD appears after starting a run from the menu")
 	var grid: GridManager = main.get_grid()
 	var gravity: GravityController = main.get_gravity()
 	var rotate_button: Button = hud.find_child("RotateButton", true, false)
@@ -217,17 +230,51 @@ func _run() -> void:
 	_check(meta.meta_currency > 0, "meta currency was converted")
 	_check(FileAccess.file_exists(TEST_META_PATH), "meta save file was written")
 	_check(run_manager.get_run_state() == null, "run state is cleared after death")
-
-	death_screen.restart_requested.emit()
+	_check(death_screen._body_label.text.contains("МЕСТО В РЕЙТИНГЕ"), "death screen shows leaderboard rank")
+	_check(meta.leaderboard.size() == 1, "meta stores finished run in leaderboard")
+	death_screen.menu_requested.emit()
 	await process_frame
 	await process_frame
-	_check(not death_screen.visible, "death screen closes on restart")
+	_check(main_menu.visible, "death screen returns to the main menu")
+	_check(not death_screen.visible, "death screen closes when returning to menu")
+	_check(not main_menu._continue_button.visible, "finished run offers no continue button")
+	main_menu.leaderboard_requested.emit()
+	await process_frame
+	_check(leaderboard_screen.visible, "leaderboard opens from main menu")
+	_check(leaderboard_screen._list_box.get_child_count() == 1, "leaderboard renders finished run row")
+	leaderboard_screen.closed.emit()
+	await process_frame
+	_check(not leaderboard_screen.visible and main_menu.visible, "leaderboard closes back to main menu")
+	main_menu.progress_requested.emit()
+	await process_frame
+	_check(progress_screen.visible, "progress screen opens from main menu")
+	_check(
+		progress_screen._achievements_grid.get_child_count() == meta.get_achievements().size(),
+		"progress screen renders all achievements"
+	)
+	progress_screen.closed.emit()
+	await process_frame
+	_check(not progress_screen.visible and main_menu.visible, "progress screen closes back to main menu")
+	main_menu.new_run_requested.emit()
+	await process_frame
+	await process_frame
+	_check(not main_menu.visible, "new run from menu hides the main menu")
+	_check(hud.visible, "HUD returns after new run from menu")
 	_check(not tutorial_screen.is_open(), "tutorial does not reopen on later runs")
 	_check(run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE, "new run starts on floor 1")
 	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 1, "new run has clean floor number")
 	_check(run_manager.get_turns_used() == 0 and run_manager.get_floor_score() == 0, "new run resets floor progress")
 	_check(main.get_grid().get_empty_cells().is_empty(), "new run builds a full board")
 	_check(meta.runs_played == 1, "meta progression persists across runs")
+	hud.menu_requested.emit()
+	await process_frame
+	_check(main_menu.visible, "HUD menu button opens pause main menu")
+	_check(main_menu._continue_button.visible, "active run offers continue button")
+	_check(not hud.visible, "HUD hides while paused in menu")
+	main_menu.continue_requested.emit()
+	await process_frame
+	_check(not main_menu.visible, "continue hides main menu")
+	_check(hud.visible, "continue returns HUD and run")
 	main._open_workshop()
 	await process_frame
 	var workshop: WorkshopScreen = main.get_node("WorkshopScreen")
