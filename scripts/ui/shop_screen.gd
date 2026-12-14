@@ -123,6 +123,9 @@ func _build_offer_card(entry: Dictionary, index: int) -> PanelContainer:
 	buy_button.disabled = not bool(entry.get("can_buy", false))
 	buy_button.pressed.connect(func() -> void: buy_requested.emit(index))
 	box.add_child(buy_button)
+	var fx := CardHoverFx.new()
+	panel.add_child(fx)
+	fx.setup(panel, accent, bool(entry.get("foil", false)), float(index) * 0.06)
 	return panel
 
 

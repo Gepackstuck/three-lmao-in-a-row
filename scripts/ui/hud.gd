@@ -586,4 +586,5 @@ func _make_small_button() -> Button:
 	button.add_theme_stylebox_override("disabled", disabled)
 	var empty := StyleBoxEmpty.new()
 	button.add_theme_stylebox_override("focus", empty)
+	UiStyle.attach_hover_lift(button, 1.03)
 	return button

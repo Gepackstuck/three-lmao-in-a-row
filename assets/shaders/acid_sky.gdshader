@@ -8,6 +8,7 @@ uniform vec3 tint_gold : source_color = vec3(0.75, 0.46, 0.16);
 uniform vec3 tint_violet : source_color = vec3(0.36, 0.16, 0.78);
 uniform float animation_speed = 0.2;
 uniform float brightness = 0.82;
+uniform vec2 mouse_parallax = vec2(0.0, 0.0);
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -40,6 +41,7 @@ float blob(vec2 p, vec2 center, float radius) {
 
 void sky() {
 	vec2 uv = EYEDIR.xz / max(EYEDIR.y + 0.55, 0.22);
+	uv += mouse_parallax * 0.14;
 	float t = TIME * animation_speed;
 	vec2 flow = vec2(
 		fbm(uv * 0.55 + vec2(t * 0.55, -t * 0.3)),

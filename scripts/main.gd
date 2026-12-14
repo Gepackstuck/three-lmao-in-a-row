@@ -8,6 +8,7 @@ const BASE_LEVER_USES_PER_FLOOR := 1
 @export var start_seed: int = -1
 @export var turn_timer_seconds: float = 15.0
 
+@onready var _world_env: WorldEnvironment = $WorldEnvironment
 @onready var _board_visual: BoardVisual = $Board3D
 @onready var _board_input: BoardInput = $BoardInput
 @onready var _camera_rig: CameraRig = $CameraRig
@@ -42,6 +43,8 @@ var _can_undo := false
 var _shop_offers: Array[RewardOffer] = []
 var _shop_reroll_count := 0
 var _reward_table := RewardTable.new()
+var _sky_material: ShaderMaterial
+var _pointer_parallax := Vector2.ZERO
 var _floor_banned_color := -1
 var _floor_min_group_size := 3
 var _lever_uses_left := 0
@@ -69,6 +72,10 @@ func _ready() -> void:
 	_workshop_screen.closed.connect(_on_workshop_closed)
 	_undo_redo = UndoRedo.new()
 	_undo_redo.clear_history()
+	if _world_env != null and _world_env.environment != null and _world_env.environment.sky != null:
+		var sky_material := _world_env.environment.sky.sky_material
+		if sky_material is ShaderMaterial:
+			_sky_material = sky_material
 	_load_shard_catalog()
 	_fx.bind(_camera_rig.camera)
 	_connect_signals()
@@ -93,8 +100,19 @@ func is_resolving_animation() -> bool:
 	return _is_resolving
 
 
-func _process(_delta: float) -> void:
-	pass
+func _process(delta: float) -> void:
+	if _sky_material == null:
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var mouse_position := get_viewport().get_mouse_position()
+	var pointer := Vector2(
+		clampf((mouse_position.x / viewport_size.x) * 2.0 - 1.0, -1.0, 1.0),
+		clampf((mouse_position.y / viewport_size.y) * 2.0 - 1.0, -1.0, 1.0)
+	)
+	_pointer_parallax = _pointer_parallax.lerp(pointer, clampf(delta * 3.5, 0.0, 1.0))
+	_sky_material.set_shader_parameter(&"mouse_parallax", _pointer_parallax)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1252,6 +1270,7 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 		"accent": accent,
 		"icon_color": icon_color,
 		"price": price,
+		"foil": offer.rarity == RewardOffer.Rarity.RARE,
 		"can_buy": _run_state.gold >= price,
 	}
 

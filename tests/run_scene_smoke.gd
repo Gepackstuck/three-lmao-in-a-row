@@ -171,6 +171,9 @@ func _run() -> void:
 			if offer.is_safe():
 				safe_count += 1
 		_check(safe_count == 0, "rewards are build choices without filler safe options")
+		var reward_card: Control = reward_screen._options_row.get_child(0)
+		_check(reward_card.has_node("Sheen"), "reward cards have mouse-reactive sheen overlay")
+		_check(reward_card.get_child_count() >= 2, "reward cards mount hover fx node")
 	if run_manager.get_run_state() != null:
 		run_manager.get_run_state().add_gold(100)
 	reward_screen.reward_chosen.emit(0)
@@ -179,6 +182,8 @@ func _run() -> void:
 	_check(not reward_screen.visible, "reward screen closes after choice")
 	_check(shop_screen.visible, "shop opens after choosing reward")
 	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
+	var shop_card: Control = shop_screen._offers_row.get_child(0)
+	_check(shop_card.has_node("Sheen"), "shop cards have mouse-reactive sheen overlay")
 	var gold_before_buy: int = run_manager.get_run_state().gold
 	shop_screen.buy_requested.emit(0)
 	await process_frame
@@ -245,6 +250,7 @@ func _run() -> void:
 		"synergy": "СИНЕРГИЯ: В КОЛОДЕ УЖЕ 1 КРАСНЫЕ",
 		"accent": Color(1.0, 0.5, 0.6, 1.0),
 		"price": 12,
+		"foil": true,
 		"can_buy": true,
 	}], 20, true, "ТВОЯ КОЛОДА: КРАСНЫЕ 1", 5)
 	_check(shop.visible, "shop screen shows")

@@ -4,6 +4,8 @@ extends Node3D
 const CAMERA_POSITION := Vector3(0.0, 8.0, -8.0)
 const CAMERA_LOOK_TARGET := Vector3.ZERO
 const ORTHOGRAPHIC_SIZE := 9.8
+const CAMERA_LOCAL_POSITION := Vector3(0.0, 0.04, 0.0)
+const POINTER_PARALLAX := Vector2(0.2, 0.12)
 
 @export var tilt_degrees: float = 8.0
 @export var tilt_duration: float = 0.36
@@ -16,12 +18,33 @@ var _base_rotation := Vector3.ZERO
 var _tilt_tween: Tween
 var _shake_tween: Tween
 var _zoom_tween: Tween
+var _pointer_offset := Vector2.ZERO
 
 
 func _ready() -> void:
 	_configure_camera()
 	_base_position = position
 	_base_rotation = rotation
+
+
+func _process(delta: float) -> void:
+	if camera == null:
+		return
+	var viewport_size := get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var mouse_position := get_viewport().get_mouse_position()
+	var target := Vector2(
+		(mouse_position.x / viewport_size.x) * 2.0 - 1.0,
+		(mouse_position.y / viewport_size.y) * 2.0 - 1.0
+	)
+	target = Vector2(clampf(target.x, -1.0, 1.0), clampf(target.y, -1.0, 1.0))
+	_pointer_offset = _pointer_offset.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
+	camera.position = CAMERA_LOCAL_POSITION + Vector3(
+		-_pointer_offset.x * POINTER_PARALLAX.x,
+		_pointer_offset.y * POINTER_PARALLAX.y,
+		0.0
+	)
 
 
 func play_gravity_tilt(direction: GravityController.Direction) -> void:
@@ -78,7 +101,7 @@ func shake(intensity: float = 0.16, duration: float = 0.22) -> void:
 func _configure_camera() -> void:
 	position = CAMERA_POSITION
 	look_at(CAMERA_LOOK_TARGET, Vector3.UP)
-	camera.position = Vector3(0.0, 0.04, 0.0)
+	camera.position = CAMERA_LOCAL_POSITION
 	camera.rotation = Vector3.ZERO
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = ORTHOGRAPHIC_SIZE

@@ -102,6 +102,25 @@ static func style_button(button: Button, font_size: int = 24, accent_color: Colo
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("disabled", disabled)
 	button.add_theme_stylebox_override("focus", empty)
+	attach_hover_lift(button, 1.045)
+
+
+static func attach_hover_lift(control: Control, scale_up: float = 1.045) -> void:
+	if control == null:
+		return
+	control.mouse_entered.connect(func() -> void: _tween_control_scale(control, scale_up))
+	control.mouse_exited.connect(func() -> void: _tween_control_scale(control, 1.0))
+	control.pressed.connect(func() -> void: _tween_control_scale(control, 1.0))
+
+
+static func _tween_control_scale(control: Control, target_scale: float) -> void:
+	if control == null or not is_instance_valid(control):
+		return
+	control.pivot_offset = control.size * 0.5
+	var tween := control.create_tween()
+	tween.tween_property(control, "scale", Vector2.ONE * target_scale, 0.16) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
 
 
 static func style_secondary_button(button: Button, font_size: int = 16) -> void:
@@ -144,6 +163,7 @@ static func style_secondary_button(button: Button, font_size: int = 16) -> void:
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("disabled", disabled)
 	button.add_theme_stylebox_override("focus", empty)
+	attach_hover_lift(button, 1.04)
 
 
 static func make_dim_rect() -> ColorRect:

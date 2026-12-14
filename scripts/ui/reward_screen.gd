@@ -94,6 +94,9 @@ func _build_offer_card(
 	UiStyle.style_button(button, 24)
 	button.pressed.connect(_on_offer_pressed.bind(index))
 	box.add_child(button)
+	var fx := CardHoverFx.new()
+	panel.add_child(fx)
+	fx.setup(panel, accent, offer.rarity == RewardOffer.Rarity.RARE, float(index) * 0.06)
 	return panel
 
 
