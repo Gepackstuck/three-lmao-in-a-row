@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/event_screen.gd" id="1_screen"]
+
+[node name="EventScreen" type="CanvasLayer"]
+layer = 20
+visible = false
+script = ExtResource("1_screen")

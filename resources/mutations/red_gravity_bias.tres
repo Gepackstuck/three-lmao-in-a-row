@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DeckMutationResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/deck_mutation_resource.gd" id="1_mutation"]
+
+[resource]
+script = ExtResource("1_mutation")
+id = &"red_gravity_bias"
+display_name = "Красный перекос"
+description = "3+ красных карт: рычаг поворачивает гравитацию на лишние 90 ГРАД.."
+mutation_type = 0
+trigger_color = 0
+trigger_count = 3
+effect_value = 1
+discovery_hint = "Кажется, обилие красных карт добавляет гравитации лишний поворот."

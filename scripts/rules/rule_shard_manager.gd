@@ -167,6 +167,60 @@ func get_active_effects() -> Dictionary:
 	}
 
 
+func snapshot_state() -> Dictionary:
+	var available_ids: Array[StringName] = []
+	for shard in available_shards:
+		if shard != null:
+			available_ids.append(shard.id)
+	var active_data: Array[Dictionary] = []
+	for active in active_shards:
+		active_data.append({
+			"id": active.shard.id,
+			"remaining": active.remaining_turns,
+			"initial": active.initial_turns,
+		})
+	return {"available": available_ids, "active": active_data}
+
+
+func restore_state(data: Dictionary) -> bool:
+	var catalog := _build_shard_catalog()
+	available_shards = []
+	active_shards = []
+	var available_value: Variant = data.get("available", [])
+	if available_value is Array:
+		var available_data: Array = available_value
+		for entry in available_data:
+			var shard_id := StringName(str(entry))
+			if catalog.has(shard_id):
+				var shard: RuleShardResource = catalog[shard_id]
+				available_shards.append(shard)
+	var active_value: Variant = data.get("active", [])
+	if active_value is Array:
+		var active_data: Array = active_value
+		for entry in active_data:
+			if not entry is Dictionary:
+				continue
+			var active_entry: Dictionary = entry
+			var shard_id := StringName(str(active_entry.get("id", "")))
+			if not catalog.has(shard_id):
+				continue
+			var shard: RuleShardResource = catalog[shard_id]
+			var active := ActiveShard.new(shard, maxi(int(active_entry.get("remaining", 1)), 1))
+			active.initial_turns = maxi(int(active_entry.get("initial", active.remaining_turns)), 1)
+			active_shards.append(active)
+	return true
+
+
+func _build_shard_catalog() -> Dictionary:
+	var catalog: Dictionary = {}
+	for path in DEFAULT_SHARD_PATHS:
+		var resource: Resource = load(path)
+		if resource is RuleShardResource:
+			var shard: RuleShardResource = resource
+			catalog[shard.id] = shard
+	return catalog
+
+
 func _load_explosion_pool() -> void:
 	for path in DEFAULT_EXPLOSION_PATHS:
 		var resource: Resource = load(path)

@@ -2,6 +2,7 @@ class_name GridManager
 extends RefCounted
 
 signal piece_changed(position: Vector2i, previous_type: int, current_type: int)
+signal cell_status_changed(position: Vector2i)
 signal grid_reset()
 
 enum PieceType { RED, BLUE, GREEN, YELLOW, PURPLE, ORANGE }
@@ -21,6 +22,8 @@ var width: int
 var height: int
 
 var _cells: Array[PackedInt32Array] = []
+var _frozen: Dictionary = {}
+var _blocked: Dictionary = {}
 
 
 func _init(size: Vector2i = DEFAULT_SIZE) -> void:
@@ -55,6 +58,8 @@ func set_piece(position: Vector2i, piece_type: int) -> bool:
 	if previous_type == piece_type:
 		return true
 	_cells[position.y][position.x] = piece_type
+	if piece_type == EMPTY:
+		_clear_status(position)
 	piece_changed.emit(position, previous_type, piece_type)
 	return true
 
@@ -81,6 +86,75 @@ func swap(first: Vector2i, second: Vector2i) -> bool:
 
 func is_empty(position: Vector2i) -> bool:
 	return is_valid_position(position) and _cells[position.y][position.x] == EMPTY
+
+
+func freeze_cell(position: Vector2i, turns: int) -> bool:
+	if not is_valid_position(position) or is_empty(position) or turns <= 0:
+		return false
+	var previous := int(_frozen.get(position, 0))
+	_frozen[position] = maxi(previous, turns)
+	cell_status_changed.emit(position)
+	return true
+
+
+func block_cell(position: Vector2i, turns: int) -> bool:
+	if not is_valid_position(position) or turns <= 0:
+		return false
+	var previous := int(_blocked.get(position, 0))
+	_blocked[position] = maxi(previous, turns)
+	cell_status_changed.emit(position)
+	return true
+
+
+func is_frozen(position: Vector2i) -> bool:
+	return _frozen.has(position)
+
+
+func is_blocked(position: Vector2i) -> bool:
+	return _blocked.has(position)
+
+
+func is_immovable(position: Vector2i) -> bool:
+	return is_frozen(position) or is_blocked(position)
+
+
+func get_frozen_turns(position: Vector2i) -> int:
+	return int(_frozen.get(position, 0))
+
+
+func get_blocked_turns(position: Vector2i) -> int:
+	return int(_blocked.get(position, 0))
+
+
+func get_immovable_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var position := Vector2i(x, y)
+			if is_immovable(position):
+				cells.append(position)
+	return cells
+
+
+func tick_cell_statuses() -> Array[Vector2i]:
+	var changed: Array[Vector2i] = []
+	for position in _frozen.keys():
+		var turns := int(_frozen[position]) - 1
+		if turns <= 0:
+			_frozen.erase(position)
+		else:
+			_frozen[position] = turns
+		changed.append(position)
+	for position in _blocked.keys():
+		var turns := int(_blocked[position]) - 1
+		if turns <= 0:
+			_blocked.erase(position)
+		else:
+			_blocked[position] = turns
+		changed.append(position)
+	for position in changed:
+		cell_status_changed.emit(position)
+	return changed
 
 
 func get_empty_cells() -> Array[Vector2i]:
@@ -110,6 +184,7 @@ func from_rows(rows: Array[PackedInt32Array]) -> bool:
 				return false
 	for y in height:
 		_cells[y] = rows[y].duplicate()
+	_clear_all_statuses()
 	grid_reset.emit()
 	return true
 
@@ -117,14 +192,74 @@ func from_rows(rows: Array[PackedInt32Array]) -> bool:
 func clear() -> void:
 	for y in height:
 		_cells[y].fill(EMPTY)
+	_clear_all_statuses()
 	grid_reset.emit()
 
 
 func copy() -> GridManager:
 	var clone := GridManager.new(Vector2i(width, height))
 	clone.from_rows(to_rows())
+	clone._frozen = _frozen.duplicate()
+	clone._blocked = _blocked.duplicate()
 	return clone
+
+
+func capture_state() -> Dictionary:
+	return {
+		"rows": to_rows(),
+		"frozen": _frozen.duplicate(),
+		"blocked": _blocked.duplicate(),
+	}
+
+
+func restore_state(data: Dictionary) -> bool:
+	var rows_value: Variant = data.get("rows", [])
+	if not rows_value is Array:
+		return false
+	var raw_rows: Array = rows_value
+	if raw_rows.size() != height:
+		return false
+	var typed_rows: Array[PackedInt32Array] = []
+	for row_value in raw_rows:
+		if not row_value is PackedInt32Array:
+			return false
+		var row: PackedInt32Array = row_value
+		if row.size() != width:
+			return false
+		typed_rows.append(row.duplicate())
+	for y in height:
+		_cells[y] = typed_rows[y]
+	_clear_all_statuses()
+	var frozen_value: Variant = data.get("frozen", {})
+	if frozen_value is Dictionary:
+		var frozen_data: Dictionary = frozen_value
+		for cell in frozen_data.keys():
+			if cell is Vector2i and is_valid_position(cell) and not is_empty(cell):
+				_frozen[cell] = maxi(int(frozen_data[cell]), 1)
+	var blocked_value: Variant = data.get("blocked", {})
+	if blocked_value is Dictionary:
+		var blocked_data: Dictionary = blocked_value
+		for cell in blocked_data.keys():
+			if cell is Vector2i and is_valid_position(cell):
+				_blocked[cell] = maxi(int(blocked_data[cell]), 1)
+	grid_reset.emit()
+	return true
 
 
 func _is_storable(piece_type: int) -> bool:
 	return piece_type == EMPTY or is_piece_type(piece_type)
+
+
+func _clear_status(position: Vector2i) -> void:
+	var changed := false
+	if _frozen.erase(position):
+		changed = true
+	if _blocked.erase(position):
+		changed = true
+	if changed:
+		cell_status_changed.emit(position)
+
+
+func _clear_all_statuses() -> void:
+	_frozen.clear()
+	_blocked.clear()

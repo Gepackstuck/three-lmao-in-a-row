@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DeckMutationResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/deck_mutation_resource.gd" id="1_mutation"]
+
+[resource]
+script = ExtResource("1_mutation")
+id = &"green_synergy"
+display_name = "Зелёный избыток"
+description = "2+ зелёных карт: зелёные матчи дают +50% очков."
+mutation_type = 1
+trigger_color = 2
+trigger_count = 2
+effect_value = 50
+discovery_hint = "Зелёные матчи иногда приносят больше очков, чем должны."

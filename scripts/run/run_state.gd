@@ -14,6 +14,9 @@ var gravity_charges: int = DEFAULT_GRAVITY_CHARGES
 var max_gravity_charges: int = DEFAULT_GRAVITY_CHARGES
 var deck: Array[StringName] = []
 var relic_ids: Array[StringName] = []
+var shard_ids: Array[StringName] = []
+var unlocked_cards: Array[StringName] = []
+var cheat_death_used: bool = false
 
 
 func add_gold(amount: int) -> void:
@@ -74,6 +77,43 @@ func replace_card(from_id: StringName, to_id: StringName) -> bool:
 	return true
 
 
+func remove_card(card_id: StringName) -> bool:
+	var index := deck.find(card_id)
+	if index < 0:
+		return false
+	deck.remove_at(index)
+	return true
+
+
+func merge_cards(from_id: StringName, to_id: StringName) -> bool:
+	if to_id == &"":
+		return false
+	var first_index := deck.find(from_id)
+	if first_index < 0:
+		return false
+	var second_index := deck.find(from_id, first_index + 1)
+	if second_index < 0:
+		return false
+	deck[first_index] = to_id
+	deck.remove_at(second_index)
+	return true
+
+
+func add_shard(shard_id: StringName) -> bool:
+	if shard_id == &"":
+		return false
+	shard_ids.append(shard_id)
+	return true
+
+
+func remove_shard(shard_id: StringName) -> bool:
+	var index := shard_ids.find(shard_id)
+	if index < 0:
+		return false
+	shard_ids.remove_at(index)
+	return true
+
+
 func add_relic(relic_id: StringName) -> bool:
 	if relic_id == &"" or relic_ids.has(relic_id):
 		return false
@@ -117,7 +157,27 @@ func to_dict() -> Dictionary:
 		"max_gravity_charges": max_gravity_charges,
 		"deck": _ids_to_strings(deck),
 		"relic_ids": _ids_to_strings(relic_ids),
+		"shard_ids": _ids_to_strings(shard_ids),
+		"unlocked_cards": _ids_to_strings(unlocked_cards),
+		"cheat_death_used": cheat_death_used,
 	}
+
+
+func restore_from_dict(data: Dictionary) -> void:
+	var restored := RunState.from_dict(data)
+	run_seed = restored.run_seed
+	floor_number = restored.floor_number
+	floors_cleared = restored.floors_cleared
+	hp = restored.hp
+	max_hp = restored.max_hp
+	gold = restored.gold
+	gravity_charges = restored.gravity_charges
+	max_gravity_charges = restored.max_gravity_charges
+	deck = restored.deck
+	relic_ids = restored.relic_ids
+	shard_ids = restored.shard_ids
+	unlocked_cards = restored.unlocked_cards
+	cheat_death_used = restored.cheat_death_used
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -139,6 +199,9 @@ static func from_dict(data: Dictionary) -> RunState:
 	)
 	state.deck = _strings_to_ids(data.get("deck", []))
 	state.relic_ids = _strings_to_ids(data.get("relic_ids", []))
+	state.shard_ids = _strings_to_ids(data.get("shard_ids", []))
+	state.unlocked_cards = _strings_to_ids(data.get("unlocked_cards", []))
+	state.cheat_death_used = bool(data.get("cheat_death_used", false))
 	return state
 
 

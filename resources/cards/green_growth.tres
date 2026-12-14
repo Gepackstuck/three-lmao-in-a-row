@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"green_growth"
+display_name = "Зелёный рост"
+description = "Тройка зелёных: создаёт 2 новые фишки в пустых клетках."
+color = 2
+tier = 0
+effect_type = &"spawn_pieces"
+effect_value = 2
+icon = ""
+upgrade_id = &"green_forest"

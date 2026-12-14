@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DeckMutationResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/deck_mutation_resource.gd" id="1_mutation"]
+
+[resource]
+script = ExtResource("1_mutation")
+id = &"yellow_synergy"
+display_name = "Жёлтая жадность"
+description = "3+ жёлтых карт: жёлтые матчи дают +100% очков."
+mutation_type = 1
+trigger_color = 3
+trigger_count = 3
+effect_value = 100
+discovery_hint = "Жёлтые матчи иногда удваивают очки."

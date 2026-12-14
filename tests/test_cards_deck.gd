@@ -1,0 +1,173 @@
+extends TestCase
+
+
+func _group(piece_type: int, tier: MatchThreeLogic.Tier, cells: Array[Vector2i]) -> MatchThreeLogic.MatchGroup:
+	var group := MatchThreeLogic.MatchGroup.new()
+	group.piece_type = piece_type
+	group.tier = tier
+	group.cells = cells
+	return group
+
+
+func _manager(
+	grid: GridManager,
+	state: RunState,
+	scores: Array[int],
+	seed_value: int = 1
+) -> DeckManager:
+	var callback := func(points: int) -> void: scores.append(points)
+	return DeckManager.new(grid, GravityController.new(3), state, EventRNG.new(seed_value, 1), callback)
+
+
+func _snake_group(piece_type: int, tier: MatchThreeLogic.Tier) -> MatchThreeLogic.MatchGroup:
+	var cells: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	return _group(piece_type, tier, cells)
+
+
+func test_card_catalog_and_match_lookup() -> void:
+	var cards := CardCatalog.all_cards()
+	assert_equal(cards.size(), 13)
+	var ids: Array[StringName] = []
+	for card in cards:
+		assert_false(card.id == &"")
+		assert_false(card.display_name.is_empty())
+		assert_false(card.effect_type == &"")
+		assert_false(ids.has(card.id))
+		ids.append(card.id)
+	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE).id, &"red_orb")
+	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.RED, MatchThreeLogic.Tier.ENHANCED).id, &"red_laser")
+	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.RED, MatchThreeLogic.Tier.RARE).id, &"rainbow_bridge")
+	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE).id, &"yellow_spark")
+	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.ENHANCED).id, &"yellow_bolt")
+	assert_equal(CardCatalog.get_card(&"missing"), null)
+
+
+func test_red_orb_adds_card_and_scores() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	var state := RunState.new()
+	state.deck = [&"red_orb"]
+	var scores: Array[int] = []
+	var manager := _manager(grid, state, scores)
+	var logs := manager.resolve_match_group(_snake_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE))
+	assert_equal(state.deck, [&"red_orb", &"red_orb"])
+	assert_equal(scores, [15])
+	assert_true(_has_log(logs, "card_added"))
+	assert_true(_has_log(logs, "card_score"))
+	assert_true(_has_log(logs, "cards_activated"))
+
+
+func test_red_lens_and_rainbow_prism_double_activations() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	var state := RunState.new()
+	state.deck = [&"red_orb"]
+	state.add_relic(&"red_lens")
+	var scores: Array[int] = []
+	var manager := _manager(grid, state, scores)
+	manager.resolve_match_group(_snake_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE))
+	assert_equal(scores, [30])
+	var rainbow_state := RunState.new()
+	rainbow_state.deck = [&"rainbow_bridge", &"red_orb"]
+	rainbow_state.add_relic(&"rainbow_prism")
+	var rainbow_scores: Array[int] = []
+	var rainbow_manager := _manager(GridManager.new(Vector2i(4, 4)), rainbow_state, rainbow_scores)
+	rainbow_manager.resolve_match_group(_snake_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.RARE))
+	assert_equal(rainbow_scores, [30])
+
+
+func test_rainbow_bridge_activates_all_cards_and_synergy_multiplies() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	var state := RunState.new()
+	state.deck = [&"rainbow_bridge", &"red_orb", &"yellow_spark"]
+	var scores: Array[int] = []
+	var manager := _manager(grid, state, scores)
+	var logs := manager.resolve_match_group(_snake_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.RARE))
+	assert_equal(scores, [150])
+	assert_true(_has_log(logs, "synergy"))
+	assert_equal(state.deck.back(), &"rainbow_bridge")
+
+
+func test_blue_ice_freezes_and_green_growth_spawns() -> void:
+	var blue_grid := GridManager.new(Vector2i(4, 4))
+	var logic := MatchThreeLogic.new(RandomNumberGenerator.new())
+	logic.refill(blue_grid)
+	var blue_state := RunState.new()
+	blue_state.deck = [&"blue_ice"]
+	var blue_scores: Array[int] = []
+	var blue_manager := _manager(blue_grid, blue_state, blue_scores)
+	var blue_logs := blue_manager.resolve_match_group(_snake_group(GridManager.PieceType.BLUE, MatchThreeLogic.Tier.BASE))
+	assert_equal(blue_grid.get_immovable_cells().size(), 1)
+	assert_equal(blue_grid.get_frozen_turns(blue_grid.get_immovable_cells()[0]), 2)
+	assert_true(_has_log(blue_logs, "card_effect"))
+	var green_grid := BoardFixture.from_layout(PackedStringArray([
+		"RBG.",
+		"GYBR",
+		"BRG.",
+		"YGBR",
+	]))
+	assert_equal(green_grid.get_empty_cells().size(), 2)
+	var green_state := RunState.new()
+	green_state.deck = [&"green_growth"]
+	var green_manager := _manager(green_grid, green_state, [])
+	green_manager.resolve_match_group(_snake_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
+	assert_equal(green_grid.get_empty_cells().size(), 0)
+	assert_equal(green_state.deck, [&"green_growth", &"green_growth"])
+
+
+func test_laser_bolt_ram_and_charge_cards() -> void:
+	var laser_grid := BoardFixture.from_layout(PackedStringArray([
+		"RBGY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var laser_state := RunState.new()
+	laser_state.deck = [&"red_laser"]
+	var laser_scores: Array[int] = []
+	var laser_logs := _manager(laser_grid, laser_state, laser_scores).resolve_match_group(
+		_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.ENHANCED, [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)])
+	)
+	assert_equal(laser_scores, [25])
+	for x in laser_grid.width:
+		assert_true(laser_grid.is_empty(Vector2i(x, 1)))
+	assert_true(_has_log(laser_logs, "extra_clear"))
+	var bolt_grid := BoardFixture.from_layout(PackedStringArray([
+		"RBGY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var bolt_state := RunState.new()
+	bolt_state.deck = [&"yellow_bolt"]
+	var bolt_scores: Array[int] = []
+	_manager(bolt_grid, bolt_state, bolt_scores).resolve_match_group(
+		_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.ENHANCED, [Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2), Vector2i(2, 3)])
+	)
+	assert_equal(bolt_scores, [20])
+	for y in bolt_grid.height:
+		assert_true(bolt_grid.is_empty(Vector2i(2, y)))
+	var ram_grid := GridManager.new(Vector2i(4, 4))
+	ram_grid.from_rows([
+		PackedInt32Array([0, 1, 2, 3]),
+		PackedInt32Array([1, 2, 3, 0]),
+		PackedInt32Array([2, 3, 0, 1]),
+		PackedInt32Array([3, 0, 1, 2]),
+	])
+	var ram_state := RunState.new()
+	ram_state.deck = [&"orange_ram"]
+	var ram_scores: Array[int] = []
+	_manager(ram_grid, ram_state, ram_scores).resolve_match_group(_snake_group(GridManager.PieceType.ORANGE, MatchThreeLogic.Tier.BASE))
+	assert_equal(ram_grid.get_empty_cells().size(), 3)
+	var charge_grid := GridManager.new(Vector2i(4, 4))
+	var charge_state := RunState.new()
+	charge_state.gravity_charges = 1
+	charge_state.max_gravity_charges = 3
+	charge_state.deck = [&"purple_vortex"]
+	_manager(charge_grid, charge_state, []).resolve_match_group(_snake_group(GridManager.PieceType.PURPLE, MatchThreeLogic.Tier.BASE))
+	assert_equal(charge_state.gravity_charges, 2)
+
+
+func _has_log(logs: Array[Dictionary], event_name: String) -> bool:
+	for entry in logs:
+		if str(entry.get("event", "")) == event_name:
+			return true
+	return false

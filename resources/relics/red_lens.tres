@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RelicResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/relic_resource.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"red_lens"
+display_name = "Красная линза"
+description = "Карты красного цвета срабатывают дважды."
+rarity = 3
+effect_type = 5
+effect_value = 0
+icon = ""

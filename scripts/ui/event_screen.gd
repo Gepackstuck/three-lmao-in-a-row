@@ -1,0 +1,58 @@
+class_name EventScreen
+extends CanvasLayer
+
+signal event_choice(choice_index: int)
+
+var _title_label: Label
+var _body_label: Label
+var _choices_box: VBoxContainer
+
+
+func _ready() -> void:
+	layer = 20
+	visible = false
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(root)
+	root.add_child(UiStyle.make_dim_rect())
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(680.0, 0.0)
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_PINK, 20, 22))
+	center.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(box)
+	_title_label = UiStyle.make_label("СЛУЧАЙ НА ПОМОЙКЕ", 32, UiStyle.COLOR_PINK)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_title_label)
+	_body_label = UiStyle.make_label("", 16, UiStyle.COLOR_WHITE)
+	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_body_label)
+	_choices_box = VBoxContainer.new()
+	_choices_box.add_theme_constant_override("separation", 10)
+	box.add_child(_choices_box)
+
+
+func show_event(title: String, body: String, choices: Array[String]) -> void:
+	_title_label.text = title
+	_body_label.text = body
+	UiStyle.clear_children(_choices_box)
+	for index in choices.size():
+		var button := Button.new()
+		button.text = choices[index]
+		UiStyle.style_button(button, 24)
+		button.pressed.connect(_choose.bind(index))
+		_choices_box.add_child(button)
+	visible = true
+
+
+func hide_screen() -> void:
+	visible = false
+
+
+func _choose(index: int) -> void:
+	event_choice.emit(index)

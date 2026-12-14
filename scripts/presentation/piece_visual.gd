@@ -92,6 +92,25 @@ func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Ve
 	_set_glow(0.0)
 
 
+func set_piece_type(new_type: int) -> void:
+	if not COLORS.has(new_type) or new_type == piece_type:
+		return
+	piece_type = new_type
+	visible = true
+	if _face != null:
+		_face.visible = true
+		_face.position = Vector3(0.0, 0.0, EYE_DEPTHS[new_type])
+	var mesh := _mesh_for(piece_type)
+	_mesh_instance.mesh = mesh
+	_mesh_instance.material_override = _material_for(piece_type)
+	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
+	_outline_instance.mesh = mesh
+	_outline_instance.material_override = _outline_material_for()
+	_outline_instance.rotation = _mesh_instance.rotation
+	_set_flash(0.0)
+	_set_glow(0.0)
+
+
 func set_highlight(selected: bool) -> void:
 	if _mesh_instance == null:
 		return

@@ -13,6 +13,11 @@ const TEST_SUITES: Array[GDScript] = [
 	preload("res://tests/test_run_manager.gd"),
 	preload("res://tests/test_event_rng.gd"),
 	preload("res://tests/test_rule_shard_manager.gd"),
+	preload("res://tests/test_relics.gd"),
+	preload("res://tests/test_meta_progression.gd"),
+	preload("res://tests/test_side_effect_manager.gd"),
+	preload("res://tests/test_deck_mutation_manager.gd"),
+	preload("res://tests/test_cards_deck.gd"),
 ]
 
 

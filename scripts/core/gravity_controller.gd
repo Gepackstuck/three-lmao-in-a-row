@@ -29,12 +29,21 @@ func _init(p_max_charges: int = 3, initial_direction: Direction = Direction.DOWN
 	current_dir = initial_direction
 
 
-func rotate_gravity() -> bool:
-	if charges <= 0 or is_resolving:
+func rotate_gravity(bias_steps: int = 0, free_rotation: bool = false) -> bool:
+	if is_resolving:
 		return false
-	charges -= 1
-	current_dir = _next_direction(current_dir)
-	charges_changed.emit(charges)
+	if charges <= 0 and not free_rotation:
+		return false
+	if not free_rotation:
+		charges -= 1
+	var steps := 1 + bias_steps
+	for step_index in absi(steps):
+		if steps > 0:
+			current_dir = _next_direction(current_dir)
+		else:
+			current_dir = _previous_direction(current_dir)
+	if not free_rotation:
+		charges_changed.emit(charges)
 	direction_changed.emit(current_dir)
 	return true
 
@@ -171,11 +180,39 @@ static func _next_direction(direction: Direction) -> Direction:
 	return Direction.DOWN
 
 
+static func _previous_direction(direction: Direction) -> Direction:
+	match direction:
+		Direction.DOWN:
+			return Direction.LEFT
+		Direction.LEFT:
+			return Direction.UP
+		Direction.UP:
+			return Direction.RIGHT
+	return Direction.DOWN
+
+
 static func _is_cardinal(gravity: Vector2i) -> bool:
 	return absi(gravity.x) + absi(gravity.y) == 1
 
 
 static func _compact_line(
+	grid: GridManager,
+	positions: Array[Vector2i],
+	moves: Array[Move]
+) -> void:
+	var segment: Array[Vector2i] = []
+	for position in positions:
+		if grid.is_immovable(position):
+			if not segment.is_empty():
+				_compact_segment(grid, segment, moves)
+				segment = []
+		else:
+			segment.append(position)
+	if not segment.is_empty():
+		_compact_segment(grid, segment, moves)
+
+
+static func _compact_segment(
 	grid: GridManager,
 	positions: Array[Vector2i],
 	moves: Array[Move]

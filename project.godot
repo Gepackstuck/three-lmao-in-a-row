@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.8", "Forward Plus")
 [autoload]
 
 RunManager="*res://scripts/run/run_manager.gd"
+MetaProgression="*res://scripts/meta/meta_progression.gd"
 
 [debug]
 

@@ -170,3 +170,31 @@ func _find_gold_offer(
 			if offer.type == RewardOffer.Type.GOLD:
 				return offer
 	return null
+
+
+func test_shard_offer_is_never_safe() -> void:
+	var offer := RewardOffer.new()
+	offer.type = RewardOffer.Type.SHARD
+	offer.id = &"shard_score_lens"
+	assert_false(offer.is_safe())
+	var table := RewardTable.new()
+	var found_shard := false
+	for seed_value in range(0, 60):
+		var offers := table.generate_options(_make_rng(seed_value), 2, FloorData.FloorType.NORMAL, _fresh_state())
+		for item in offers:
+			if item.type == RewardOffer.Type.SHARD:
+				found_shard = true
+				assert_false(item.is_safe())
+				assert_true(item.payload.has("shard_id"))
+	assert_true(found_shard)
+
+
+func test_unlocked_cards_filter_card_offers_when_set() -> void:
+	var table := RewardTable.new()
+	var state := _fresh_state()
+	state.unlocked_cards = [&"red_orb", &"blue_ice", &"green_growth"]
+	for seed_value in range(0, 80):
+		var offers := table.generate_options(_make_rng(seed_value), 8, FloorData.FloorType.NORMAL, state)
+		for offer in offers:
+			if offer.type == RewardOffer.Type.CARD:
+				assert_true(state.unlocked_cards.has(offer.id))

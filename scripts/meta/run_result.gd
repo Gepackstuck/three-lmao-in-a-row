@@ -10,6 +10,8 @@ var floors_cleared: int = 0
 var final_gold: int = 0
 var meta_currency_gained: int = 0
 var unlocked_ids: Array[StringName] = []
+var discovered_mutations: Array[StringName] = []
+var mutation_observations: Dictionary = {}
 var final_state: Dictionary = {}
 
 
@@ -39,6 +41,9 @@ func to_dict() -> Dictionary:
 	var unlocked_strings: Array[String] = []
 	for id in unlocked_ids:
 		unlocked_strings.append(String(id))
+	var discovered_strings: Array[String] = []
+	for id in discovered_mutations:
+		discovered_strings.append(String(id))
 	return {
 		"seed": run_seed,
 		"victory": victory,
@@ -46,5 +51,7 @@ func to_dict() -> Dictionary:
 		"final_gold": final_gold,
 		"meta_currency_gained": meta_currency_gained,
 		"unlocked_ids": unlocked_strings,
+		"discovered_mutations": discovered_strings,
+		"mutation_observations": mutation_observations.duplicate(true),
 		"final_state": final_state.duplicate(true),
 	}

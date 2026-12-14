@@ -6,6 +6,29 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-14
+
+### Added
+- Полная roguelike-петля (Шаги 4–5 и дополнения):
+  - Карты: `card_resource.gd`, `card_catalog.gd`, `deck_manager.gd`, 13 `.tres` в `resources/cards/` (включая базовую `yellow_spark`); генерация карты за матч, активации по цвету/тиру, эффекты до гравитации, синергия произведением, «Радужный мост».
+  - Реликвии: `relic_resource.gd`, `relic_effects.gd`, 8 `.tres` в `resources/relics/`; единая точка эффектов через `EffectType`.
+  - Мета-прогресс: Autoload `MetaProgression` (`meta_progression.gd`) — JSON `user://meta.save`, `version`, миграция v0→v1, `apply_run_result`, разблокировки карт, наблюдения мутаций, `buy_upgrade`, `get_starting_loadout`.
+  - Побочные эффекты матчей: `side_effect_resource.gd`, `side_effect_result.gd`, `side_effect_manager.gd`, 11 `.tres`; взвешенный выбор по этажам через `EventRNG`, откат при soft-lock и нейтральная замена.
+  - Скрытые мутации колоды: `deck_mutation_resource.gd`, `deck_mutation_manager.gd`, 8 `.tres`; детерминированный пересчёт, обнаружение по наблюдениям, скрытые записи в журнале.
+  - Журнал правил `rule_journal.tscn` (кнопка HUD / `J`).
+  - UI-экраны: `reward_screen.tscn` (типы CARD/RELIC/UPGRADE/GOLD/SHARD, безопасная награда), `death_screen.tscn`, `shop_screen.tscn` (сжечь/слить карты за золото), `event_screen.tscn`.
+  - Интеграция в `main.gd`: запуск забега через `RunManager`, применение `FloorData` (размер/раскладка/стартовая гравитация), полный цикл хода с картами, побочными эффектами, мутациями, осколками, наградами и мета-конвертацией; `RewardTable` поддерживает `SHARD`; `RunManager` выдаёт осколки за этаж, начисляет очки/ходы, обрабатывает просрочку и таймер.
+  - Таймер хода (`Main.turn_timer_seconds = 15.0`) с уроном при истечении; лимит ходов на этаж с уроном за просрочку (`2 + (floor - 1) / 4`).
+  - Undo через встроенный `UndoRedo` (`Z` / кнопка) со снимками состояния забега, поля, гравитации и осколков.
+  - Процедурный SFX `SfxDirector` (тоны для обмена, матча, каскада, рычага, взрыва, награды, урона, отмены).
+  - Заморозка/блокировка клеток в `GridManager` (статусы, тики, копирование/снимки), неподвижные препятствия в `GravityController.compact_grid`, учёт в валидаторе, визуальные маркеры в `BoardVisual`.
+  - `GravityController.rotate_gravity(bias_steps, free_rotation)` для мутаций и реликвии «Свободный рычаг»; `RunState` получил `shard_ids`, `unlocked_cards`, `cheat_death_used`, `remove_card`, `merge_cards`, `add_shard`, `remove_shard`, `restore_from_dict`.
+- Тесты: `test_relics.gd`, `test_meta_progression.gd`, `test_side_effect_manager.gd`, `test_deck_mutation_manager.gd`, `test_cards_deck.gd`, новые проверки в существующих наборах; smoke-тест переписан под полный цикл (undo, таймер, рычаг, осколки, журнал, награда, смерть, мета, рестарт, экраны магазина/события). Итого 21 602 юнит-проверки и 92 smoke-проверки, 0 падений.
+- Документация: `docs/gameplay.md` (цикл, урон, таймер), дополнены `docs/roguelike.md`, `docs/rules.md`, `docs/design.md`, `README.md`.
+
+### Changed
+- `project.godot`: добавлен Autoload `MetaProgression`.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added

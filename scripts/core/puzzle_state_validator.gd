@@ -20,7 +20,7 @@ static func has_valid_move(grid: GridManager) -> bool:
 		for x in grid.width:
 			var position := Vector2i(x, y)
 			var piece_type := grid.get_piece(position)
-			if piece_type == GridManager.EMPTY:
+			if piece_type == GridManager.EMPTY or grid.is_immovable(position):
 				continue
 			for offset in SWAP_OFFSETS:
 				var neighbor := position + offset
@@ -28,7 +28,7 @@ static func has_valid_move(grid: GridManager) -> bool:
 					continue
 				if grid.get_piece(neighbor) == GridManager.EMPTY:
 					continue
-				if grid.get_piece(neighbor) == piece_type:
+				if grid.get_piece(neighbor) == piece_type or grid.is_immovable(neighbor):
 					continue
 				probe.swap(position, neighbor)
 				var creates_match := not MatchThreeLogic.find_matches(probe).is_empty()

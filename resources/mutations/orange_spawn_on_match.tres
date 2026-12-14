@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DeckMutationResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/deck_mutation_resource.gd" id="1_mutation"]
+
+[resource]
+script = ExtResource("1_mutation")
+id = &"orange_spawn_on_match"
+display_name = "Оранжевое размножение"
+description = "2+ оранжевых карт: оранжевые матчи спавнят 1 фишку в пустой клетке."
+mutation_type = 4
+trigger_color = 5
+trigger_count = 2
+effect_value = 1
+discovery_hint = "Оранжевые матчи иногда оставляют после себя лишнюю фишку."

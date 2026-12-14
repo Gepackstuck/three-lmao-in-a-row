@@ -155,3 +155,27 @@ func test_from_dict_clamps_invalid_values_and_handles_missing_keys() -> void:
 	var empty := RunState.from_dict({})
 	assert_equal(empty.max_hp, RunState.DEFAULT_MAX_HP)
 	assert_equal(empty.floor_number, 1)
+
+
+func test_remove_merge_cards_and_shards_and_unlocked_cards_roundtrip() -> void:
+	var state := RunState.new()
+	state.deck = [&"red_orb", &"red_orb", &"blue_ice"]
+	assert_true(state.merge_cards(&"red_orb", &"red_laser"))
+	assert_equal(state.deck, [&"red_laser", &"blue_ice"])
+	assert_false(state.merge_cards(&"red_orb", &"red_laser"))
+	assert_false(state.merge_cards(&"blue_ice", &""))
+	assert_true(state.remove_card(&"blue_ice"))
+	assert_false(state.remove_card(&"blue_ice"))
+	assert_equal(state.deck, [&"red_laser"])
+	assert_true(state.add_shard(&"shard_score_lens"))
+	assert_true(state.add_shard(&"shard_score_lens"))
+	assert_true(state.remove_shard(&"shard_score_lens"))
+	assert_equal(state.shard_ids, [&"shard_score_lens"])
+	assert_false(state.remove_shard(&"missing"))
+	assert_false(state.add_shard(&""))
+	state.unlocked_cards = [&"red_orb", &"blue_ice"]
+	state.cheat_death_used = true
+	var restored := RunState.from_dict(state.to_dict())
+	assert_equal(restored.shard_ids, [&"shard_score_lens"])
+	assert_equal(restored.unlocked_cards, [&"red_orb", &"blue_ice"])
+	assert_true(restored.cheat_death_used)

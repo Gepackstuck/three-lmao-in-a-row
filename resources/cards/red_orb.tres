@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"red_orb"
+display_name = "Красный шар"
+description = "Тройка красных: +15 очков."
+color = 0
+tier = 0
+effect_type = &"score_bonus"
+effect_value = 15
+icon = ""
+upgrade_id = &"red_laser"

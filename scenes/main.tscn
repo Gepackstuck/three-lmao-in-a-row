@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main_script"]
 [ext_resource type="Script" path="res://scripts/presentation/camera_rig.gd" id="2_camera_rig"]
@@ -8,6 +8,12 @@
 [ext_resource type="Shader" path="res://assets/shaders/acid_sky.gdshader" id="6_sky_shader"]
 [ext_resource type="Script" path="res://scripts/presentation/screen_fx.gd" id="7_screen_fx"]
 [ext_resource type="Script" path="res://scripts/presentation/fx_director.gd" id="8_fx_director"]
+[ext_resource type="PackedScene" path="res://scenes/ui/reward_screen.tscn" id="9_reward"]
+[ext_resource type="PackedScene" path="res://scenes/ui/death_screen.tscn" id="10_death"]
+[ext_resource type="PackedScene" path="res://scenes/ui/rule_journal.tscn" id="11_journal"]
+[ext_resource type="PackedScene" path="res://scenes/ui/shop_screen.tscn" id="12_shop"]
+[ext_resource type="PackedScene" path="res://scenes/ui/event_screen.tscn" id="13_event"]
+[ext_resource type="Script" path="res://scripts/presentation/sfx_director.gd" id="14_sfx"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("6_sky_shader")
@@ -60,3 +66,16 @@ script = ExtResource("7_screen_fx")
 script = ExtResource("8_fx_director")
 
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
+
+[node name="RewardScreen" parent="." instance=ExtResource("9_reward")]
+
+[node name="DeathScreen" parent="." instance=ExtResource("10_death")]
+
+[node name="RuleJournal" parent="." instance=ExtResource("11_journal")]
+
+[node name="ShopScreen" parent="." instance=ExtResource("12_shop")]
+
+[node name="EventScreen" parent="." instance=ExtResource("13_event")]
+
+[node name="SfxDirector" type="Node" parent="."]
+script = ExtResource("14_sfx")

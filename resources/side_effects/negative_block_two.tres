@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SideEffectResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/side_effect_resource.gd" id="1_side"]
+
+[resource]
+script = ExtResource("1_side")
+id = &"negative_block_two"
+display_name = "Двойной зажим"
+description = "Две случайные клетки блокируются на 1 ход."
+side_effect_type = 5
+value = 2
+weight = 3.0
+min_floor = 7
+max_floor = 99

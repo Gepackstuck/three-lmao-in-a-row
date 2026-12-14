@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_spark"
+display_name = "Жёлтая искра"
+description = "Тройка жёлтых: +10 очков."
+color = 3
+tier = 0
+effect_type = &"score_bonus"
+effect_value = 10
+icon = ""
+upgrade_id = &"yellow_bolt"

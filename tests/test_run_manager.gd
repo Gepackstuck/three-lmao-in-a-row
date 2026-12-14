@@ -317,3 +317,97 @@ func test_run_layer_has_no_disk_writes_or_meta_dependencies() -> void:
 			"%s must not reference meta_progression." % file_name
 		)
 	assert_true(checked >= 7)
+
+
+func test_score_turns_and_timeout_damage() -> void:
+	var manager = _new_manager()
+	manager.start_run(777)
+	var state: RunState = manager.get_run_state()
+	assert_true(manager.get_target_score() > 0)
+	assert_true(manager.get_turn_limit() > 0)
+	var cleared_signals: Array[int] = []
+	manager.floor_cleared.connect(func(floor_number: int) -> void: cleared_signals.append(floor_number))
+	manager.add_score(30)
+	assert_equal(manager.get_floor_score(), 30)
+	manager.finish_turn()
+	assert_equal(manager.get_turns_used(), 1)
+	assert_equal(state.hp, state.max_hp)
+	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
+	manager.add_score(manager.get_target_score())
+	manager.finish_turn()
+	assert_equal(cleared_signals, [1])
+	assert_equal(manager.get_phase(), RunPhase.REWARD_PICK)
+	var overdue_manager = _new_manager()
+	overdue_manager.start_run(778)
+	var overdue_state: RunState = overdue_manager.get_run_state()
+	var limit: int = overdue_manager.get_turn_limit()
+	for index in limit:
+		overdue_manager.finish_turn()
+	assert_equal(overdue_state.hp, overdue_state.max_hp)
+	assert_equal(overdue_manager.get_turns_used(), limit)
+	overdue_manager.finish_turn()
+	assert_equal(overdue_state.hp, overdue_state.max_hp - overdue_manager.get_timeout_damage())
+	assert_equal(overdue_manager.apply_timeout_damage(), overdue_manager.get_timeout_damage())
+	assert_equal(overdue_manager.get_phase(), RunPhase.FLOOR_ACTIVE)
+	manager.free()
+	overdue_manager.free()
+
+
+func test_floor_shard_grants_and_shard_reward() -> void:
+	var manager = _new_manager()
+	var granted: Array[StringName] = []
+	manager.shards_granted.connect(func(ids: Array[StringName]) -> void: granted.append_array(ids))
+	manager.start_run(321)
+	var state: RunState = manager.get_run_state()
+	assert_equal(state.shard_ids.size(), 1)
+	assert_equal(granted.size(), 1)
+	manager.complete_floor()
+	manager.choose_reward(0)
+	manager.advance_floor()
+	assert_true(state.shard_ids.size() >= 2)
+	var before_reward := state.shard_ids.size()
+	var shard_offer := RewardOffer.new()
+	shard_offer.type = RewardOffer.Type.SHARD
+	shard_offer.id = &"shard_score_lens"
+	shard_offer.payload = {"shard_id": &"shard_score_lens"}
+	var granted_before := granted.size()
+	assert_true(manager.apply_reward(shard_offer))
+	assert_equal(state.shard_ids.size(), before_reward + 1)
+	assert_equal(granted.size(), granted_before + 1)
+	assert_equal(granted.back(), &"shard_score_lens")
+	manager.free()
+
+
+func test_loadout_applies_and_snapshot_restore() -> void:
+	var manager = _new_manager()
+	manager.start_run(99, {
+		"max_hp": 40,
+		"gravity_charges": 5,
+		"gold": 7,
+		"deck": [&"red_orb"],
+		"relics": [&"charge_core"],
+	})
+	var state: RunState = manager.get_run_state()
+	assert_equal(state.max_hp, 40)
+	assert_equal(state.hp, 40)
+	assert_equal(state.gold, 7)
+	assert_equal(state.deck, [&"red_orb"])
+	assert_equal(state.relic_ids, [&"charge_core"])
+	assert_equal(state.max_gravity_charges, 6)
+	assert_equal(state.gravity_charges, 6)
+	manager.add_score(15)
+	manager.finish_turn()
+	var snapshot: Dictionary = manager.capture_snapshot()
+	var score_before: int = manager.get_floor_score()
+	var turns_before: int = manager.get_turns_used()
+	manager.add_score(50)
+	state.add_gold(10)
+	state.take_damage(5)
+	manager.finish_turn()
+	assert_true(manager.restore_snapshot(snapshot))
+	assert_equal(manager.get_floor_score(), score_before)
+	assert_equal(manager.get_turns_used(), turns_before)
+	assert_equal(manager.get_run_state().gold, 7)
+	assert_equal(manager.get_run_state().hp, 40)
+	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
+	manager.free()

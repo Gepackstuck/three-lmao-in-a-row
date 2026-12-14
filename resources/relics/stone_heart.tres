@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RelicResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/relic_resource.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"stone_heart"
+display_name = "Каменное сердце"
+description = "Максимум HP +10 и +10 HP сразу."
+rarity = 1
+effect_type = 1
+effect_value = 10
+icon = ""

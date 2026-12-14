@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"purple_vortex"
+display_name = "Фиолетовый вихрь"
+description = "Тройка фиолетовых: +1 заряд рычага."
+color = 4
+tier = 0
+effect_type = &"restore_charge"
+effect_value = 1
+icon = ""
+upgrade_id = &"purple_maelstrom"

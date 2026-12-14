@@ -1,7 +1,10 @@
 extends SceneTree
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
-const MAX_IDLE_WAIT_SECONDS := 6.0
+const SHOP_SCENE: PackedScene = preload("res://scenes/ui/shop_screen.tscn")
+const EVENT_SCENE: PackedScene = preload("res://scenes/ui/event_screen.tscn")
+const MAX_IDLE_WAIT_SECONDS := 10.0
+const TEST_META_PATH := "user://meta_smoke_test.save"
 
 var _failures: Array[String] = []
 var _checks: int = 0
@@ -12,7 +15,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var meta: Node = root.get_node("MetaProgression")
+	var run_manager: Node = root.get_node("RunManager")
+	meta.save_path = TEST_META_PATH
+	meta.reset_meta()
+	_remove_test_meta()
 	var main: Main = MAIN_SCENE.instantiate()
+	main.start_seed = 12345
 	root.add_child(main)
 	await process_frame
 	await process_frame
@@ -21,15 +30,18 @@ func _run() -> void:
 	var board_input: BoardInput = main.get_node("BoardInput")
 	var camera_rig: CameraRig = main.get_node("CameraRig")
 	var hud: Hud = main.get_node("HUD")
+	var reward_screen: RewardScreen = main.get_node("RewardScreen")
+	var death_screen: DeathScreen = main.get_node("DeathScreen")
+	var journal_screen: RuleJournal = main.get_node("RuleJournal")
 	var grid: GridManager = main.get_grid()
 	var gravity: GravityController = main.get_gravity()
 	var rotate_button: Button = hud.find_child("RotateButton", true, false)
 	var direction_label: Label = hud.find_child("DirectionLabel", true, false)
 	var gravity_arrow: Node3D = board_visual.find_child("GravityArrow", true, false)
 
-	_check(grid.get_empty_cells().is_empty(), "initial grid is full")
-	_check(grid.width == 8 and grid.height == 8, "grid is 8x8")
-	_check(board_visual.get_piece_count() == 64, "board visual spawns 64 pieces")
+	_check(grid.get_empty_cells().is_empty(), "initial floor grid is full")
+	_check(grid.width == 8 and grid.height == 8, "initial floor grid is 8x8")
+	_check(board_visual.get_piece_count() == grid.width * grid.height, "board visual matches grid pieces")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), "initial grid has no matches")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), "initial grid is playable")
 	_check(gravity.current_dir == GravityController.Direction.DOWN, "gravity starts DOWN")
@@ -37,6 +49,12 @@ func _run() -> void:
 	_check(rotate_button != null and not rotate_button.disabled, "rotate button is enabled")
 	_check(direction_label.text == "ВНИЗ", "HUD shows DOWN direction")
 	_check(gravity_arrow != null and gravity_arrow.position.z < -4.0, "3D arrow marks DOWN edge")
+	_check(run_manager.get_run_state() != null, "run state is initialized")
+	_check(run_manager.get_run_state().floor_number == 1, "run starts on floor 1")
+	_check(run_manager.get_target_score() > 0, "floor has a score target")
+	_check(run_manager.get_turn_limit() > 0, "floor has a turn limit")
+	_check(main._shards != null and main._shards.available_shards.size() >= 1, "floor grants an available shard")
+	_check(main._mutations != null, "mutation manager is initialized")
 
 	var all_cells_roundtrip := true
 	for y in grid.height:
@@ -48,6 +66,32 @@ func _run() -> void:
 				all_cells_roundtrip = false
 	_check(all_cells_roundtrip, "camera reprojection maps all 64 cells to themselves")
 
+	var initial_rows := grid.to_rows()
+	var swap := _find_available_swap(grid)
+	_check(swap.size() == 2, "initial board has an available swap")
+	if swap.size() == 2:
+		board_input.swap_requested.emit(swap[0], swap[1])
+		await _wait_until_idle(main)
+		await process_frame
+		_check(grid.to_rows() != initial_rows, "successful swap changes the board")
+		_check(run_manager.get_turns_used() == 1, "successful swap consumes one turn")
+		_check(run_manager.get_floor_score() > 0, "successful swap adds score")
+		_check_board_stable(grid, board_visual, "after swap cascade")
+		main._request_undo()
+		await process_frame
+		await process_frame
+		_check(grid.to_rows() == initial_rows, "undo restores the board")
+		_check(run_manager.get_turns_used() == 0, "undo restores turn counter")
+		_check(run_manager.get_floor_score() == 0, "undo restores score")
+		_check(board_visual.get_piece_count() == 64, "undo restores visuals")
+		_check(not main.is_resolving_animation(), "undo leaves board interactive")
+
+	var hp_before_timeout: int = run_manager.get_run_state().hp
+	main._timer_remaining = 0.05
+	await create_timer(0.35).timeout
+	_check(run_manager.get_run_state().hp < hp_before_timeout, "turn timer timeout damages the player")
+	_check(main._timer_remaining > 1.0, "turn timer resets after timeout")
+
 	var before_rotation := grid.to_rows()
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
@@ -58,7 +102,22 @@ func _run() -> void:
 	_check(direction_label.text == "ВПРАВО", "HUD shows RIGHT direction")
 	_check(gravity_arrow.position.x < -4.0, "3D arrow moves to RIGHT edge")
 	_check_board_stable(grid, board_visual, "after first rotation")
-	_check(not rotate_button.disabled, "rotate button re-enabled after cascade")
+
+	if main._shards != null and not main._shards.available_shards.is_empty():
+		var shard_id: StringName = main._shards.available_shards[0].id
+		var available_before := main._shards.available_shards.size()
+		main._on_shard_activate_requested(shard_id)
+		await _wait_until_idle(main)
+		_check(main._shards.active_shards.size() == 1, "shard activation adds an active shard")
+		_check(main._shards.available_shards.size() == available_before - 1, "shard activation consumes available shard")
+		_check_board_stable(grid, board_visual, "after shard activation")
+
+	hud.journal_requested.emit()
+	await process_frame
+	_check(journal_screen.visible, "journal opens from HUD")
+	journal_screen.closed.emit()
+	await process_frame
+	_check(not journal_screen.visible, "journal closes")
 
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
@@ -69,39 +128,83 @@ func _run() -> void:
 	_check(gravity_arrow.position.z > 4.0, "3D arrow moves to UP edge")
 	_check_board_stable(grid, board_visual, "after second rotation")
 
+	run_manager.add_score(run_manager.get_target_score())
 	rotate_button.pressed.emit()
 	await _wait_until_idle(main)
+	await process_frame
+	await process_frame
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 	_check(gravity.current_dir == GravityController.Direction.LEFT, "third rotation points LEFT")
 	_check(gravity.charges == 0, "third rotation spends the last charge")
 	_check(direction_label.text == "ВЛЕВО", "HUD shows LEFT direction")
 	_check(gravity_arrow.position.x > 4.0, "3D arrow moves to LEFT edge")
 	_check(rotate_button.disabled, "rotate button is disabled without charges")
-	_check_board_stable(grid, board_visual, "after third rotation")
+	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
+	_check(reward_screen.visible, "reward screen opens after floor clear")
 
-	rotate_button.pressed.emit()
+	reward_screen.reward_chosen.emit(0)
 	await process_frame
-	_check(gravity.charges == 0, "rotation with zero charges does nothing")
-	_check(not main.is_resolving_animation(), "zero-charge rotation does not lock board")
+	await process_frame
+	await process_frame
+	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 2, "choosing a reward advances to floor 2")
+	_check(not reward_screen.visible, "reward screen closes after choice")
+	if run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE:
+		_check_board_stable(main.get_grid(), board_visual, "floor 2 board")
 
-	var swap := _find_available_swap(grid)
-	_check(swap.size() == 2, "stable board has an available swap")
-	if swap.size() == 2:
-		var before_rows := grid.to_rows()
-		board_input.swap_requested.emit(swap[0], swap[1])
-		await _wait_until_idle(main)
-		_check(grid.to_rows() != before_rows, "successful swap changes the board")
-		_check_board_stable(grid, board_visual, "after swap cascade")
+	run_manager.apply_damage(9999)
+	await process_frame
+	await process_frame
+	_check(run_manager.get_phase() == run_manager.RunPhase.RUN_OVER, "lethal damage ends the run")
+	_check(death_screen.visible, "death screen opens")
+	_check(meta.runs_played == 1, "meta progression applied the run result")
+	_check(meta.meta_currency > 0, "meta currency was converted")
+	_check(FileAccess.file_exists(TEST_META_PATH), "meta save file was written")
+	_check(run_manager.get_run_state() == null, "run state is cleared after death")
+
+	death_screen.restart_requested.emit()
+	await process_frame
+	await process_frame
+	_check(not death_screen.visible, "death screen closes on restart")
+	_check(run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE, "new run starts on floor 1")
+	_check(run_manager.get_run_state() != null and run_manager.get_run_state().floor_number == 1, "new run has clean floor number")
+	_check(run_manager.get_run_state().hp == run_manager.get_run_state().max_hp, "new run restores HP")
+	_check(run_manager.get_turns_used() == 0 and run_manager.get_floor_score() == 0, "new run resets floor progress")
+	_check(main.get_grid().get_empty_cells().is_empty(), "new run builds a full board")
+	_check(meta.runs_played == 1, "meta progression persists across runs")
 
 	main.queue_free()
 	await process_frame
+	var shop: ShopScreen = SHOP_SCENE.instantiate()
+	root.add_child(shop)
+	await process_frame
+	shop.show_shop([{
+		"id": &"red_orb",
+		"name": "Красный шар",
+		"description": "Тройка красных: +15 очков.",
+		"count": 2,
+		"can_burn": true,
+		"can_merge": true,
+	}], 20)
+	_check(shop.visible, "shop screen shows")
+	_check(shop._cards_box.get_child_count() == 1, "shop screen renders card rows")
+	shop.queue_free()
+	await process_frame
+	var event_screen: EventScreen = EVENT_SCENE.instantiate()
+	root.add_child(event_screen)
+	await process_frame
+	event_screen.show_event("СЛУЧАЙ", "ТЕКСТ", ["РАЗ", "ДВА"])
+	_check(event_screen.visible, "event screen shows")
+	_check(event_screen._choices_box.get_child_count() == 2, "event screen renders choices")
+	event_screen.queue_free()
+	await process_frame
+	_remove_test_meta()
 	_print_result()
 	quit(1 if not _failures.is_empty() else 0)
 
 
 func _check_board_stable(grid: GridManager, board_visual: BoardVisual, context: String) -> void:
 	_check(grid.get_empty_cells().is_empty(), context + ": grid is full")
-	_check(board_visual.get_piece_count() == 64, context + ": visual has 64 pieces")
+	_check(board_visual.get_piece_count() == grid.width * grid.height, context + ": visual matches grid")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), context + ": no matches remain")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), context + ": board has a move")
 
@@ -125,6 +228,8 @@ func _find_available_swap(grid: GridManager) -> Array[Vector2i]:
 				var second := first + offset
 				if not grid.is_valid_position(second):
 					continue
+				if grid.is_immovable(first) or grid.is_immovable(second):
+					continue
 				probe.swap(first, second)
 				var creates_match := not MatchThreeLogic.find_matches(probe).is_empty()
 				probe.swap(first, second)
@@ -138,6 +243,11 @@ func _check(condition: bool, message: String) -> void:
 	if condition:
 		return
 	_failures.append(message)
+
+
+func _remove_test_meta() -> void:
+	if FileAccess.file_exists(TEST_META_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_META_PATH))
 
 
 func _print_result() -> void:

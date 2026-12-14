@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SideEffectResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/side_effect_resource.gd" id="1_side"]
+
+[resource]
+script = ExtResource("1_side")
+id = &"negative_freeze"
+display_name = "Ледяной каприз"
+description = "Случайная фишка замораживается на 2 хода."
+side_effect_type = 3
+value = 2
+weight = 6.0
+min_floor = 4
+max_floor = 99

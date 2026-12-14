@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"blue_glacier"
+display_name = "Синий айсберг"
+description = "4 синих в линию: замораживает 2 случайные фишки на 2 хода."
+color = 1
+tier = 1
+effect_type = &"freeze_random"
+effect_value = 2
+icon = ""
+upgrade_id = &""

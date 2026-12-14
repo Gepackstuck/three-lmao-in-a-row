@@ -22,6 +22,11 @@ var _tiles_size: Vector2i = Vector2i.ZERO
 var _piece_nodes: Dictionary = {}
 var _tiles_root: Node3D
 var _frame_root: Node3D
+var _status_root: Node3D
+var _status_markers: Dictionary = {}
+var _frozen_material: StandardMaterial3D
+var _blocked_material: StandardMaterial3D
+var _status_mesh: BoxMesh
 var _selected_cell: Vector2i = INVALID_CELL
 var _selection_marker: MeshInstance3D
 var _selection_tween: Tween
@@ -36,6 +41,9 @@ func _ready() -> void:
 	_create_selection_marker()
 	_create_gravity_arrow()
 	_build_tiles(GridManager.DEFAULT_SIZE)
+	_status_root = Node3D.new()
+	_status_root.name = "StatusMarkers"
+	add_child(_status_root)
 
 
 func bind(grid: GridManager) -> void:
@@ -61,10 +69,43 @@ func rebuild() -> void:
 			if piece_type == GridManager.EMPTY:
 				continue
 			_piece_nodes[cell] = _create_piece(piece_type, cell, cell_to_world(cell, _grid_size))
+	refresh_status_markers()
 
 
 func get_piece_count() -> int:
 	return _piece_nodes.size()
+
+
+func update_piece_type(cell: Vector2i, piece_type: int) -> void:
+	if _piece_nodes.has(cell):
+		var piece: PieceVisual = _piece_nodes[cell]
+		piece.set_piece_type(piece_type)
+		return
+	if piece_type != GridManager.EMPTY and _is_valid_cell(cell):
+		_piece_nodes[cell] = _create_piece(piece_type, cell, cell_to_world(cell, _grid_size))
+
+
+func refresh_status_markers() -> void:
+	if _status_root == null:
+		return
+	for marker in _status_markers.values():
+		var marker_node: MeshInstance3D = marker
+		_status_root.remove_child(marker_node)
+		marker_node.queue_free()
+	_status_markers.clear()
+	if _grid == null:
+		return
+	_ensure_status_resources()
+	for cell in _grid.get_immovable_cells():
+		var marker := MeshInstance3D.new()
+		marker.mesh = _status_mesh
+		if _grid.is_frozen(cell):
+			marker.material_override = _frozen_material
+		else:
+			marker.material_override = _blocked_material
+		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
+		_status_root.add_child(marker)
+		_status_markers[cell] = marker
 
 
 func animate_swap(first: Vector2i, second: Vector2i) -> void:
@@ -267,6 +308,12 @@ func _clear_pieces() -> void:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
 	_piece_nodes.clear()
+	for marker in _status_markers.values():
+		var marker_node: MeshInstance3D = marker
+		if marker_node.get_parent() == _status_root:
+			_status_root.remove_child(marker_node)
+		marker_node.queue_free()
+	_status_markers.clear()
 	_selected_cell = INVALID_CELL
 	if _selection_marker != null:
 		if _selection_tween != null and _selection_tween.is_valid():
@@ -306,6 +353,21 @@ func _make_tile_material(color: Color) -> StandardMaterial3D:
 	material.emission = Color(color.r * 0.55, color.g * 0.35, color.b * 0.8)
 	material.emission_energy_multiplier = 0.45
 	return material
+
+
+func _ensure_status_resources() -> void:
+	if _status_mesh != null:
+		return
+	_status_mesh = BoxMesh.new()
+	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
+	_frozen_material = StandardMaterial3D.new()
+	_frozen_material.albedo_color = Color(0.1, 0.85, 1.0, 0.5)
+	_frozen_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_frozen_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_blocked_material = StandardMaterial3D.new()
+	_blocked_material.albedo_color = Color(1.0, 0.15, 0.3, 0.5)
+	_blocked_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_blocked_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
 func _build_frame(size: Vector2i) -> void:

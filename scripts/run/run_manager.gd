@@ -7,8 +7,12 @@ signal floor_started(floor_data: FloorData)
 signal floor_cleared(floor_number: int)
 signal run_ended(result: RunResult)
 signal hp_changed(current: int, maximum: int)
+signal score_changed(score: int, target_score: int)
+signal turns_changed(turns_used: int, turn_limit: int)
+signal shards_granted(shard_ids: Array[StringName])
 
 const DEFAULT_MAX_FLOORS := 10
+const SHARD_POOL_PATHS: Array[String] = RuleShardManager.DEFAULT_SHARD_PATHS
 
 var max_floors: int = DEFAULT_MAX_FLOORS
 
@@ -18,6 +22,10 @@ var _floor_generator: FloorGenerator
 var _current_floor: FloorData
 var _last_result: RunResult
 var _reward_chosen := false
+var floor_score: int = 0
+var turns_used: int = 0
+var turn_limit_value: int = 0
+var target_score: int = 0
 
 
 func get_phase() -> RunPhase:
@@ -36,7 +44,29 @@ func get_last_result() -> RunResult:
 	return _last_result
 
 
-func start_run(seed: int = -1) -> RunState:
+func get_floor_score() -> int:
+	return floor_score
+
+
+func get_target_score() -> int:
+	return target_score
+
+
+func get_turns_used() -> int:
+	return turns_used
+
+
+func get_turn_limit() -> int:
+	return turn_limit_value
+
+
+func get_timeout_damage() -> int:
+	if _run_state == null:
+		return 0
+	return 2 + maxi(_run_state.floor_number - 1, 0) / 4
+
+
+func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	var chosen_seed := seed
 	if chosen_seed < 0:
 		var seed_rng := RandomNumberGenerator.new()
@@ -46,17 +76,32 @@ func start_run(seed: int = -1) -> RunState:
 	_run_state.run_seed = chosen_seed
 	_run_state.floor_number = 1
 	_run_state.floors_cleared = 0
-	_run_state.max_hp = RunState.DEFAULT_MAX_HP
-	_run_state.hp = _run_state.max_hp
-	_run_state.gold = 0
-	_run_state.max_gravity_charges = RunState.DEFAULT_GRAVITY_CHARGES
-	_run_state.gravity_charges = _run_state.max_gravity_charges
-	_run_state.add_card(&"red_orb")
-	_run_state.add_card(&"blue_ice")
-	_run_state.add_card(&"green_growth")
+	var max_hp_value := maxi(int(loadout.get("max_hp", RunState.DEFAULT_MAX_HP)), 1)
+	_run_state.max_hp = max_hp_value
+	_run_state.hp = max_hp_value
+	_run_state.gold = maxi(int(loadout.get("gold", 0)), 0)
+	var max_charges := maxi(int(loadout.get("gravity_charges", RunState.DEFAULT_GRAVITY_CHARGES)), 0)
+	_run_state.max_gravity_charges = max_charges
+	_run_state.gravity_charges = max_charges
+	_run_state.unlocked_cards = _ids_from_variant(loadout.get("unlocked_cards", []))
+	var loadout_deck := _ids_from_variant(loadout.get("deck", []))
+	if loadout_deck.is_empty():
+		_run_state.add_card(&"red_orb")
+		_run_state.add_card(&"blue_ice")
+		_run_state.add_card(&"green_growth")
+	else:
+		for card_id in loadout_deck:
+			_run_state.add_card(card_id)
+	for relic_id in _ids_from_variant(loadout.get("relics", [])):
+		if _run_state.add_relic(relic_id):
+			RelicEffects.apply_acquire(relic_id, _run_state)
 	_current_floor = null
 	_last_result = null
 	_reward_chosen = false
+	floor_score = 0
+	turns_used = 0
+	turn_limit_value = 0
+	target_score = 0
 	_phase = RunPhase.IDLE
 	run_started.emit(_run_state)
 	hp_changed.emit(_run_state.hp, _run_state.max_hp)
@@ -83,9 +128,43 @@ func advance_floor() -> FloorData:
 	)
 	_current_floor = data
 	_reward_chosen = false
+	floor_score = 0
+	turns_used = 0
+	target_score = data.target_score
+	turn_limit_value = data.turn_limit
 	_phase = _phase_for_floor_type(data.floor_type)
+	score_changed.emit(floor_score, target_score)
+	turns_changed.emit(turns_used, turn_limit_value)
+	_grant_floor_shards(data)
 	floor_started.emit(data)
 	return data
+
+
+func add_score(points: int) -> void:
+	if _run_state == null or points == 0 or not _is_floor_phase():
+		return
+	floor_score = maxi(floor_score + points, 0)
+	score_changed.emit(floor_score, target_score)
+
+
+func finish_turn() -> void:
+	if _run_state == null or not _is_floor_phase():
+		return
+	turns_used += 1
+	turns_changed.emit(turns_used, turn_limit_value)
+	if floor_score >= target_score:
+		complete_floor()
+		return
+	if turns_used > turn_limit_value:
+		apply_timeout_damage()
+
+
+func apply_timeout_damage() -> int:
+	if _run_state == null or _phase == RunPhase.IDLE or _phase == RunPhase.RUN_OVER:
+		return 0
+	var damage := get_timeout_damage()
+	apply_damage(damage)
+	return damage
 
 
 func complete_floor() -> bool:
@@ -121,14 +200,23 @@ func apply_reward(offer: RewardOffer) -> bool:
 		return false
 	match offer.type:
 		RewardOffer.Type.GOLD:
-			_run_state.add_gold(offer.value)
+			_run_state.add_gold(RelicEffects.boosted_gold(_run_state, offer.value))
 			return true
 		RewardOffer.Type.CARD:
 			return _run_state.add_card(offer.id)
 		RewardOffer.Type.RELIC:
-			return _run_state.add_relic(offer.id)
+			if not _run_state.add_relic(offer.id):
+				return false
+			return RelicEffects.apply_acquire(offer.id, _run_state)
 		RewardOffer.Type.UPGRADE:
 			return _apply_upgrade_reward(offer)
+		RewardOffer.Type.SHARD:
+			var shard_id := StringName(str(offer.payload.get("shard_id", offer.id)))
+			if shard_id == &"" or not _run_state.add_shard(shard_id):
+				return false
+			var granted: Array[StringName] = [shard_id]
+			shards_granted.emit(granted)
+			return true
 	return false
 
 
@@ -138,6 +226,8 @@ func apply_damage(amount: int) -> void:
 	if amount <= 0:
 		return
 	_run_state.take_damage(amount)
+	if _run_state.is_dead() and RelicEffects.try_cheat_death(_run_state):
+		_run_state.hp = 1
 	hp_changed.emit(_run_state.hp, _run_state.max_hp)
 	if _run_state.is_dead():
 		end_run(false)
@@ -156,6 +246,70 @@ func end_run(victory: bool) -> RunResult:
 	_reward_chosen = false
 	run_ended.emit(result)
 	return result
+
+
+func capture_snapshot() -> Dictionary:
+	if _run_state == null:
+		return {}
+	return {
+		"run_state": _run_state.to_dict(),
+		"phase": int(_phase),
+		"floor_score": floor_score,
+		"turns_used": turns_used,
+		"turn_limit": turn_limit_value,
+		"target_score": target_score,
+		"reward_chosen": _reward_chosen,
+	}
+
+
+func restore_snapshot(snapshot: Dictionary) -> bool:
+	if snapshot.is_empty() or _run_state == null:
+		return false
+	var state_value: Variant = snapshot.get("run_state", {})
+	if not state_value is Dictionary:
+		return false
+	var state_data: Dictionary = state_value
+	_run_state.restore_from_dict(state_data)
+	_phase = _phase_from_int(int(snapshot.get("phase", int(_phase))))
+	floor_score = int(snapshot.get("floor_score", 0))
+	turns_used = int(snapshot.get("turns_used", 0))
+	turn_limit_value = int(snapshot.get("turn_limit", 0))
+	target_score = int(snapshot.get("target_score", 0))
+	_reward_chosen = bool(snapshot.get("reward_chosen", false))
+	hp_changed.emit(_run_state.hp, _run_state.max_hp)
+	score_changed.emit(floor_score, target_score)
+	turns_changed.emit(turns_used, turn_limit_value)
+	return true
+
+
+func _grant_floor_shards(data: FloorData) -> void:
+	if _run_state == null:
+		return
+	var event_rng := EventRNG.new(_run_state.run_seed, data.floor_number)
+	var count := 1
+	if data.floor_number > 1:
+		count = event_rng.randi_range(1, 2)
+	var pool := _load_shard_pool()
+	if pool.is_empty():
+		return
+	var granted: Array[StringName] = []
+	for grant_index in count:
+		var pick := event_rng.pick_index(pool.size())
+		var shard_id: StringName = pool[pick]
+		if _run_state.add_shard(shard_id):
+			granted.append(shard_id)
+	if not granted.is_empty():
+		shards_granted.emit(granted)
+
+
+func _load_shard_pool() -> Array[StringName]:
+	var pool: Array[StringName] = []
+	for path in SHARD_POOL_PATHS:
+		var resource: Resource = load(path)
+		if resource is RuleShardResource:
+			var shard: RuleShardResource = resource
+			pool.append(shard.id)
+	return pool
 
 
 func _apply_upgrade_reward(offer: RewardOffer) -> bool:
@@ -191,8 +345,36 @@ func _phase_for_floor_type(floor_type: FloorData.FloorType) -> RunPhase:
 	return RunPhase.FLOOR_ACTIVE
 
 
+func _phase_from_int(value: int) -> RunPhase:
+	match value:
+		1:
+			return RunPhase.FLOOR_ACTIVE
+		2:
+			return RunPhase.FLOOR_CLEARED
+		3:
+			return RunPhase.REWARD_PICK
+		4:
+			return RunPhase.SHOP
+		5:
+			return RunPhase.EVENT
+		6:
+			return RunPhase.RUN_OVER
+	return RunPhase.IDLE
+
+
 func _phase_name(phase: RunPhase) -> String:
 	return RunPhase.keys()[phase]
+
+
+func _ids_from_variant(raw: Variant) -> Array[StringName]:
+	var result: Array[StringName] = []
+	if raw is Array:
+		var items: Array = raw
+		for value in items:
+			var text := str(value)
+			if not text.is_empty():
+				result.append(StringName(text))
+	return result
 
 
 func _get_floor_generator() -> FloorGenerator:

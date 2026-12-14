@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="RelicResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/relic_resource.gd" id="1_relic"]
+
+[resource]
+script = ExtResource("1_relic")
+id = &"gold_magnet"
+display_name = "Золотой магнит"
+description = "Золото за этаж увеличивается на 25%."
+rarity = 1
+effect_type = 2
+effect_value = 25
+icon = ""

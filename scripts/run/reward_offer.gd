@@ -1,7 +1,7 @@
 class_name RewardOffer
 extends RefCounted
 
-enum Type { CARD, RELIC, UPGRADE, GOLD }
+enum Type { CARD, RELIC, UPGRADE, GOLD, SHARD }
 enum Rarity { COMMON, UNCOMMON, RARE }
 
 const GOLD_ID := &"gold"

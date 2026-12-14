@@ -38,6 +38,7 @@ var _templates: Array[OfferTemplate] = []
 
 func _init() -> void:
 	_build_catalogs()
+	_add_shard_templates()
 
 
 static func upgraded_card_id(card_id: StringName) -> StringName:
@@ -200,6 +201,11 @@ func _available_templates(floor_number: int, run_state: RunState) -> Array[Offer
 				and run_state != null \
 				and run_state.relic_ids.has(template.id):
 			continue
+		if template.type == RewardOffer.Type.CARD \
+				and run_state != null \
+				and not run_state.unlocked_cards.is_empty() \
+				and not run_state.unlocked_cards.has(template.id):
+			continue
 		available.append(template)
 	if run_state != null:
 		var upgrade_template := _build_card_upgrade_template(run_state)
@@ -217,7 +223,7 @@ func _build_card_upgrade_template(run_state: RunState) -> OfferTemplate:
 			RewardOffer.Type.UPGRADE,
 			RewardOffer.UPGRADE_CARD_ID,
 			"Улучшение карты",
-			"%s → %s" % [_card_name(card_id), _card_name(upgraded_id)],
+			"%s -> %s" % [_card_name(card_id), _card_name(upgraded_id)],
 			0,
 			RewardOffer.Rarity.UNCOMMON,
 			1,
@@ -246,6 +252,7 @@ func _build_catalogs() -> void:
 		_card(&"red_orb", "Красный шар", "Тройка красных: +15 очков.", RewardOffer.Rarity.COMMON, 1),
 		_card(&"blue_ice", "Синий лёд", "Тройка синих: замораживает случайную фишку на 2 хода.", RewardOffer.Rarity.COMMON, 1),
 		_card(&"green_growth", "Зелёный рост", "Тройка зелёных: создаёт 2 новые фишки в пустых клетках.", RewardOffer.Rarity.COMMON, 1),
+		_card(&"yellow_spark", "Жёлтая искра", "Тройка жёлтых: +10 очков.", RewardOffer.Rarity.COMMON, 1),
 		_card(&"orange_ram", "Оранжевый таран", "Тройка оранжевых: снимает 3 случайные фишки.", RewardOffer.Rarity.COMMON, 1),
 		_card(&"purple_vortex", "Фиолетовый вихрь", "Тройка фиолетовых: +1 заряд рычага.", RewardOffer.Rarity.COMMON, 2),
 		_card(&"red_laser", "Красный лазер", "4 красных в линию: +25 очков и очистка ряда.", RewardOffer.Rarity.UNCOMMON, 2),
@@ -262,7 +269,7 @@ func _build_catalogs() -> void:
 		_relic(&"free_lever", "Свободный рычаг", "Поворот гравитации не тратит заряды.", RewardOffer.Rarity.UNCOMMON, 2, 0),
 		_relic(&"red_lens", "Красная линза", "Карты красного цвета срабатывают дважды.", RewardOffer.Rarity.RARE, 3, 2),
 		_relic(&"second_wind", "Второе дыхание", "Первое смертельное повреждение за забег оставляет 1 HP.", RewardOffer.Rarity.RARE, 3, 1),
-		_relic(&"rainbow_prism", "Радужная призма", "«Радужный мост» активирует эффекты карт колоды дважды.", RewardOffer.Rarity.RARE, 4, 2),
+		_relic(&"rainbow_prism", "Радужная призма", "Радужный мост активирует эффекты карт колоды дважды.", RewardOffer.Rarity.RARE, 4, 2),
 		OfferTemplate.new(
 			RewardOffer.Type.GOLD,
 			RewardOffer.GOLD_ID,
@@ -284,6 +291,29 @@ func _build_catalogs() -> void:
 			2
 		),
 	]
+
+
+func _add_shard_templates() -> void:
+	for path in RuleShardManager.DEFAULT_SHARD_PATHS:
+		var resource: Resource = load(path)
+		if not resource is RuleShardResource:
+			continue
+		var shard: RuleShardResource = resource
+		var rarity := RewardOffer.Rarity.COMMON
+		if shard.rarity == 2:
+			rarity = RewardOffer.Rarity.UNCOMMON
+		elif shard.rarity >= 3:
+			rarity = RewardOffer.Rarity.RARE
+		_templates.append(OfferTemplate.new(
+			RewardOffer.Type.SHARD,
+			shard.id,
+			shard.display_name,
+			shard.description,
+			shard.duration_turns,
+			rarity,
+			maxi(shard.rarity, 1),
+			{"shard_id": shard.id}
+		))
 
 
 func _card(

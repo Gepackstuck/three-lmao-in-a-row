@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SideEffectResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/side_effect_resource.gd" id="1_side"]
+
+[resource]
+script = ExtResource("1_side")
+id = &"negative_gravity_flip"
+display_name = "Гравитационный пинок"
+description = "Гравитация принудительно поворачивается на 180 ГРАД.."
+side_effect_type = 4
+value = 2
+weight = 3.0
+min_floor = 7
+max_floor = 99

@@ -152,3 +152,13 @@ upgrade_id = &"red_laser"
 5. `resolve_step`-цикл разрешает каскады в новом направлении; затем при необходимости выполняется авто-перемешивание при soft-lock.
 
 Порядок в `main.gd`: `rotate_gravity → clear_bottom_edge → animate_clear → apply_gravity_to_grid → animate_gravity → refill → animate_spawn → resolve_cascades → ensure_playable_board`. Правило покрыто юнит-тестами `GravityController` и smoke-тестом (после поворота рычага поле меняется и остаётся стабильным и играбельным).
+
+## 5. Реализация Шагов 4–5 и roguelike-интеграции
+
+- **Карты и колода:** `CardResource`, `CardCatalog` (13 карт), `DeckManager`; карта за матч, активации по цвету/тиру, эффекты до гравитации, синергия произведением цветовых бонусов; `RainbowBridge` активирует все карты колоды.
+- **Мета и реликвии:** `MetaProgression` (Autoload, JSON, версия, миграция, `apply_run_result`), `RelicResource` + `RelicEffects` (8 реликвий).
+- **Правила:** осколки (9), взрывы (8), побочные эффекты (11), скрытые мутации (8), журнал правил.
+- **UI:** расширенный HUD (HP, золото, этаж, очки/цель, ходы/лимит, таймер, осколки, реликвии, журнал, отмена), `reward_screen`, `death_screen`, `rule_journal`, `shop_screen`, `event_screen`.
+- **Таймер и урон:** 15-секундный таймер хода и лимит ходов; таймаут и просрочка наносят `2 + (floor_number - 1) / 4` урона. Полное описание — `docs/gameplay.md`.
+- **Undo и SFX:** снимки через `UndoRedo` (`Z` / кнопка), процедурный `SfxDirector`.
+- **Тесты:** 21 602 юнит-проверки и 92 smoke-проверки (актуальные числа — в `CHANGELOG.md`).

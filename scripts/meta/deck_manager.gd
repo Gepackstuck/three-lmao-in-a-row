@@ -1,0 +1,322 @@
+class_name DeckManager
+extends RefCounted
+
+const FREEZE_TURNS := 2
+
+var _grid: GridManager
+var _gravity: GravityController
+var _run_state: RunState
+var _event_rng: EventRNG
+var _score_callback: Callable
+var _mutation_manager: DeckMutationManager
+
+
+func _init(
+	grid: GridManager = null,
+	gravity: GravityController = null,
+	run_state: RunState = null,
+	event_rng: EventRNG = null,
+	score_callback: Callable = Callable(),
+	mutation_manager: DeckMutationManager = null
+) -> void:
+	_grid = grid
+	_gravity = gravity
+	_run_state = run_state
+	_event_rng = event_rng if event_rng != null else EventRNG.new(0, 1)
+	_score_callback = score_callback
+	_mutation_manager = mutation_manager
+
+
+func resolve_match_group(
+	match_group: MatchThreeLogic.MatchGroup,
+	cascade_step: int = 1
+) -> Array[Dictionary]:
+	var log: Array[Dictionary] = []
+	if match_group == null:
+		return log
+	var deck_before := _current_deck_cards()
+	var new_card := CardCatalog.card_for_match(match_group.piece_type, match_group.tier)
+	if new_card != null and _run_state != null:
+		_run_state.add_card(new_card.id)
+		log.append({
+			"event": "card_added",
+			"card_id": new_card.id,
+			"display_name": new_card.display_name,
+			"color": match_group.piece_type,
+		})
+	var activations: Array[CardResource] = _collect_activations(deck_before, match_group)
+	if activations.is_empty():
+		return log
+	var score_by_color: Dictionary = {}
+	var total_activations := 0
+	for card in activations:
+		total_activations += 1
+		var score_value := _score_value_for(card)
+		if score_value > 0:
+			var color_key := card.color
+			score_by_color[color_key] = int(score_by_color.get(color_key, 0)) + score_value
+		if card.effect_type != &"score_bonus":
+			_apply_non_score_effect(card, match_group, log)
+	var score_total := _combine_synergy_scores(score_by_color, log)
+	if score_total > 0:
+		_add_score(score_total)
+		log.append({
+			"event": "card_score",
+			"score": score_total,
+			"synergy": score_by_color.size() >= 2,
+			"colors": score_by_color.keys(),
+		})
+	if total_activations > 0:
+		log.append({
+			"event": "cards_activated",
+			"count": total_activations,
+			"color": match_group.piece_type,
+			"cascade_step": cascade_step,
+		})
+	return log
+
+
+func _current_deck_cards() -> Array[CardResource]:
+	if _run_state == null:
+		return []
+	return CardCatalog.cards_for_ids(_run_state.deck)
+
+
+func _card_matches(card: CardResource, match_group: MatchThreeLogic.MatchGroup) -> bool:
+	if card.color != CardResource.ANY_COLOR and card.color != match_group.piece_type:
+		return false
+	if card.tier <= CardResource.TierValue.BASE:
+		return true
+	return int(match_group.tier) >= card.tier
+
+
+func _collect_activations(
+	deck_before: Array[CardResource],
+	match_group: MatchThreeLogic.MatchGroup
+) -> Array[CardResource]:
+	var activations: Array[CardResource] = []
+	for card in deck_before:
+		if not _card_matches(card, match_group):
+			continue
+		if card.effect_type == &"activate_all":
+			var rounds := 1
+			if RelicEffects.is_rainbow_bridge_doubled(_run_state):
+				rounds = 2
+			for round_index in rounds:
+				for other in deck_before:
+					if other.color == CardResource.ANY_COLOR:
+						continue
+					activations.append(other)
+		else:
+			var repeats := 1
+			if card.color == match_group.piece_type \
+					and RelicEffects.is_color_doubled(_run_state, match_group.piece_type):
+				repeats = 2
+			for repeat_index in repeats:
+				activations.append(card)
+	return activations
+
+
+func _score_value_for(card: CardResource) -> int:
+	if card.effect_type == &"score_bonus":
+		return maxi(card.effect_value, 0)
+	if card.effect_type == &"laser_row" or card.effect_type == &"clear_column":
+		return maxi(card.effect_value, 0)
+	return 0
+
+
+func _combine_synergy_scores(score_by_color: Dictionary, log: Array[Dictionary]) -> int:
+	if score_by_color.is_empty():
+		return 0
+	if score_by_color.size() == 1:
+		for color_key in score_by_color.keys():
+			return int(score_by_color[color_key])
+		return 0
+	var product := 1
+	for color_key in score_by_color.keys():
+		var value := int(score_by_color[color_key])
+		if value > 0:
+			product *= value
+	log.append({
+		"event": "synergy",
+		"score": product,
+		"colors": score_by_color.keys(),
+	})
+	return product
+
+
+func _apply_non_score_effect(
+	card: CardResource,
+	match_group: MatchThreeLogic.MatchGroup,
+	log: Array[Dictionary]
+) -> void:
+	var affected_cells: Array[Vector2i] = []
+	var status_cells: Array[Vector2i] = []
+	match card.effect_type:
+		&"freeze_random":
+			status_cells = _freeze_random(card.effect_value, affected_cells)
+		&"spawn_pieces":
+			affected_cells = _spawn_in_empty_cells(card.effect_value)
+		&"laser_row":
+			affected_cells = _clear_row(_row_of(match_group), log)
+		&"clear_column":
+			affected_cells = _clear_column(_column_of(match_group), log)
+		&"remove_random":
+			affected_cells = _remove_random(card.effect_value)
+		&"restore_charge":
+			var granted := _grant_charges(card.effect_value)
+			log.append({
+				"event": "card_charges",
+				"card_id": card.id,
+				"display_name": card.display_name,
+				"charges": granted,
+			})
+			return
+	log.append({
+		"event": "card_effect",
+		"card_id": card.id,
+		"display_name": card.display_name,
+		"effect_type": card.effect_type,
+		"color": card.color,
+		"affected_cells": affected_cells,
+		"status_cells": status_cells,
+	})
+
+
+func _row_of(match_group: MatchThreeLogic.MatchGroup) -> int:
+	if match_group.cells.is_empty():
+		return 0
+	var best_row := match_group.cells[0].y
+	var row_counts: Dictionary = {}
+	for cell in match_group.cells:
+		row_counts[cell.y] = int(row_counts.get(cell.y, 0)) + 1
+	var best_count := 0
+	for row in row_counts.keys():
+		var count := int(row_counts[row])
+		if count > best_count:
+			best_count = count
+			best_row = row
+	return best_row
+
+
+func _column_of(match_group: MatchThreeLogic.MatchGroup) -> int:
+	if match_group.cells.is_empty():
+		return 0
+	var best_column := match_group.cells[0].x
+	var column_counts: Dictionary = {}
+	for cell in match_group.cells:
+		column_counts[cell.x] = int(column_counts.get(cell.x, 0)) + 1
+	var best_count := 0
+	for column in column_counts.keys():
+		var count := int(column_counts[column])
+		if count > best_count:
+			best_count = count
+			best_column = column
+	return best_column
+
+
+func _clear_row(row: int, log: Array[Dictionary]) -> Array[Vector2i]:
+	var cleared: Array[Vector2i] = []
+	if _grid == null:
+		return cleared
+	for x in _grid.width:
+		var cell := Vector2i(x, row)
+		if _grid.is_empty(cell):
+			continue
+		_grid.set_piece(cell, GridManager.EMPTY)
+		cleared.append(cell)
+	if not cleared.is_empty():
+		log.append({"event": "extra_clear", "cells": cleared})
+	return cleared
+
+
+func _clear_column(column: int, log: Array[Dictionary]) -> Array[Vector2i]:
+	var cleared: Array[Vector2i] = []
+	if _grid == null:
+		return cleared
+	for y in _grid.height:
+		var cell := Vector2i(column, y)
+		if _grid.is_empty(cell):
+			continue
+		_grid.set_piece(cell, GridManager.EMPTY)
+		cleared.append(cell)
+	if not cleared.is_empty():
+		log.append({"event": "extra_clear", "cells": cleared})
+	return cleared
+
+
+func _remove_random(count: int) -> Array[Vector2i]:
+	var cleared: Array[Vector2i] = []
+	if _grid == null or count <= 0:
+		return cleared
+	var candidates: Array[Vector2i] = []
+	for y in _grid.height:
+		for x in _grid.width:
+			var cell := Vector2i(x, y)
+			if not _grid.is_empty(cell):
+				candidates.append(cell)
+	var remove_count := mini(count, candidates.size())
+	for remove_index in remove_count:
+		var pick := _event_rng.pick_index(candidates.size())
+		var cell := candidates[pick]
+		candidates.remove_at(pick)
+		_grid.set_piece(cell, GridManager.EMPTY)
+		cleared.append(cell)
+	return cleared
+
+
+func _freeze_random(count: int, affected_cells: Array[Vector2i]) -> Array[Vector2i]:
+	var frozen_cells: Array[Vector2i] = []
+	if _grid == null or count <= 0:
+		return frozen_cells
+	var candidates: Array[Vector2i] = []
+	for y in _grid.height:
+		for x in _grid.width:
+			var cell := Vector2i(x, y)
+			var piece_type := _grid.get_piece(cell)
+			if piece_type == GridManager.EMPTY or _grid.is_immovable(cell):
+				continue
+			if _mutation_manager != null and _mutation_manager.is_freeze_protected(piece_type):
+				continue
+			candidates.append(cell)
+	var freeze_count := mini(count, candidates.size())
+	for freeze_index in freeze_count:
+		var pick := _event_rng.pick_index(candidates.size())
+		var cell := candidates[pick]
+		candidates.remove_at(pick)
+		if _grid.freeze_cell(cell, FREEZE_TURNS):
+			frozen_cells.append(cell)
+			affected_cells.append(cell)
+	return frozen_cells
+
+
+func _spawn_in_empty_cells(count: int) -> Array[Vector2i]:
+	var spawned: Array[Vector2i] = []
+	if _grid == null or count <= 0:
+		return spawned
+	var empty_cells := _grid.get_empty_cells()
+	var spawn_count := mini(count, empty_cells.size())
+	for spawn_index in spawn_count:
+		var pick := _event_rng.pick_index(empty_cells.size())
+		var cell := empty_cells[pick]
+		empty_cells.remove_at(pick)
+		var type_index := _event_rng.randi_range(0, GridManager.PIECE_TYPES.size() - 1)
+		_grid.set_piece(cell, GridManager.PIECE_TYPES[type_index])
+		spawned.append(cell)
+	return spawned
+
+
+func _grant_charges(amount: int) -> int:
+	if amount <= 0:
+		return 0
+	if _run_state != null:
+		return _run_state.add_gravity_charges(amount)
+	if _gravity != null:
+		return _gravity.add_charges(amount)
+	return 0
+
+
+func _add_score(points: int) -> void:
+	if points == 0 or not _score_callback.is_valid():
+		return
+	_score_callback.call(points)

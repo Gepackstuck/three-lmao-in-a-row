@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SideEffectResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rules/side_effect_resource.gd" id="1_side"]
+
+[resource]
+script = ExtResource("1_side")
+id = &"neutral_spawn"
+display_name = "Лишняя фишка"
+description = "В случайной клетке появляется новая фишка."
+side_effect_type = 7
+value = 1
+weight = 7.0
+min_floor = 1
+max_floor = 99

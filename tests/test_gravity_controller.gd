@@ -294,3 +294,41 @@ func test_apply_gravity_to_grid_uses_current_direction() -> void:
 	]))
 	assert_equal(moves.size(), 3)
 	assert_equal(gravity.charges, 2)
+
+
+func test_frozen_piece_blocks_gravity_segment() -> void:
+	var grid := BoardFixture.from_layout(PackedStringArray([
+		"R",
+		".",
+		"B",
+		".",
+		"Y",
+	]))
+	grid.freeze_cell(Vector2i(0, 2), 2)
+	var moves := GravityController.compact_grid(grid, Vector2i(0, 1))
+	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
+		".",
+		"R",
+		"B",
+		".",
+		"Y",
+	]))
+	assert_equal(moves.size(), 1)
+	assert_equal(moves[0].from, Vector2i(0, 0))
+	assert_equal(moves[0].to, Vector2i(0, 1))
+	assert_true(grid.is_frozen(Vector2i(0, 2)))
+
+
+func test_rotate_gravity_supports_bias_and_free_rotation() -> void:
+	var gravity := GravityController.new(1)
+	assert_true(gravity.rotate_gravity(1, false))
+	assert_equal(gravity.current_dir, GravityController.Direction.UP)
+	assert_equal(gravity.charges, 0)
+	assert_false(gravity.rotate_gravity(0, false))
+	assert_equal(gravity.current_dir, GravityController.Direction.UP)
+	assert_true(gravity.rotate_gravity(1, true))
+	assert_equal(gravity.current_dir, GravityController.Direction.DOWN)
+	assert_equal(gravity.charges, 0)
+	assert_true(gravity.rotate_gravity(0, true))
+	assert_equal(gravity.current_dir, GravityController.Direction.RIGHT)
+	assert_equal(gravity.charges, 0)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"yellow_bolt"
+display_name = "Жёлтая молния"
+description = "4 жёлтых в линию: очищает столбец матча."
+color = 3
+tier = 1
+effect_type = &"clear_column"
+effect_value = 20
+icon = ""
+upgrade_id = &""

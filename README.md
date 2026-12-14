@@ -21,20 +21,25 @@
 
 ![Стиль «Кислотный балаган»](docs/screenshots/acid_style_v1.png)
 
-Мета-прогресс, реликвии, побочные эффекты матчей, скрытые мутации, журнал правил и roguelike-UI — следующие этапы.
+- Полная roguelike-петля (Шаги 4–5 + дополнения): карты (13), `DeckManager` с синергиями, реликвии (8, `RelicEffects`), скрытые мутации колоды (8), побочные эффекты матчей (11) с отменой при soft-lock, мета-прогресс (`MetaProgression`, JSON с версией и миграцией), журнал правил, экраны награды/смерти/магазина/события, Undo через `UndoRedo`, процедурный SFX, таймер хода и урон за просрочку/таймаут.
 
-Шаги 4–5 основного промпта (deck-building, интеграция, Undo, звук) и интеграция `RunManager` с `main.tscn` впереди.
+Подробности цикла, урона и таймера: [docs/gameplay.md](docs/gameplay.md).
 
 - Дизайн-документ: [docs/design.md](docs/design.md)
 - Roguelike-ядро: [docs/roguelike.md](docs/roguelike.md)
 - Осколки правил и взрывы: [docs/rules.md](docs/rules.md)
+- Игровой цикл, урон и таймер: [docs/gameplay.md](docs/gameplay.md)
 - Арт-дирекшн: [docs/art_direction.md](docs/art_direction.md)
 - История изменений: [CHANGELOG.md](CHANGELOG.md)
 
 ## Управление
 
 - Клик по фишке, затем по соседней — обмен; свайп от фишки к соседней — то же самое.
-- Кнопка «Повернуть на 90°» в HUD — поворот гравитации по часовой стрелке (тратит один заряд): крайняя линия со стороны нового «низа» сдувается, фишки пересыпаются, новые спавнятся сверху и запускаются каскады.
+- Кнопка «ПОВЕРНУТЬ НА 90» в HUD — поворот гравитации по часовой стрелке (тратит один заряд): крайняя линия со стороны нового «низа» сдувается, фишки пересыпаются, новые спавнятся сверху и запускаются каскады.
+- Осколки правил — кнопки в левой панели, «СТЕК ВСЕ» — активировать все доступные осколки сразу.
+- `J` или кнопка «ЖУРНАЛ (J)» — журнал правил (мутации, осколки, пул побочных эффектов).
+- `Z` или кнопка «ОТМЕНА (Z)» — отменить последний ход.
+- Этаж проходится по цели очков; у каждого хода есть таймер (15 сек) и лимит ходов — просрочка и таймаут снимают HP.
 
 ## Запуск игры
 
@@ -56,7 +61,7 @@ res://
 │   └── ui/
 │       └── hud.tscn               # HUD: направление, заряды, кнопка рычага, toast
 ├── scripts/
-│   ├── main.gd                    # координатор шагов 2–3
+│   ├── main.gd                    # координатор сцены и roguelike-петли
 │   ├── core/
 │   │   ├── grid_manager.gd
 │   │   ├── match_three_logic.gd
@@ -68,7 +73,8 @@ res://
 │   │   ├── camera_rig.gd
 │   │   ├── screen_fx.gd               # CRT/вспышки/warp поверх 3D
 │   │   ├── fx_director.gd             # частицы, кольца, всплывающий текст
-│   │   └── shockwave_fx.gd
+│   │   ├── shockwave_fx.gd
+│   │   └── sfx_director.gd            # процедурный SFX
 │   ├── input/
 │   │   └── board_input.gd
 │   ├── ui/
@@ -87,13 +93,35 @@ res://
 │   │   ├── rule_shard_resource.gd     # Resource осколка правил
 │   │   ├── rule_shard_manager.gd      # активация, стек, тики, взрывы
 │   │   ├── explosion_effect.gd        # Resource взрыва (8 типов)
-│   │   └── explosion_result.gd        # результат взрыва для UI/интеграции
-│   └── meta/
-│       └── run_result.gd              # итог забега для мета-прогресса
+│   │   ├── explosion_result.gd        # результат взрыва
+│   │   ├── side_effect_resource.gd    # Resource побочного эффекта матча
+│   │   ├── side_effect_manager.gd     # слой 2: выбор, применение, откат soft-lock
+│   │   ├── side_effect_result.gd
+│   │   ├── deck_mutation_resource.gd  # Resource скрытой мутации
+│   │   └── deck_mutation_manager.gd   # слой 3: детерминированные мутации и открытия
+│   ├── meta/
+│   │   ├── run_result.gd              # итог забега для мета-прогресса
+│   │   ├── meta_progression.gd        # Autoload: мета-прогресс, JSON, версия, миграция
+│   │   ├── card_resource.gd           # Resource карты
+│   │   ├── card_catalog.gd            # каталог 13 карт
+│   │   ├── deck_manager.gd            # генерация карт, активации, синергии
+│   │   ├── relic_resource.gd          # Resource реликвии
+│   │   └── relic_effects.gd           # единая точка эффектов реликвий
+│   └── ui/
+│       ├── ui_style.gd
+│       ├── reward_screen.gd
+│       ├── death_screen.gd
+│       ├── rule_journal.gd
+│       ├── shop_screen.gd
+│       └── event_screen.gd
 ├── resources/
 │   ├── floor_modifiers/               # .tres модификаторов этажа
 │   ├── explosions/                    # .tres пула взрывов
-│   └── shards/                        # .tres осколков правил
+│   ├── shards/                        # .tres осколков правил
+│   ├── cards/                         # .tres карт (13)
+│   ├── relics/                        # .tres реликвий (8)
+│   ├── side_effects/                  # .tres побочных эффектов (11)
+│   └── mutations/                     # .tres мутаций (8)
 ├── assets/
 │   ├── shaders/                       # ink_toon_piece, ink_outline, acid_sky, acid_post
 │   ├── fonts/                         # pixel_font (из «Помойки Survivors», WTFPL)

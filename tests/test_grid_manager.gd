@@ -131,3 +131,53 @@ func test_clear_resets_all_cells_and_emits_reset() -> void:
 	grid.clear()
 	assert_equal(grid.get_empty_cells().size(), 4)
 	assert_equal(reset_count[0], 1)
+
+
+func test_freeze_block_tick_and_copy_statuses() -> void:
+	var grid := GridManager.new(Vector2i(3, 3))
+	grid.set_piece(Vector2i(0, 0), RED)
+	grid.set_piece(Vector2i(1, 0), BLUE)
+	assert_false(grid.freeze_cell(Vector2i(2, 2), 2))
+	assert_true(grid.freeze_cell(Vector2i(0, 0), 2))
+	assert_true(grid.freeze_cell(Vector2i(0, 0), 1))
+	assert_equal(grid.get_frozen_turns(Vector2i(0, 0)), 2)
+	assert_true(grid.is_frozen(Vector2i(0, 0)))
+	assert_true(grid.is_immovable(Vector2i(0, 0)))
+	assert_true(grid.block_cell(Vector2i(1, 0), 1))
+	assert_true(grid.is_blocked(Vector2i(1, 0)))
+	assert_false(grid.block_cell(Vector2i(1, 0), 0))
+	assert_equal(grid.get_immovable_cells().size(), 2)
+	var clone := grid.copy()
+	assert_true(clone.is_frozen(Vector2i(0, 0)))
+	assert_true(clone.is_blocked(Vector2i(1, 0)))
+	var changed := grid.tick_cell_statuses()
+	assert_equal(changed.size(), 2)
+	assert_equal(grid.get_frozen_turns(Vector2i(0, 0)), 1)
+	assert_false(grid.is_blocked(Vector2i(1, 0)))
+	grid.tick_cell_statuses()
+	assert_false(grid.is_frozen(Vector2i(0, 0)))
+	assert_equal(grid.get_immovable_cells().size(), 0)
+
+
+func test_clearing_piece_removes_status_and_state_capture_roundtrip() -> void:
+	var grid := BoardFixture.from_layout(PackedStringArray([
+		"RBG",
+		"GYB",
+		"BRG",
+	]))
+	grid.freeze_cell(Vector2i(0, 0), 2)
+	grid.block_cell(Vector2i(2, 2), 1)
+	var snapshot := grid.capture_state()
+	grid.set_piece(Vector2i(0, 0), GridManager.EMPTY)
+	assert_false(grid.is_frozen(Vector2i(0, 0)))
+	grid.set_piece(Vector2i(1, 1), GridManager.PieceType.PURPLE)
+	assert_true(grid.restore_state(snapshot))
+	assert_equal(grid.get_piece(Vector2i(0, 0)), RED)
+	assert_true(grid.is_frozen(Vector2i(0, 0)))
+	assert_true(grid.is_blocked(Vector2i(2, 2)))
+	assert_equal(BoardFixture.layout_of(grid), PackedStringArray([
+		"RBG",
+		"GYB",
+		"BRG",
+	]))
+	assert_false(grid.restore_state({"rows": [PackedInt32Array([0])]}))

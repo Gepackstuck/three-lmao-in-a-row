@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"red_laser"
+display_name = "Красный лазер"
+description = "4 красных в линию: +25 очков и очистка ряда матча."
+color = 0
+tier = 1
+effect_type = &"laser_row"
+effect_value = 25
+icon = ""
+upgrade_id = &""

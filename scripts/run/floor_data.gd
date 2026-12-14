@@ -10,6 +10,8 @@ var board_size: Vector2i = GridManager.DEFAULT_SIZE
 var layout: Array[PackedInt32Array] = []
 var modifiers: Array[FloorModifier] = []
 var initial_gravity_direction: GravityController.Direction = GravityController.Direction.DOWN
+var target_score: int = 0
+var turn_limit: int = 0
 var reward_options: Array[RewardOffer] = []
 
 
