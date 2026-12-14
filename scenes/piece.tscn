@@ -10,6 +10,8 @@ script = ExtResource("1_piece_script")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
 
+[node name="Outline" type="MeshInstance3D" parent="."]
+
 [node name="Area3D" type="Area3D" parent="."]
 input_ray_pickable = true
 monitoring = false

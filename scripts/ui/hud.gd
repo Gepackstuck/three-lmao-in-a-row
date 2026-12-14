@@ -5,8 +5,8 @@ signal rotate_gravity_requested
 
 const TOAST_HOLD_SECONDS := 1.6
 const TOAST_FADE_SECONDS := 0.35
-const CHARGES_EMPTY_COLOR := Color(1.0, 0.55, 0.55)
-const CHARGES_DEFAULT_COLOR := Color(0.93, 0.96, 1.0)
+const CHARGES_EMPTY_COLOR := Color(1.0, 0.3, 0.4)
+const CHARGES_DEFAULT_COLOR := Color(1.0, 0.94, 0.16)
 
 @onready var _gravity_indicator: GravityIndicator = %GravityIndicator
 @onready var _direction_label: Label = %DirectionLabel
@@ -31,7 +31,7 @@ func update_gravity(
 ) -> void:
 	_gravity_indicator.set_direction(direction)
 	_direction_label.text = _direction_name(direction)
-	_charges_label.text = "Заряды: %d / %d" % [charges, max_charges]
+	_charges_label.text = "ЗАРЯДЫ: %d / %d" % [charges, max_charges]
 	_rotate_button.disabled = is_resolving or charges <= 0
 	if charges <= 0:
 		_charges_label.add_theme_color_override("font_color", CHARGES_EMPTY_COLOR)
@@ -41,13 +41,13 @@ func update_gravity(
 		_rotate_button.tooltip_text = "Дождитесь завершения каскада"
 	else:
 		_charges_label.add_theme_color_override("font_color", CHARGES_DEFAULT_COLOR)
-		_rotate_button.tooltip_text = "Повернуть гравитацию на 90° по часовой стрелке"
+		_rotate_button.tooltip_text = "Повернуть гравитацию на 90 градусов по часовой стрелке"
 
 
 func show_message(text: String) -> void:
 	if _toast_tween != null and _toast_tween.is_valid():
 		_toast_tween.kill()
-	_toast.text = text
+	_toast.text = text.to_upper()
 	_toast.visible = true
 	_toast.modulate = Color.WHITE
 	_toast_tween = create_tween()
@@ -69,9 +69,9 @@ func _hide_toast() -> void:
 func _direction_name(direction: GravityController.Direction) -> String:
 	match direction:
 		GravityController.Direction.RIGHT:
-			return "Вправо"
+			return "ВПРАВО"
 		GravityController.Direction.UP:
-			return "Вверх"
+			return "ВВЕРХ"
 		GravityController.Direction.LEFT:
-			return "Влево"
-	return "Вниз"
+			return "ВЛЕВО"
+	return "ВНИЗ"

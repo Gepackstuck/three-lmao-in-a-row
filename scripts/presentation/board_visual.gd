@@ -6,13 +6,13 @@ const PIECE_REST_Y := 0.5
 const TILE_TOP_Y := 0.03
 const BOARD_PICK_Y := TILE_TOP_Y
 const INVALID_CELL := Vector2i(-1, -1)
-const SWAP_DURATION := 0.16
-const FALL_DURATION := 0.32
-const SPAWN_DURATION := 0.3
-const SPAWN_HEIGHT := 2.2
-const ARROW_MARGIN := 0.55
+const SWAP_DURATION := 0.2
+const FALL_DURATION := 0.34
+const SPAWN_DURATION := 0.36
+const SPAWN_HEIGHT := 2.4
+const ARROW_MARGIN := 0.42
 const ARROW_TWEEN_DURATION := 0.28
-const SELECTION_MARKER_Y := TILE_TOP_Y + 0.035
+const SELECTION_MARKER_Y := TILE_TOP_Y + 0.09
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
 
@@ -21,7 +21,8 @@ var _grid_size: Vector2i = Vector2i.ZERO
 var _tiles_size: Vector2i = Vector2i.ZERO
 var _piece_nodes: Dictionary = {}
 var _tiles_root: Node3D
-
+var _frame_root: Node3D
+var _selected_cell: Vector2i = INVALID_CELL
 var _selection_marker: MeshInstance3D
 var _selection_tween: Tween
 var _gravity_arrow: Node3D
@@ -52,6 +53,7 @@ func rebuild() -> void:
 	if _grid == null:
 		return
 	_set_grid_size(Vector2i(_grid.width, _grid.height))
+	_selected_cell = INVALID_CELL
 	for y in _grid.height:
 		for x in _grid.width:
 			var cell := Vector2i(x, y)
@@ -75,8 +77,8 @@ func animate_swap(first: Vector2i, second: Vector2i) -> void:
 	_piece_nodes[second] = first_piece
 	first_piece.grid_position = second
 	second_piece.grid_position = first
-	var tween := first_piece.move_to(cell_to_world(second, _grid_size), SWAP_DURATION)
-	second_piece.move_to(cell_to_world(first, _grid_size), SWAP_DURATION)
+	var tween := first_piece.move_to(cell_to_world(second, _grid_size), SWAP_DURATION, 1.0)
+	second_piece.move_to(cell_to_world(first, _grid_size), SWAP_DURATION, -1.0)
 	await tween.finished
 
 
@@ -152,16 +154,32 @@ func set_selected_cell(cell: Vector2i, selected: bool) -> void:
 	if _selection_tween != null and _selection_tween.is_valid():
 		_selection_tween.kill()
 	_selection_tween = null
+	if _piece_nodes.has(_selected_cell):
+		var old_piece: PieceVisual = _piece_nodes[_selected_cell]
+		old_piece.set_highlight(false)
+	_selected_cell = INVALID_CELL
 	if not selected or not _is_valid_cell(cell):
 		_selection_marker.visible = false
 		return
+	_selected_cell = cell
+	if _piece_nodes.has(cell):
+		var new_piece: PieceVisual = _piece_nodes[cell]
+		new_piece.set_highlight(true)
 	_selection_marker.position = cell_to_world(cell, _grid_size, SELECTION_MARKER_Y)
 	_selection_marker.visible = true
-	_selection_marker.scale = Vector3(0.72, 1.0, 0.72)
+	_selection_marker.scale = Vector3(0.7, 1.0, 0.7)
 	_selection_tween = create_tween()
-	_selection_tween.tween_property(_selection_marker, "scale", Vector3.ONE, 0.14) \
-		.set_trans(Tween.TRANS_QUAD) \
-		.set_ease(Tween.EASE_OUT)
+	_selection_tween.set_loops()
+	_selection_tween.tween_property(_selection_marker, "scale", Vector3(1.12, 1.0, 1.12), 0.32) \
+		.from(Vector3(0.74, 1.0, 0.74)) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_selection_tween.tween_property(_selection_marker, "scale", Vector3(0.78, 1.0, 0.78), 0.32) \
+		.set_trans(Tween.TRANS_SINE) \
+		.set_ease(Tween.EASE_IN_OUT)
+	_selection_tween.tween_property(_selection_marker, "rotation:y", TAU, 0.64) \
+		.from(0.0) \
+		.set_trans(Tween.TRANS_LINEAR)
 
 
 func set_gravity_direction(direction: GravityController.Direction, animated: bool) -> void:
@@ -176,12 +194,13 @@ func set_gravity_direction(direction: GravityController.Direction, animated: boo
 	if not animated:
 		_gravity_arrow.position = target_position
 		_gravity_arrow.rotation = Vector3(0.0, target_yaw, 0.0)
+		_gravity_arrow.scale = Vector3.ONE
 		return
 	var current_yaw := _gravity_arrow.rotation.y
 	target_yaw = current_yaw + wrapf(target_yaw - current_yaw, -PI, PI)
 	_gravity_arrow_tween = create_tween()
 	_gravity_arrow_tween.set_parallel(true)
-	_gravity_arrow_tween.set_trans(Tween.TRANS_CUBIC)
+	_gravity_arrow_tween.set_trans(Tween.TRANS_BACK)
 	_gravity_arrow_tween.set_ease(Tween.EASE_OUT)
 	_gravity_arrow_tween.tween_property(_gravity_arrow, "position", target_position, ARROW_TWEEN_DURATION)
 	_gravity_arrow_tween.tween_property(
@@ -190,6 +209,8 @@ func set_gravity_direction(direction: GravityController.Direction, animated: boo
 		Vector3(0.0, target_yaw, 0.0),
 		ARROW_TWEEN_DURATION
 	)
+	_gravity_arrow_tween.tween_property(_gravity_arrow, "scale", Vector3.ONE, ARROW_TWEEN_DURATION) \
+		.from(Vector3(0.6, 0.6, 0.6))
 
 
 static func cell_to_world(cell: Vector2i, grid_size: Vector2i, height: float = PIECE_REST_Y) -> Vector3:
@@ -218,6 +239,7 @@ func _set_grid_size(size: Vector2i) -> void:
 	_grid_size = size
 	if _tiles_size != size:
 		_build_tiles(size)
+	_build_frame(size)
 	set_gravity_direction(_gravity_direction, false)
 
 
@@ -245,6 +267,7 @@ func _clear_pieces() -> void:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
 	_piece_nodes.clear()
+	_selected_cell = INVALID_CELL
 	if _selection_marker != null:
 		if _selection_tween != null and _selection_tween.is_valid():
 			_selection_tween.kill()
@@ -261,39 +284,82 @@ func _build_tiles(size: Vector2i) -> void:
 	_tiles_root.name = "Tiles"
 	add_child(_tiles_root)
 	var tile_mesh := BoxMesh.new()
-	tile_mesh.size = Vector3(0.94, 0.04, 0.94)
-	var material_a := _make_tile_material(Color(0.13, 0.17, 0.33))
-	var material_b := _make_tile_material(Color(0.16, 0.21, 0.39))
+	tile_mesh.size = Vector3(0.9, 0.05, 0.9)
+	var material_a := _make_tile_material(Color(0.075, 0.04, 0.18))
+	var material_b := _make_tile_material(Color(0.125, 0.06, 0.28))
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)
 			var tile := MeshInstance3D.new()
 			tile.mesh = tile_mesh
 			tile.material_override = material_a if (x + y) % 2 == 0 else material_b
-			tile.position = cell_to_world(cell, size, TILE_TOP_Y - 0.02)
+			tile.position = cell_to_world(cell, size, TILE_TOP_Y - 0.025)
 			_tiles_root.add_child(tile)
 
 
 func _make_tile_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.88
+	material.roughness = 0.68
 	material.metallic = 0.0
+	material.emission_enabled = true
+	material.emission = Color(color.r * 0.55, color.g * 0.35, color.b * 0.8)
+	material.emission_energy_multiplier = 0.45
 	return material
+
+
+func _build_frame(size: Vector2i) -> void:
+	if _frame_root != null:
+		remove_child(_frame_root)
+		_frame_root.queue_free()
+	_frame_root = Node3D.new()
+	_frame_root.name = "NeonFrame"
+	add_child(_frame_root)
+	var rail_material := StandardMaterial3D.new()
+	rail_material.albedo_color = Color(1.0, 0.94, 0.16)
+	rail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var corner_material := StandardMaterial3D.new()
+	corner_material.albedo_color = Color(1.0, 0.1, 0.92)
+	corner_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var half_x := float(size.x) * CELL_SIZE * 0.5 + 0.08
+	var half_z := float(size.y) * CELL_SIZE * 0.5 + 0.08
+	var thickness := 0.12
+	var height := 0.13
+	var horizontal_mesh := BoxMesh.new()
+	horizontal_mesh.size = Vector3(float(size.x) * CELL_SIZE + 0.28, height, thickness)
+	var vertical_mesh := BoxMesh.new()
+	vertical_mesh.size = Vector3(thickness, height, float(size.y) * CELL_SIZE + 0.28)
+	_add_frame_part(horizontal_mesh, Vector3(0.0, 0.1, half_z), rail_material)
+	_add_frame_part(horizontal_mesh, Vector3(0.0, 0.1, -half_z), rail_material)
+	_add_frame_part(vertical_mesh, Vector3(half_x, 0.1, 0.0), rail_material)
+	_add_frame_part(vertical_mesh, Vector3(-half_x, 0.1, 0.0), rail_material)
+	var corner_mesh := BoxMesh.new()
+	corner_mesh.size = Vector3(0.3, 0.22, 0.3)
+	for corner_x in [-half_x, half_x]:
+		for corner_z in [-half_z, half_z]:
+			_add_frame_part(corner_mesh, Vector3(corner_x, 0.12, corner_z), corner_material)
+
+
+func _add_frame_part(mesh: Mesh, local_position: Vector3, material: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.material_override = material
+	part.position = local_position
+	_frame_root.add_child(part)
 
 
 func _create_selection_marker() -> void:
 	var mesh := TorusMesh.new()
-	mesh.inner_radius = 0.36
-	mesh.outer_radius = 0.47
-	mesh.rings = 24
-	mesh.ring_segments = 4
+	mesh.inner_radius = 0.4
+	mesh.outer_radius = 0.56
+	mesh.rings = 20
+	mesh.ring_segments = 8
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.92, 0.62)
-	material.roughness = 0.4
+	material.albedo_color = Color(0.0, 0.95, 1.0)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled = true
-	material.emission = Color(1.0, 0.8, 0.32)
-	material.emission_energy_multiplier = 1.5
+	material.emission = Color(0.0, 0.9, 1.0)
+	material.emission_energy_multiplier = 2.0
 	_selection_marker = MeshInstance3D.new()
 	_selection_marker.name = "SelectionMarker"
 	_selection_marker.mesh = mesh
@@ -307,18 +373,15 @@ func _create_gravity_arrow() -> void:
 	_gravity_arrow.name = "GravityArrow"
 	add_child(_gravity_arrow)
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.82, 0.35)
-	material.roughness = 0.45
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.72, 0.22)
-	material.emission_energy_multiplier = 0.85
+	material.albedo_color = Color(1.0, 0.94, 0.16)
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var shaft_mesh := BoxMesh.new()
-	shaft_mesh.size = Vector3(0.16, 0.07, 0.58)
+	shaft_mesh.size = Vector3(0.2, 0.09, 0.64)
 	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.16, 0.07, 0.52)
-	_add_arrow_part("Shaft", shaft_mesh, Vector3(0.0, 0.0, 0.12), 0.0, material)
-	_add_arrow_part("HeadLeft", head_mesh, Vector3(-0.17, 0.0, -0.24), -0.675, material)
-	_add_arrow_part("HeadRight", head_mesh, Vector3(0.17, 0.0, -0.24), 0.675, material)
+	head_mesh.size = Vector3(0.2, 0.09, 0.56)
+	_add_arrow_part("Shaft", shaft_mesh, Vector3(0.0, 0.0, 0.14), 0.0, material)
+	_add_arrow_part("HeadLeft", head_mesh, Vector3(-0.2, 0.0, -0.27), -0.675, material)
+	_add_arrow_part("HeadRight", head_mesh, Vector3(0.2, 0.0, -0.27), 0.675, material)
 
 
 func _add_arrow_part(

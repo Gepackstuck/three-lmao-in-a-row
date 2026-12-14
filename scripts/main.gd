@@ -10,6 +10,8 @@ const INVALID_CELL := Vector2i(-1, -1)
 @onready var _board_input: BoardInput = $BoardInput
 @onready var _camera_rig: CameraRig = $CameraRig
 @onready var _hud: Hud = $HUD
+@onready var _screen_fx: ScreenFx = $ScreenFx
+@onready var _fx: FxDirector = $FxDirector
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -24,6 +26,7 @@ func _ready() -> void:
 	_grid = _create_playable_grid()
 	_board_visual.bind(_grid)
 	_board_visual.set_gravity_direction(_gravity.current_dir, false)
+	_fx.bind(_camera_rig.camera)
 	_board_input.configure(_camera_rig.camera, GRID_SIZE)
 	_board_input.cell_clicked.connect(_on_cell_clicked)
 	_board_input.swap_requested.connect(_on_swap_requested)
@@ -73,6 +76,7 @@ func _on_rotate_gravity_requested() -> void:
 	_set_resolving(true)
 	_camera_rig.play_gravity_tilt(_gravity.current_dir)
 	_board_visual.set_gravity_direction(_gravity.current_dir, true)
+	_play_lever_fx()
 	var moves := _gravity.apply_gravity_to_grid(_grid)
 	await _board_visual.animate_gravity(moves)
 	await _resolve_board_cascades()
@@ -91,6 +95,7 @@ func _attempt_swap(from: Vector2i, to: Vector2i) -> void:
 	if MatchThreeLogic.find_matches(_grid).is_empty():
 		_grid.swap(from, to)
 		await _board_visual.animate_swap(from, to)
+		_play_miss_fx(from, to)
 	else:
 		await _resolve_board_cascades()
 		_ensure_playable_board()
@@ -105,8 +110,7 @@ func _resolve_board_cascades() -> void:
 		if step == null:
 			return
 		step_count += 1
-		if step_count >= 2:
-			_camera_rig.shake(0.05, 0.16)
+		_play_cascade_fx(step, step_count)
 		await _board_visual.animate_clear(step.cleared_cells)
 		await _board_visual.animate_gravity(step.gravity_moves)
 		await _board_visual.animate_spawn(step.spawned_cells, _grid)
@@ -135,7 +139,10 @@ func _ensure_playable_board() -> void:
 		return
 	var replacement := _create_playable_grid()
 	_grid.from_rows(replacement.to_rows())
-	_hud.show_message("Ходов нет — поле перемешано")
+	_hud.show_message("Ходов нет - поле перемешано")
+	_fx.show_banner("ПЕРЕМЕШАЛИ!", Color(0.35, 1.0, 0.45, 1.0))
+	_screen_fx.pulse_warp(0.55, 0.45)
+	_camera_rig.shake(0.18, 0.22)
 
 
 func _set_resolving(value: bool) -> void:
@@ -168,3 +175,76 @@ func _clear_selection() -> void:
 
 func _are_adjacent(first: Vector2i, second: Vector2i) -> bool:
 	return absi(first.x - second.x) + absi(first.y - second.y) == 1
+
+
+func _play_lever_fx() -> void:
+	var yellow := Color(1.0, 0.93, 0.16, 1.0)
+	var pink := Color(1.0, 0.16, 0.9, 1.0)
+	_fx.show_banner("РЫЧАГ!", yellow)
+	_fx.float_text_at_world(Vector3(-1.8, 0.9, 2.4), "КРУТИ!", pink, 24, 0.75, 60.0)
+	_fx.float_text_at_world(Vector3(1.8, 0.9, 2.4), "ДАВАЙ!", yellow, 24, 0.75, 60.0)
+	_fx.spawn_ring(Vector3(0.0, 0.6, 0.0), yellow, 2.6, 0.46)
+	_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), yellow, 1.4)
+	_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), pink, 1.2)
+	_screen_fx.pulse_flash(yellow, 0.24, 0.32)
+	_screen_fx.pulse_aberration(0.007, 0.36)
+	_screen_fx.pulse_warp(0.75, 0.5)
+	_camera_rig.shake(0.2, 0.24)
+
+
+func _play_miss_fx(from: Vector2i, to: Vector2i) -> void:
+	var from_world := BoardVisual.cell_to_world(from, GRID_SIZE)
+	var to_world := BoardVisual.cell_to_world(to, GRID_SIZE)
+	var midpoint := (from_world + to_world) * 0.5
+	midpoint.y = 0.95
+	_fx.float_text_at_world(midpoint, "МИМО!", Color(1.0, 0.94, 0.9, 1.0), 24, 0.62, 38.0)
+	_camera_rig.shake(0.07, 0.12)
+
+
+func _play_cascade_fx(step: MatchThreeLogic.CascadeStep, step_count: int) -> void:
+	var total_cells := step.cleared_cells.size()
+	var rare_cleared := false
+	for match_group in step.matches:
+		var color := PieceVisual.color_for(match_group.piece_type)
+		var center := Vector3.ZERO
+		for cell in match_group.cells:
+			center += BoardVisual.cell_to_world(cell, GRID_SIZE)
+		center /= float(match_group.cells.size())
+		center.y += 0.85
+		var text := _match_popup_text(match_group)
+		var font_size := 32
+		if match_group.tier != MatchThreeLogic.Tier.BASE:
+			font_size = 40
+		_fx.float_text_at_world(center, text, color, font_size, 0.82, 84.0)
+		var ring_scale := 1.0
+		if match_group.tier == MatchThreeLogic.Tier.ENHANCED:
+			ring_scale = 1.3
+		elif match_group.tier == MatchThreeLogic.Tier.RARE:
+			ring_scale = 1.65
+			rare_cleared = true
+		_fx.spawn_ring(center, color, ring_scale, 0.34)
+		for cell in match_group.cells:
+			var burst_center := BoardVisual.cell_to_world(cell, GRID_SIZE)
+			burst_center.y += 0.2
+			_fx.spawn_burst(burst_center, color, 0.82)
+			_fx.spawn_burst(burst_center, Color(1.0, 0.92, 0.25, 1.0), 0.34)
+	_camera_rig.shake(0.14 + 0.07 * float(step_count) + 0.012 * float(total_cells), 0.22 + 0.04 * float(step_count))
+	_camera_rig.play_zoom_punch(0.16 + 0.06 * float(step_count), 0.25)
+	_screen_fx.pulse_aberration(0.004 + 0.0025 * float(step_count), 0.28)
+	_screen_fx.pulse_flash(Color(1.0, 0.92, 0.3, 1.0), 0.08 + 0.035 * float(step_count), 0.2)
+	if rare_cleared:
+		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.22, 0.28)
+		_screen_fx.pulse_warp(0.55, 0.42)
+	if step_count >= 2:
+		_fx.show_banner("КАСКАД x%d" % step_count, Color(1.0, 0.3, 0.95, 1.0))
+		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.2, 0.26)
+		_screen_fx.pulse_warp(0.6, 0.4)
+
+
+func _match_popup_text(match_group: MatchThreeLogic.MatchGroup) -> String:
+	match match_group.tier:
+		MatchThreeLogic.Tier.ENHANCED:
+			return "ЖИРНО!"
+		MatchThreeLogic.Tier.RARE:
+			return "ЛЕГЕНДА!"
+	return "ЧПОК!"

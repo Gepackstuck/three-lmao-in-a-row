@@ -18,16 +18,25 @@ func set_direction(direction: GravityController.Direction) -> void:
 
 func _draw() -> void:
 	var center := size * 0.5
-	var radius := minf(size.x, size.y) * 0.5
-	draw_circle(center, radius, Color(0.12, 0.17, 0.34, 0.95))
-	draw_arc(center, radius - 1.0, 0.0, TAU, 48, Color(0.45, 0.62, 0.95, 0.55), 2.0, true)
+	var radius := minf(size.x, size.y) * 0.5 - 2.0
+	draw_circle(center + Vector2(3.0, 4.0), radius, Color(0.02, 0.0, 0.05, 0.7))
+	draw_circle(center, radius, Color(0.13, 0.04, 0.26, 1.0))
+	draw_arc(center, radius - 1.5, 0.0, TAU, 48, Color(1.0, 0.12, 0.9, 1.0), 3.0, true)
 	var direction := _direction_vector()
 	var perpendicular := Vector2(-direction.y, direction.x)
-	var tail := center - direction * radius * 0.44
-	var neck := center + direction * radius * 0.08
-	var tip := center + direction * radius * 0.54
-	var arrow_color := Color(1.0, 0.84, 0.38)
-	draw_line(tail, neck, arrow_color, 5.0, true)
+	var tail := center - direction * radius * 0.42
+	var neck := center + direction * radius * 0.1
+	var tip := center + direction * radius * 0.56
+	var arrow_color := Color(1.0, 0.94, 0.16, 1.0)
+	var shadow_color := Color(0.02, 0.0, 0.05, 0.8)
+	var shadow_offset := Vector2(2.5, 3.0)
+	draw_line(tail + shadow_offset, neck + shadow_offset, shadow_color, 7.0, true)
+	draw_colored_polygon(PackedVector2Array([
+		tip + shadow_offset,
+		neck + shadow_offset + perpendicular * radius * 0.38,
+		neck + shadow_offset - perpendicular * radius * 0.38,
+	]), shadow_color)
+	draw_line(tail, neck, arrow_color, 6.0, true)
 	draw_colored_polygon(PackedVector2Array([
 		tip,
 		neck + perpendicular * radius * 0.34,

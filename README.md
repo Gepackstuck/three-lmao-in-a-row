@@ -17,6 +17,9 @@
 
 - Первый этап roguelike-дополнения — ядро петли забега: `RunState`, `RunManager` (Autoload), `FloorGenerator`, `FloorData`, модификаторы этажей, таблица наград `1 из 3` с гарантией безопасного варианта и `RunResult`.
 - Первый этап дополнения «Взлом правил» — осколки правил: `RuleShardResource`, `RuleShardManager` (активация, стек с сокращением таймера, тики, взрывы), `ExplosionEffect` (пул из 8 взрывов) и `EventRNG` — отдельный поток случайности слоя «Событие».
+- Новый визуальный стиль «Кислотный балаган» (v1): 3D-фишки с чернильным контуром и глазами-выпучками, неоновая арена, вращающийся sky-шейдер, CRT-постобработка, взрывы квадратных частиц, всплывающие надписи, тряска/zoom-punch камеры и пиксельный HUD.
+
+![Стиль «Кислотный балаган»](docs/screenshots/acid_style_v1.png)
 
 Мета-прогресс, реликвии, побочные эффекты матчей, скрытые мутации, журнал правил и roguelike-UI — следующие этапы.
 
@@ -25,6 +28,7 @@
 - Дизайн-документ: [docs/design.md](docs/design.md)
 - Roguelike-ядро: [docs/roguelike.md](docs/roguelike.md)
 - Осколки правил и взрывы: [docs/rules.md](docs/rules.md)
+- Арт-дирекшн: [docs/art_direction.md](docs/art_direction.md)
 - История изменений: [CHANGELOG.md](CHANGELOG.md)
 
 ## Управление
@@ -61,7 +65,10 @@ res://
 │   ├── presentation/
 │   │   ├── board_visual.gd
 │   │   ├── piece_visual.gd
-│   │   └── camera_rig.gd
+│   │   ├── camera_rig.gd
+│   │   ├── screen_fx.gd               # CRT/вспышки/warp поверх 3D
+│   │   ├── fx_director.gd             # частицы, кольца, всплывающий текст
+│   │   └── shockwave_fx.gd
 │   ├── input/
 │   │   └── board_input.gd
 │   ├── ui/
@@ -87,6 +94,10 @@ res://
 │   ├── floor_modifiers/               # .tres модификаторов этажа
 │   ├── explosions/                    # .tres пула взрывов
 │   └── shards/                        # .tres осколков правил
+├── assets/
+│   ├── shaders/                       # ink_toon_piece, ink_outline, acid_sky, acid_post
+│   ├── fonts/                         # pixel_font (из «Помойки Survivors», WTFPL)
+│   └── ui/acid_theme.tres
 └── tests/
     ├── run_tests.gd               # headless-раннер юнит-тестов
     ├── run_scene_smoke.gd         # headless smoke-тест главной сцены

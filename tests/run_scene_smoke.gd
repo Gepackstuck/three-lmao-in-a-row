@@ -35,7 +35,7 @@ func _run() -> void:
 	_check(gravity.current_dir == GravityController.Direction.DOWN, "gravity starts DOWN")
 	_check(gravity.charges == 3, "gravity starts with 3 charges")
 	_check(rotate_button != null and not rotate_button.disabled, "rotate button is enabled")
-	_check(direction_label.text == "Вниз", "HUD shows DOWN direction")
+	_check(direction_label.text == "ВНИЗ", "HUD shows DOWN direction")
 	_check(gravity_arrow != null and gravity_arrow.position.z < -4.0, "3D arrow marks DOWN edge")
 
 	var all_cells_roundtrip := true
@@ -53,7 +53,7 @@ func _run() -> void:
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 	_check(gravity.current_dir == GravityController.Direction.RIGHT, "first rotation points RIGHT")
 	_check(gravity.charges == 2, "first rotation spends one charge")
-	_check(direction_label.text == "Вправо", "HUD shows RIGHT direction")
+	_check(direction_label.text == "ВПРАВО", "HUD shows RIGHT direction")
 	_check(gravity_arrow.position.x < -4.0, "3D arrow moves to RIGHT edge")
 	_check_board_stable(grid, board_visual, "after first rotation")
 	_check(not rotate_button.disabled, "rotate button re-enabled after cascade")
@@ -63,7 +63,7 @@ func _run() -> void:
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 	_check(gravity.current_dir == GravityController.Direction.UP, "second rotation points UP")
 	_check(gravity.charges == 1, "second rotation spends one charge")
-	_check(direction_label.text == "Вверх", "HUD shows UP direction")
+	_check(direction_label.text == "ВВЕРХ", "HUD shows UP direction")
 	_check(gravity_arrow.position.z > 4.0, "3D arrow moves to UP edge")
 	_check_board_stable(grid, board_visual, "after second rotation")
 
@@ -72,7 +72,7 @@ func _run() -> void:
 	await create_timer(BoardVisual.ARROW_TWEEN_DURATION + 0.05).timeout
 	_check(gravity.current_dir == GravityController.Direction.LEFT, "third rotation points LEFT")
 	_check(gravity.charges == 0, "third rotation spends the last charge")
-	_check(direction_label.text == "Влево", "HUD shows LEFT direction")
+	_check(direction_label.text == "ВЛЕВО", "HUD shows LEFT direction")
 	_check(gravity_arrow.position.x > 4.0, "3D arrow moves to LEFT edge")
 	_check(rotate_button.disabled, "rotate button is disabled without charges")
 	_check_board_stable(grid, board_visual, "after third rotation")

@@ -3,70 +3,112 @@
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1_hud_script"]
 [ext_resource type="Script" path="res://scripts/ui/gravity_indicator.gd" id="2_indicator_script"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel_top"]
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+bg_color = Color(0.075, 0.03, 0.16, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0.88, 1, 1)
+corner_radius_top_left = 18
+corner_radius_top_right = 6
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 6
+shadow_color = Color(0.01, 0, 0.04, 0.75)
+shadow_size = 1
+shadow_offset = Vector2(5, 5)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel_bottom"]
 content_margin_left = 16.0
 content_margin_top = 12.0
 content_margin_right = 16.0
 content_margin_bottom = 12.0
-bg_color = Color(0.07, 0.09, 0.19, 0.88)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.45, 0.62, 0.95, 0.3)
-corner_radius_top_left = 16
-corner_radius_top_right = 16
-corner_radius_bottom_right = 16
-corner_radius_bottom_left = 16
-shadow_color = Color(0, 0, 0, 0.25)
-shadow_size = 6
-shadow_offset = Vector2(0, 3)
+bg_color = Color(0.075, 0.03, 0.16, 0.94)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 0.12, 0.9, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 18
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 18
+shadow_color = Color(0.01, 0, 0.04, 0.75)
+shadow_size = 1
+shadow_offset = Vector2(5, 5)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_normal"]
-content_margin_left = 24.0
+content_margin_left = 22.0
 content_margin_top = 12.0
-content_margin_right = 24.0
+content_margin_right = 22.0
 content_margin_bottom = 12.0
-bg_color = Color(1, 0.72, 0.26, 1)
+bg_color = Color(1, 0.93, 0.14, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.06, 0.02, 0.12, 1)
 corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
-shadow_color = Color(0, 0, 0, 0.28)
-shadow_size = 4
-shadow_offset = Vector2(0, 3)
+shadow_color = Color(0.01, 0, 0.04, 0.85)
+shadow_size = 1
+shadow_offset = Vector2(5, 5)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
-content_margin_left = 24.0
+content_margin_left = 22.0
 content_margin_top = 12.0
-content_margin_right = 24.0
+content_margin_right = 22.0
 content_margin_bottom = 12.0
-bg_color = Color(1, 0.8, 0.4, 1)
+bg_color = Color(0, 0.9, 1, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.06, 0.02, 0.12, 1)
 corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
-shadow_color = Color(0, 0, 0, 0.28)
-shadow_size = 4
-shadow_offset = Vector2(0, 3)
+shadow_color = Color(0.01, 0, 0.04, 0.85)
+shadow_size = 1
+shadow_offset = Vector2(5, 5)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_pressed"]
-content_margin_left = 24.0
-content_margin_top = 13.0
-content_margin_right = 24.0
-content_margin_bottom = 11.0
-bg_color = Color(0.9, 0.6, 0.18, 1)
+content_margin_left = 22.0
+content_margin_top = 14.0
+content_margin_right = 22.0
+content_margin_bottom = 10.0
+bg_color = Color(0.25, 0.98, 0.3, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.06, 0.02, 0.12, 1)
 corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
 corner_radius_bottom_left = 14
+shadow_color = Color(0.01, 0, 0.04, 0.85)
+shadow_size = 1
+shadow_offset = Vector2(2, 2)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_disabled"]
-content_margin_left = 24.0
+content_margin_left = 22.0
 content_margin_top = 12.0
-content_margin_right = 24.0
+content_margin_right = 22.0
 content_margin_bottom = 12.0
-bg_color = Color(0.28, 0.32, 0.45, 0.65)
+bg_color = Color(0.24, 0.2, 0.38, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.36, 0.58, 1)
 corner_radius_top_left = 14
 corner_radius_top_right = 14
 corner_radius_bottom_right = 14
@@ -75,15 +117,16 @@ corner_radius_bottom_left = 14
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_focus"]
 
 [node name="HUD" type="CanvasLayer"]
+layer = 10
 script = ExtResource("1_hud_script")
 
 [node name="TopMargin" type="MarginContainer" parent="."]
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 104.0
+offset_bottom = 124.0
 grow_horizontal = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
+theme_override_constants/margin_top = 16
 theme_override_constants/margin_right = 24
 theme_override_constants/margin_bottom = 0
 
@@ -94,15 +137,15 @@ theme_override_constants/separation = 16
 [node name="GravityPanel" type="PanelContainer" parent="TopMargin/TopRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel_top")
 
 [node name="GravityRow" type="HBoxContainer" parent="TopMargin/TopRow/GravityPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="GravityIndicator" type="Control" parent="TopMargin/TopRow/GravityPanel/GravityRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(58, 58)
+custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_vertical = 4
 script = ExtResource("2_indicator_script")
@@ -110,21 +153,24 @@ script = ExtResource("2_indicator_script")
 [node name="GravityText" type="VBoxContainer" parent="TopMargin/TopRow/GravityPanel/GravityRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/separation = 0
+theme_override_constants/separation = 2
 alignment = 1
 
 [node name="GravityCaption" type="Label" parent="TopMargin/TopRow/GravityPanel/GravityRow/GravityText"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.72, 0.9, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 16
 text = "ГРАВИТАЦИЯ"
 
 [node name="DirectionLabel" type="Label" parent="TopMargin/TopRow/GravityPanel/GravityRow/GravityText"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 26
-text = "Вниз"
+theme_override_colors/font_color = Color(1, 0.94, 0.16, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0, 0.05, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 32
+text = "ВНИЗ"
 
 [node name="TopSpacer" type="Control" parent="TopMargin/TopRow"]
 layout_mode = 2
@@ -134,20 +180,23 @@ mouse_filter = 2
 [node name="TitleBox" type="VBoxContainer" parent="TopMargin/TopRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/separation = 0
+theme_override_constants/separation = 2
 
 [node name="TitleLabel" type="Label" parent="TopMargin/TopRow/TitleBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.94, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 22
-text = "3 in a Row"
+theme_override_colors/font_color = Color(0.96, 0.94, 1, 1)
+theme_override_colors/font_shadow_color = Color(1, 0.12, 0.9, 0.9)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 24
+text = "3 IN A ROW"
 horizontal_alignment = 2
 
 [node name="SubtitleLabel" type="Label" parent="TopMargin/TopRow/TitleBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.72, 0.9, 1)
-theme_override_font_sizes/font_size = 12
-text = "gravity lever · match-3"
+theme_override_colors/font_color = Color(1, 0.94, 0.16, 1)
+theme_override_font_sizes/font_size = 16
+text = "GRAVITY LEVER / MATCH-3"
 horizontal_alignment = 2
 
 [node name="BottomMargin" type="MarginContainer" parent="."]
@@ -155,13 +204,13 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -104.0
+offset_top = -118.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/margin_left = 24
 theme_override_constants/margin_top = 0
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 22
+theme_override_constants/margin_bottom = 16
 
 [node name="BottomRow" type="HBoxContainer" parent="BottomMargin"]
 layout_mode = 2
@@ -170,9 +219,12 @@ theme_override_constants/separation = 16
 [node name="HintLabel" type="Label" parent="BottomMargin/BottomRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.64, 0.72, 0.9, 1)
-theme_override_font_sizes/font_size = 14
-text = "Клик по двум соседним фишкам или свайп — обмен"
+theme_override_colors/font_color = Color(0.88, 0.84, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0, 0.05, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 16
+text = "ТЯНИ ИЛИ КЛИКАЙ ПО СОСЕДНИМ"
 
 [node name="BottomSpacer" type="Control" parent="BottomMargin/BottomRow"]
 layout_mode = 2
@@ -182,7 +234,7 @@ mouse_filter = 2
 [node name="LeverPanel" type="PanelContainer" parent="BottomMargin/BottomRow"]
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel_bottom")
 
 [node name="LeverRow" type="HBoxContainer" parent="BottomMargin/BottomRow/LeverPanel"]
 layout_mode = 2
@@ -196,34 +248,37 @@ alignment = 1
 
 [node name="LeverCaption" type="Label" parent="BottomMargin/BottomRow/LeverPanel/LeverRow/ChargesBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.64, 0.72, 0.9, 1)
-theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(1, 0.12, 0.9, 1)
+theme_override_font_sizes/font_size = 16
 text = "РЫЧАГ ГРАВИТАЦИИ"
 
 [node name="ChargesLabel" type="Label" parent="BottomMargin/BottomRow/LeverPanel/LeverRow/ChargesBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.93, 0.96, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "Заряды: 3 / 3"
+theme_override_colors/font_color = Color(1, 0.94, 0.16, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0, 0.05, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 24
+text = "ЗАРЯДЫ: 3 / 3"
 
 [node name="RotateButton" type="Button" parent="BottomMargin/BottomRow/LeverPanel/LeverRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 52)
+custom_minimum_size = Vector2(320, 60)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.09, 0.1, 0.18, 1)
-theme_override_colors/font_hover_color = Color(0.09, 0.1, 0.18, 1)
-theme_override_colors/font_pressed_color = Color(0.09, 0.1, 0.18, 1)
-theme_override_colors/font_focus_color = Color(0.09, 0.1, 0.18, 1)
-theme_override_colors/font_disabled_color = Color(0.68, 0.73, 0.85, 1)
-theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.07, 0.03, 0.15, 1)
+theme_override_colors/font_hover_color = Color(0.07, 0.03, 0.15, 1)
+theme_override_colors/font_pressed_color = Color(0.07, 0.03, 0.15, 1)
+theme_override_colors/font_focus_color = Color(0.07, 0.03, 0.15, 1)
+theme_override_colors/font_disabled_color = Color(0.6, 0.55, 0.72, 1)
+theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_button_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 theme_override_styles/disabled = SubResource("StyleBoxFlat_button_disabled")
 theme_override_styles/focus = SubResource("StyleBoxEmpty_focus")
-text = "Повернуть на 90°"
+text = "ПОВЕРНУТЬ НА 90"
 
 [node name="Toast" type="Label" parent="."]
 unique_name_in_owner = true
@@ -232,16 +287,19 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -300.0
-offset_top = -168.0
-offset_right = 300.0
-offset_bottom = -124.0
+offset_left = -360.0
+offset_top = -210.0
+offset_right = 360.0
+offset_bottom = -158.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(1, 0.86, 0.5, 1)
-theme_override_colors/font_outline_color = Color(0.04, 0.05, 0.1, 0.9)
+theme_override_colors/font_color = Color(1, 0.94, 0.16, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.01, 0.06, 1)
+theme_override_colors/font_shadow_color = Color(0.02, 0, 0.05, 0.85)
 theme_override_constants/outline_size = 6
-theme_override_font_sizes/font_size = 20
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 24
 text = ""
 horizontal_alignment = 1
 vertical_alignment = 1

@@ -1,26 +1,66 @@
 class_name PieceVisual
 extends Node3D
 
-const CLEAR_DURATION := 0.22
+const CLEAR_DURATION := 0.28
+const PIECE_SHADER: Shader = preload("res://assets/shaders/ink_toon_piece.gdshader")
+const OUTLINE_SHADER: Shader = preload("res://assets/shaders/ink_outline.gdshader")
 
 const COLORS := {
-	GridManager.PieceType.RED: Color(1.0, 0.35, 0.36),
-	GridManager.PieceType.BLUE: Color(0.27, 0.62, 1.0),
-	GridManager.PieceType.GREEN: Color(0.33, 0.85, 0.52),
-	GridManager.PieceType.YELLOW: Color(1.0, 0.83, 0.3),
-	GridManager.PieceType.PURPLE: Color(0.7, 0.48, 1.0),
-	GridManager.PieceType.ORANGE: Color(1.0, 0.58, 0.24),
+	GridManager.PieceType.RED: Color(1.0, 0.18, 0.28),
+	GridManager.PieceType.BLUE: Color(0.12, 0.62, 1.0),
+	GridManager.PieceType.GREEN: Color(0.25, 1.0, 0.3),
+	GridManager.PieceType.YELLOW: Color(1.0, 0.92, 0.12),
+	GridManager.PieceType.PURPLE: Color(0.72, 0.26, 1.0),
+	GridManager.PieceType.ORANGE: Color(1.0, 0.45, 0.08),
+}
+
+const SHADES := {
+	GridManager.PieceType.RED: Color(0.42, 0.03, 0.22),
+	GridManager.PieceType.BLUE: Color(0.04, 0.1, 0.48),
+	GridManager.PieceType.GREEN: Color(0.02, 0.3, 0.2),
+	GridManager.PieceType.YELLOW: Color(0.56, 0.2, 0.04),
+	GridManager.PieceType.PURPLE: Color(0.2, 0.04, 0.42),
+	GridManager.PieceType.ORANGE: Color(0.48, 0.1, 0.04),
+}
+
+const RIMS := {
+	GridManager.PieceType.RED: Color(1.0, 0.72, 0.22),
+	GridManager.PieceType.BLUE: Color(0.35, 0.95, 1.0),
+	GridManager.PieceType.GREEN: Color(0.9, 1.0, 0.3),
+	GridManager.PieceType.YELLOW: Color(1.0, 0.95, 0.72),
+	GridManager.PieceType.PURPLE: Color(1.0, 0.4, 0.92),
+	GridManager.PieceType.ORANGE: Color(1.0, 0.82, 0.3),
+}
+
+const EYE_DEPTHS := {
+	GridManager.PieceType.RED: -0.34,
+	GridManager.PieceType.BLUE: -0.38,
+	GridManager.PieceType.GREEN: -0.35,
+	GridManager.PieceType.YELLOW: -0.33,
+	GridManager.PieceType.PURPLE: -0.34,
+	GridManager.PieceType.ORANGE: -0.4,
 }
 
 static var _mesh_cache: Dictionary = {}
 static var _material_cache: Dictionary = {}
+static var _outline_material: ShaderMaterial
+static var _eye_white_mesh: SphereMesh
+static var _eye_pupil_mesh: SphereMesh
+static var _eye_white_material: StandardMaterial3D
+static var _eye_pupil_material: StandardMaterial3D
 
 var grid_position: Vector2i = Vector2i.ZERO
 var piece_type: int = GridManager.EMPTY
 
 var _tween: Tween
+var _face: Node3D
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
+@onready var _outline_instance: MeshInstance3D = $Outline
+
+
+func _ready() -> void:
+	_build_face()
 
 
 func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Vector3) -> void:
@@ -32,32 +72,75 @@ func initialize(p_piece_type: int, p_grid_position: Vector2i, world_position: Ve
 	if not COLORS.has(piece_type):
 		push_error("Unsupported piece type for visual: %d" % piece_type)
 		_mesh_instance.mesh = null
+		_outline_instance.mesh = null
+		if _face != null:
+			_face.visible = false
 		visible = false
 		return
-	_mesh_instance.mesh = _mesh_for(piece_type)
+	visible = true
+	if _face != null:
+		_face.visible = true
+		_face.position = Vector3(0.0, 0.0, EYE_DEPTHS[piece_type])
+	var mesh := _mesh_for(piece_type)
+	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = _material_for(piece_type)
 	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
+	_outline_instance.mesh = mesh
+	_outline_instance.material_override = _outline_material_for()
+	_outline_instance.rotation = _mesh_instance.rotation
+	_set_flash(0.0)
+	_set_glow(0.0)
 
 
-func move_to(target: Vector3, duration: float) -> Tween:
+func set_highlight(selected: bool) -> void:
+	if _mesh_instance == null:
+		return
+	_set_glow(0.9 if selected else 0.0)
+
+
+func move_to(target: Vector3, duration: float, spin_turns: float = 0.0) -> Tween:
 	_kill_tween()
+	_set_flash(0.0)
 	_tween = create_tween()
-	_tween.set_trans(Tween.TRANS_CUBIC)
-	_tween.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "position", target, duration)
+	_tween.set_parallel(true)
+	if absf(spin_turns) > 0.001:
+		_tween.tween_property(self, "position", target, duration) \
+			.set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "rotation", Vector3(0.0, spin_turns * TAU, 0.0), duration) \
+			.set_trans(Tween.TRANS_CUBIC) \
+			.set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.8) \
+			.from(Vector3(1.18, 0.82, 1.18)) \
+			.set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_OUT)
+		_tween.chain().tween_callback(_reset_transform)
+	else:
+		_tween.tween_property(self, "position", target, duration) \
+			.set_trans(Tween.TRANS_CUBIC) \
+			.set_ease(Tween.EASE_OUT)
+		_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.7) \
+			.from(Vector3(0.86, 1.24, 0.86)) \
+			.set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_OUT)
 	return _tween
 
 
 func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	_kill_tween()
+	_set_flash(0.0)
 	position = target + Vector3.UP * spawn_height
-	scale = Vector3(0.72, 1.18, 0.72)
+	scale = Vector3(0.55, 1.35, 0.55)
+	rotation = Vector3(0.0, PI * 0.55, 0.22)
 	_tween = create_tween()
 	_tween.set_parallel(true)
 	_tween.tween_property(self, "position", target, duration) \
-		.set_trans(Tween.TRANS_CUBIC) \
+		.set_trans(Tween.TRANS_BOUNCE) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "scale", Vector3.ONE, duration) \
+	_tween.tween_property(self, "scale", Vector3.ONE, duration * 0.85) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", Vector3.ZERO, duration * 0.8) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
 	return _tween
@@ -65,13 +148,24 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 
 func play_clear() -> Tween:
 	_kill_tween()
+	_set_flash(0.85)
 	_tween = create_tween()
-	_tween.tween_property(self, "scale", Vector3(1.22, 1.22, 1.22), CLEAR_DURATION * 0.35) \
+	_tween.set_parallel(true)
+	_tween.tween_property(self, "scale", Vector3(1.6, 1.6, 1.6), CLEAR_DURATION * 0.38) \
+		.from(Vector3.ONE) \
+		.set_trans(Tween.TRANS_BACK) \
+		.set_ease(Tween.EASE_OUT)
+	_tween.tween_property(self, "rotation", Vector3(0.0, PI * 1.25, 0.35), CLEAR_DURATION * 0.38) \
+		.from(Vector3.ZERO) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "scale", Vector3.ZERO, CLEAR_DURATION * 0.65) \
+	_tween.chain().tween_property(self, "scale", Vector3(0.02, 0.02, 0.02), CLEAR_DURATION * 0.62) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_IN)
+	_tween.parallel().tween_property(self, "position:y", position.y + 0.32, CLEAR_DURATION * 0.62) \
+		.set_trans(Tween.TRANS_QUAD) \
+		.set_ease(Tween.EASE_OUT)
+	_tween.parallel().tween_method(_set_flash, 0.85, 0.0, CLEAR_DURATION)
 	return _tween
 
 
@@ -79,10 +173,87 @@ func stop_animation() -> void:
 	_kill_tween()
 
 
+static func color_for(type_value: int) -> Color:
+	if COLORS.has(type_value):
+		return COLORS[type_value]
+	return Color.WHITE
+
+
 func _kill_tween() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+
+
+func _reset_transform() -> void:
+	rotation = Vector3.ZERO
+	scale = Vector3.ONE
+
+
+func _set_flash(value: float) -> void:
+	if _mesh_instance != null:
+		_mesh_instance.set_instance_shader_parameter(&"flash", value)
+
+
+func _set_glow(value: float) -> void:
+	if _mesh_instance != null:
+		_mesh_instance.set_instance_shader_parameter(&"glow", value)
+
+
+func _build_face() -> void:
+	_face = Node3D.new()
+	_face.name = "Face"
+	add_child(_face)
+	_face.add_child(_make_eye(Vector3(-0.15, 0.1, 0.0), 1.16))
+	_face.add_child(_make_eye(Vector3(0.15, 0.05, -0.02), 0.92))
+
+
+func _make_eye(local_position: Vector3, eye_scale: float) -> Node3D:
+	_ensure_eye_resources()
+	var eye := Node3D.new()
+	eye.position = local_position
+	eye.scale = Vector3.ONE * eye_scale
+	var white := MeshInstance3D.new()
+	white.mesh = _eye_white_mesh
+	white.material_override = _eye_white_material
+	white.scale = Vector3(1.0, 1.12, 0.72)
+	eye.add_child(white)
+	var pupil := MeshInstance3D.new()
+	pupil.mesh = _eye_pupil_mesh
+	pupil.material_override = _eye_pupil_material
+	pupil.position = Vector3(0.018, -0.015, -0.082)
+	eye.add_child(pupil)
+	return eye
+
+
+static func _ensure_eye_resources() -> void:
+	if _eye_white_mesh != null:
+		return
+	_eye_white_mesh = SphereMesh.new()
+	_eye_white_mesh.radius = 0.1
+	_eye_white_mesh.height = 0.2
+	_eye_white_mesh.radial_segments = 8
+	_eye_white_mesh.rings = 4
+	_eye_pupil_mesh = SphereMesh.new()
+	_eye_pupil_mesh.radius = 0.05
+	_eye_pupil_mesh.height = 0.1
+	_eye_pupil_mesh.radial_segments = 8
+	_eye_pupil_mesh.rings = 4
+	_eye_white_material = StandardMaterial3D.new()
+	_eye_white_material.albedo_color = Color(1.0, 0.98, 0.92)
+	_eye_white_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_eye_pupil_material = StandardMaterial3D.new()
+	_eye_pupil_material.albedo_color = Color(0.02, 0.01, 0.035)
+	_eye_pupil_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+
+static func _outline_material_for() -> ShaderMaterial:
+	if _outline_material == null:
+		_outline_material = ShaderMaterial.new()
+		_outline_material.shader = OUTLINE_SHADER
+		_outline_material.set_shader_parameter(&"width", 0.058)
+		_outline_material.set_shader_parameter(&"ink_color", Color(0.02, 0.01, 0.035))
+	return _outline_material
 
 
 static func _mesh_for(type_value: int) -> Mesh:
@@ -92,8 +263,8 @@ static func _mesh_for(type_value: int) -> Mesh:
 	match type_value:
 		GridManager.PieceType.RED:
 			var sphere := SphereMesh.new()
-			sphere.radius = 0.36
-			sphere.height = 0.72
+			sphere.radius = 0.37
+			sphere.height = 0.74
 			sphere.radial_segments = 10
 			sphere.rings = 5
 			mesh = sphere
@@ -105,7 +276,7 @@ static func _mesh_for(type_value: int) -> Mesh:
 			var pyramid := CylinderMesh.new()
 			pyramid.top_radius = 0.0
 			pyramid.bottom_radius = 0.46
-			pyramid.height = 0.78
+			pyramid.height = 0.8
 			pyramid.radial_segments = 4
 			pyramid.rings = 1
 			mesh = pyramid
@@ -148,19 +319,15 @@ static func _mesh_yaw(type_value: int) -> float:
 	return 0.0
 
 
-static func _material_for(type_value: int) -> StandardMaterial3D:
+static func _material_for(type_value: int) -> ShaderMaterial:
 	if _material_cache.has(type_value):
 		return _material_cache[type_value]
-	var color: Color = COLORS[type_value]
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.52
-	material.metallic = 0.0
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = 0.22
-	material.rim_enabled = true
-	material.rim = 0.35
-	material.rim_tint = 0.4
+	var material := ShaderMaterial.new()
+	material.shader = PIECE_SHADER
+	material.set_shader_parameter(&"base_color", COLORS[type_value])
+	material.set_shader_parameter(&"shade_color", SHADES[type_value])
+	material.set_shader_parameter(&"rim_color", RIMS[type_value])
+	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
+	material.set_shader_parameter(&"light_dir", Vector3(-0.35, 0.8, 0.45))
 	_material_cache[type_value] = material
 	return material
