@@ -54,15 +54,6 @@ func is_muted() -> bool:
 
 func _build_sounds() -> void:
 	_sounds = {
-		&"hover": _make_sound(
-			0.12,
-			[
-				_note(0.0, 659.25, 0.06, 0.16, TIMBRE_PLUCK, 0.004),
-				_note(0.025, 987.77, 0.08, 0.1, TIMBRE_BELL, 0.004),
-			],
-			[],
-			0.62
-		),
 		&"pickup": _make_sound(
 			0.2,
 			[

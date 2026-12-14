@@ -63,7 +63,6 @@ var _leaderboard_screen: LeaderboardScreen
 var _progress_screen: ProgressScreen
 var _menu_open := false
 var _preview_active := false
-var _last_hover_sfx_ms := 0
 var _last_drag_trail_ms := 0
 
 
@@ -702,10 +701,6 @@ func _on_hover_changed(cell: Vector2i) -> void:
 	if _board_visual.get_hover_cell() == cell:
 		return
 	_board_visual.set_hover_cell(cell)
-	var now := Time.get_ticks_msec()
-	if now - _last_hover_sfx_ms >= 45:
-		_last_hover_sfx_ms = now
-		_sfx.play(&"hover")
 	var color := PieceVisual.color_for(_grid.get_piece(cell))
 	var world := _board_visual.cell_to_world_global(cell) + Vector3.UP * 0.25
 	_fx.spawn_sparkle(world, color, 2)
