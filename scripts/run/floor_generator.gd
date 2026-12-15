@@ -10,6 +10,10 @@ const BOSS_TARGET_MULTIPLIER := 1.2
 const BASE_TARGET := 130
 const TARGET_PER_FLOOR := 70
 const TARGET_QUADRATIC := 15
+const BASE_CLEAR_GOLD := 10
+const CLEAR_GOLD_PER_FLOOR := 2
+const ELITE_CLEAR_GOLD_BONUS := 50
+const ELITE_CLEAR_GOLD_PER_FLOOR := 4
 const BASE_TURNS := 4
 const TURN_STEP_FLOORS := 2
 const MODIFIER_POOL_LATE := 4
@@ -157,6 +161,17 @@ static func modifier_by_id(modifier_id: StringName) -> FloorModifier:
 	if _modifier_cache.has(modifier_id):
 		return _modifier_cache[modifier_id]
 	return null
+
+
+static func clear_gold_base(floor_number: int, floor_type: FloorData.FloorType) -> int:
+	var gold := BASE_CLEAR_GOLD + floor_number * CLEAR_GOLD_PER_FLOOR
+	if floor_type == FloorData.FloorType.ELITE:
+		gold += elite_clear_gold_bonus(floor_number)
+	return gold
+
+
+static func elite_clear_gold_bonus(floor_number: int) -> int:
+	return ELITE_CLEAR_GOLD_BONUS + floor_number * ELITE_CLEAR_GOLD_PER_FLOOR
 
 
 static func base_target_for_floor(floor_number: int) -> float:

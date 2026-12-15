@@ -92,6 +92,20 @@ func test_deck_and_relic_mutations() -> void:
 	assert_equal(state.relic_ids, [&"free_lever"])
 
 
+func test_deck_soft_limit_blocks_new_cards_but_keeps_upgrades() -> void:
+	var state := RunState.new()
+	for index in RunState.MAX_DECK_SIZE:
+		assert_true(state.add_card(&"red_orb"))
+	assert_true(state.is_deck_full())
+	assert_false(state.add_card(&"blue_ice"))
+	assert_equal(state.deck.size(), RunState.MAX_DECK_SIZE)
+	assert_true(state.replace_card(&"red_orb", &"red_laser"))
+	assert_equal(state.deck.size(), RunState.MAX_DECK_SIZE)
+	assert_true(state.remove_card(&"red_orb"))
+	assert_false(state.is_deck_full())
+	assert_true(state.add_card(&"blue_ice"))
+
+
 func test_dict_roundtrip_preserves_state_and_is_independent() -> void:
 	var state := RunState.new()
 	state.run_seed = 987654
@@ -196,3 +210,17 @@ func test_daily_and_ascension_roundtrip() -> void:
 	assert_true(restored.is_daily)
 	assert_equal(restored.daily_date, "2026-12-14")
 	assert_equal(restored.ascension_level, 4)
+
+
+func test_pending_route_effects_roundtrip() -> void:
+	var state := RunState.new()
+	state.pending_route_turns = 2
+	state.pending_route_free_levers = 3
+	state.pending_route_upgrades = 1
+	var restored := RunState.from_dict(state.to_dict())
+	assert_equal(restored.pending_route_turns, 2)
+	assert_equal(restored.pending_route_free_levers, 3)
+	assert_equal(restored.pending_route_upgrades, 1)
+	restored.pending_route_upgrades = 0
+	state.restore_from_dict(restored.to_dict())
+	assert_equal(state.pending_route_upgrades, 0)

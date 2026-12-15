@@ -32,7 +32,8 @@ func test_acquire_effects_for_charge_core_and_stone_heart() -> void:
 	assert_true(RelicEffects.apply_acquire(&"stone_heart", state))
 	assert_equal(state.max_hp, 30)
 	assert_equal(state.hp, 10)
-	assert_equal(RelicEffects.global_mult_bonus(state), 1)
+	assert_equal(RelicEffects.global_mult_bonus(state), 0)
+	assert_equal(RelicEffects.global_mult_bonus(state, 2), 1)
 	assert_true(state.add_relic(&"free_lever"))
 	assert_true(RelicEffects.apply_acquire(&"free_lever", state))
 	assert_true(RelicEffects.has_free_rotation(state))
@@ -62,7 +63,17 @@ func test_passive_relic_queries() -> void:
 	assert_false(RelicEffects.is_color_doubled(state, GridManager.PieceType.BLUE))
 	assert_true(RelicEffects.is_rainbow_bridge_doubled(state))
 	assert_equal(RelicEffects.cascade_charge_bonus(state), 1)
-	assert_equal(RelicEffects.global_mult_bonus(state), 1)
+	assert_equal(RelicEffects.global_mult_bonus(state), 0)
+	assert_equal(RelicEffects.global_mult_bonus(state, 2), 1)
+	state.add_relic(&"red_pulse")
+	state.add_relic(&"yellow_glow")
+	state.add_relic(&"iron_ingot")
+	assert_equal(RelicEffects.color_mult_bonus(state, GridManager.PieceType.RED, 3), 0)
+	assert_equal(RelicEffects.color_mult_bonus(state, GridManager.PieceType.RED, 4), 1)
+	assert_equal(RelicEffects.color_chips_bonus(state, GridManager.PieceType.YELLOW, 3), 0)
+	assert_equal(RelicEffects.color_chips_bonus(state, GridManager.PieceType.YELLOW, 4), 15)
+	assert_equal(RelicEffects.flat_chips_bonus(state, 1), 0)
+	assert_equal(RelicEffects.flat_chips_bonus(state, 2), 15)
 
 
 func test_cheat_death_relic_works_through_run_manager() -> void:

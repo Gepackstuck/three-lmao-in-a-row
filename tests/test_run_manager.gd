@@ -682,3 +682,108 @@ func test_endless_mode_continues_past_final_floor() -> void:
 	assert_equal(next_floor.floor_number, 13)
 	assert_equal(manager.get_run_state().floor_number, 13)
 	manager.free()
+
+
+func test_route_options_scale_tags_and_report_tradeoffs() -> void:
+	var seen_tags: Array[StringName] = []
+	for floor_number in [2, 3, 5, 7, 9, 11]:
+		var found_skip := false
+		for seed_value in range(0, 120):
+			var options := RouteOption.generate_options(seed_value, floor_number, 12, 1.5)
+			var normal_option: RouteOption = null
+			var skip_option: RouteOption = null
+			for option in options:
+				if option.kind == RouteOption.Kind.NORMAL:
+					normal_option = option
+				elif option.kind == RouteOption.Kind.SKIP:
+					skip_option = option
+			if skip_option == null:
+				continue
+			found_skip = true
+			assert_equal(skip_option.skipped_floor, floor_number)
+			assert_equal(skip_option.target_floor, floor_number + 1)
+			assert_equal(
+				skip_option.skipped_gold_loss,
+				FloorGenerator.BASE_CLEAR_GOLD + floor_number * FloorGenerator.CLEAR_GOLD_PER_FLOOR
+			)
+			var expected_growth := roundi(
+				(float(skip_option.preview_target) / float(normal_option.preview_target) - 1.0) * 100.0
+			)
+			assert_equal(skip_option.target_growth_percent, expected_growth)
+			if not seen_tags.has(skip_option.tag_id):
+				seen_tags.append(skip_option.tag_id)
+			match skip_option.tag_id:
+				RouteOption.TAG_GOLD:
+					assert_equal(skip_option.value, 30 + 5 * floor_number)
+				RouteOption.TAG_TURN:
+					assert_equal(skip_option.value, 2 + floor_number / 8)
+					assert_true(skip_option.tag_description.contains("+%d" % skip_option.value))
+				RouteOption.TAG_UPGRADE:
+					assert_equal(skip_option.value, 1 + floor_number / 6)
+					assert_true(skip_option.tag_description.contains("выбери"))
+				RouteOption.TAG_CASCADE:
+					assert_equal(skip_option.value, 1 + floor_number / 4)
+					assert_true(skip_option.tag_description.contains("бесплатн"))
+			assert_false(skip_option.tag_title.is_empty())
+		assert_true(found_skip)
+	assert_equal(seen_tags.size(), 4)
+	var elite_options := RouteOption.generate_options(12345, 5, 12)
+	var elite_option: RouteOption = null
+	for option in elite_options:
+		if option.kind == RouteOption.Kind.ELITE:
+			elite_option = option
+	assert_true(elite_option != null)
+	if elite_option != null:
+		assert_equal(elite_option.elite_gold_bonus, FloorGenerator.elite_clear_gold_bonus(5))
+		assert_equal(elite_option.target_growth_percent, 12)
+		assert_true(elite_option.description.contains("+%d" % elite_option.elite_gold_bonus))
+		assert_true(FloorGenerator.clear_gold_base(5, FloorData.FloorType.ELITE)
+			> FloorGenerator.clear_gold_base(5, FloorData.FloorType.NORMAL))
+
+
+func _manual_skip_option(tag_id: StringName, value: int) -> RouteOption:
+	var option := RouteOption.new()
+	option.kind = RouteOption.Kind.SKIP
+	option.skipped_floor = 2
+	option.target_floor = 3
+	option.tag_id = tag_id
+	option.value = value
+	option.tag_title = "TEST"
+	option.tag_description = "TEST"
+	return option
+
+
+func test_skip_tags_apply_through_run_manager_and_serialize() -> void:
+	var gold_manager = _new_manager()
+	gold_manager.start_run(77)
+	gold_manager.complete_floor()
+	gold_manager.choose_reward(0)
+	var gold_before: int = gold_manager.get_run_state().gold
+	gold_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_GOLD, 45))
+	assert_equal(gold_manager.get_run_state().gold, gold_before + 45)
+	assert_equal(gold_manager.get_run_state().floor_number, 3)
+	gold_manager.free()
+	var turn_manager = _new_manager()
+	turn_manager.start_run(78)
+	turn_manager.complete_floor()
+	turn_manager.choose_reward(0)
+	turn_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_TURN, 2))
+	assert_equal(turn_manager.get_run_state().pending_route_turns, 2)
+	var snapshot: Dictionary = turn_manager.capture_snapshot()
+	var restored_state := RunState.from_dict(snapshot["run_state"])
+	assert_equal(restored_state.pending_route_turns, 2)
+	turn_manager.free()
+	var upgrade_manager = _new_manager()
+	upgrade_manager.start_run(79)
+	upgrade_manager.complete_floor()
+	upgrade_manager.choose_reward(0)
+	upgrade_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_UPGRADE, 2))
+	assert_equal(upgrade_manager.get_run_state().pending_route_upgrades, 2)
+	upgrade_manager.free()
+	var cascade_manager = _new_manager()
+	cascade_manager.start_run(80)
+	cascade_manager.complete_floor()
+	cascade_manager.choose_reward(0)
+	cascade_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_CASCADE, 3))
+	assert_equal(cascade_manager.get_run_state().pending_route_free_levers, 3)
+	cascade_manager.free()

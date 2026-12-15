@@ -127,6 +127,59 @@ func test_upgrade_card_offer_targets_card_in_deck() -> void:
 	assert_true(found_upgrade, "Upgrade-card offer should appear when deck has an upgradeable card.")
 
 
+func test_full_deck_disables_new_cards_in_rewards_and_shop() -> void:
+	var table := RewardTable.new()
+	var state := RunState.new()
+	for index in RunState.MAX_DECK_SIZE:
+		state.add_card(&"red_orb")
+	assert_true(state.is_deck_full())
+	for floor_type in [FloorData.FloorType.NORMAL, FloorData.FloorType.ELITE, FloorData.FloorType.BOSS]:
+		for seed_value in range(0, 20):
+			var offers := table.generate_options(
+				_make_rng(seed_value),
+				5,
+				floor_type,
+				state
+			)
+			assert_equal(offers.size(), RewardTable.REWARD_OPTION_COUNT)
+			var has_upgrade_or_relic := false
+			for offer in offers:
+				assert_false(offer.type == RewardOffer.Type.CARD)
+				if offer.type == RewardOffer.Type.UPGRADE or offer.type == RewardOffer.Type.RELIC:
+					has_upgrade_or_relic = true
+			assert_true(has_upgrade_or_relic)
+		for seed_value in range(0, 20):
+			var shop_offers := table.generate_shop_options(_make_rng(seed_value), 5, state)
+			assert_equal(shop_offers.size(), RewardTable.REWARD_OPTION_COUNT)
+			for offer in shop_offers:
+				assert_false(offer.type == RewardOffer.Type.CARD)
+	var normal_state := _fresh_state()
+	var relic_offers := 0
+	for seed_value in range(0, 120):
+		var offers := table.generate_options(
+			_make_rng(seed_value),
+			5,
+			FloorData.FloorType.NORMAL,
+			normal_state
+		)
+		for offer in offers:
+			if offer.type == RewardOffer.Type.RELIC:
+				relic_offers += 1
+	assert_true(relic_offers < 120, "Relics should stay a meaningful but uncommon reward.")
+	for seed_value in range(0, 30):
+		var elite_offers := table.generate_options(
+			_make_rng(seed_value),
+			5,
+			FloorData.FloorType.ELITE,
+			normal_state
+		)
+		var has_relic := false
+		for offer in elite_offers:
+			if offer.type == RewardOffer.Type.RELIC:
+				has_relic = true
+		assert_true(has_relic, "Elite rewards should guarantee a relic when available.")
+
+
 func test_shop_options_are_purchasable_and_prices_scale() -> void:
 	var table := RewardTable.new()
 	for seed_value in range(0, 20):

@@ -17,6 +17,10 @@ var tag_title: String = ""
 var tag_description: String = ""
 var value: int = 0
 var preview_target: int = 0
+var skipped_floor: int = 0
+var skipped_gold_loss: int = 0
+var target_growth_percent: int = 0
+var elite_gold_bonus: int = 0
 
 
 static func generate_options(
@@ -28,43 +32,60 @@ static func generate_options(
 	var options: Array[RouteOption] = []
 	if next_floor <= 0 or next_floor > max_floors:
 		return options
+	var normal_target := _target_for(next_floor, 1.0, target_multiplier)
 	if _is_boss_floor(next_floor):
 		var boss := RouteOption.new()
 		boss.kind = Kind.BOSS
 		boss.target_floor = next_floor
+		boss.skipped_floor = next_floor
 		boss.title = "БОСС АКТА %d" % _act_for_floor(next_floor)
 		boss.description = "Цель x1.2. Пропустить босса нельзя."
 		boss.preview_target = _target_for(next_floor, FloorGenerator.BOSS_TARGET_MULTIPLIER, target_multiplier)
+		boss.target_growth_percent = _growth_percent(boss.preview_target, normal_target)
 		options.append(boss)
 		return options
 	var normal := RouteOption.new()
 	normal.kind = Kind.NORMAL
 	normal.target_floor = next_floor
+	normal.skipped_floor = next_floor
 	normal.title = "ЭТАЖ %d" % next_floor
 	normal.description = "Обычный этаж: стандартная цель и награда."
-	normal.preview_target = _target_for(next_floor, 1.0, target_multiplier)
+	normal.preview_target = normal_target
+	normal.target_growth_percent = 0
 	options.append(normal)
 	if next_floor >= 3:
 		var elite := RouteOption.new()
 		elite.kind = Kind.ELITE
 		elite.target_floor = next_floor
+		elite.skipped_floor = next_floor
+		elite.elite_gold_bonus = FloorGenerator.elite_clear_gold_bonus(next_floor)
 		elite.title = "МИНИ-БОСС"
-		elite.description = "Мини-босс: цель выше на 12%, на этаж добавится случайное проклятие, зато награда лучше - чаще редкие карты и реликвии."
+		elite.description = "Мини-босс: цель выше на 12%%, на этаж добавится случайное проклятие. В награде гарантирована реликвия, а за прохождение ты получишь +%d золота." % elite.elite_gold_bonus
 		elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
+		elite.target_growth_percent = _growth_percent(elite.preview_target, normal_target)
 		options.append(elite)
 	if next_floor + 1 <= max_floors:
 		var skip := RouteOption.new()
 		skip.kind = Kind.SKIP
+		skip.skipped_floor = next_floor
 		skip.target_floor = next_floor + 1
+		skip.skipped_gold_loss = FloorGenerator.BASE_CLEAR_GOLD + next_floor * FloorGenerator.CLEAR_GOLD_PER_FLOOR
 		skip.title = "ПРОПУСТИТЬ ЭТАЖ %d" % next_floor
-		skip.description = "Ты не играешь этаж %d, не получаешь золото, награду и магазин. Сразу переходишь на этаж %d." % [next_floor, skip.target_floor]
+		skip.description = "Ты не играешь этаж %d, не получаешь золото, награду, магазин, очки и мету за этаж. Сразу переходишь на этаж %d." % [next_floor, skip.target_floor]
 		var skip_multiplier := 1.0
 		if _is_boss_floor(skip.target_floor):
 			skip_multiplier = FloorGenerator.BOSS_TARGET_MULTIPLIER
 		skip.preview_target = _target_for(skip.target_floor, skip_multiplier, target_multiplier)
+		skip.target_growth_percent = _growth_percent(skip.preview_target, normal_target)
 		_assign_tag(skip, seed_value, next_floor)
 		options.append(skip)
 	return options
+
+
+static func _growth_percent(target: int, baseline: int) -> int:
+	if baseline <= 0:
+		return 0
+	return roundi((float(target) / float(baseline) - 1.0) * 100.0)
 
 
 static func _target_for(floor_number: int, multiplier: float, stake_multiplier: float = 1.0) -> int:
@@ -93,17 +114,24 @@ static func _assign_tag(option: RouteOption, seed_value: int, floor_number: int)
 			option.tag_description = "Сразу +%d золота в казну." % gold_value
 			option.value = gold_value
 		1:
+			var turn_value := 2 + floor_number / 8
 			option.tag_id = TAG_TURN
-			option.tag_title = "+1 ХОД"
-			option.tag_description = "Следующий этаж начнётся с +1 ходом."
-			option.value = 1
+			option.tag_title = "+%d ХОДА" % turn_value
+			option.tag_description = "Следующий этаж начнётся с +%d ходами." % turn_value
+			option.value = turn_value
 		2:
+			var upgrade_count := 1 + floor_number / 6
 			option.tag_id = TAG_UPGRADE
-			option.tag_title = "УЛУЧШЕНИЕ КАРТЫ"
-			option.tag_description = "Бесплатно улучшит первую доступную карту колоды."
-			option.value = 0
+			if upgrade_count == 1:
+				option.tag_title = "УЛУЧШЕНИЕ КАРТЫ"
+				option.tag_description = "На следующем этаже выбери карту из колоды для бесплатного улучшения."
+			else:
+				option.tag_title = "УЛУЧШЕНИЕ %d КАРТ" % upgrade_count
+				option.tag_description = "На следующем этаже выбери %d карты из колоды для бесплатного улучшения." % upgrade_count
+			option.value = upgrade_count
 		_:
+			var free_levers := 1 + floor_number / 4
 			option.tag_id = TAG_CASCADE
-			option.tag_title = "ЗАРЯДНЫЙ СТАРТ"
-			option.tag_description = "Следующий этаж: каждый каскад 2+ даёт +1 заряд рычага."
-			option.value = 1
+			option.tag_title = "БЕСПЛАТНЫЙ РЫЧАГ x%d" % free_levers
+			option.tag_description = "Следующий этаж: +%d бесплатных поворотов рычага. Они не тратят заряды и не упираются в лимит." % free_levers
+			option.value = free_levers

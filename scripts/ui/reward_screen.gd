@@ -213,6 +213,9 @@ static func _typical_match_score(state: RunState, piece_type: int) -> int:
 func _deck_subtitle(deck_ids: Array[StringName]) -> String:
 	if deck_ids.is_empty():
 		return "СОБИРАЙ КОЛОДУ ПОД СВОЙ ЦВЕТ: КАРТЫ ДОБАВЛЯЮТ СИЛУ И МНОЖИТЕЛЬ"
+	var full_prefix := ""
+	if deck_ids.size() >= RunState.MAX_DECK_SIZE:
+		full_prefix = "КОЛОДА ПОЛНА (%d): НОВЫЕ КАРТЫ НЕДОСТУПНЫ / " % RunState.MAX_DECK_SIZE
 	var names: Array[String] = []
 	for piece_type in GridManager.PIECE_TYPES:
 		var count := 0
@@ -223,8 +226,8 @@ func _deck_subtitle(deck_ids: Array[StringName]) -> String:
 		if count > 0:
 			names.append("%s: %d" % [_color_name(piece_type), count])
 	if names.is_empty():
-		return "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
-	return "КОЛОДА: %s" % ", ".join(names)
+		return full_prefix + "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
+	return full_prefix + "КОЛОДА: %s" % ", ".join(names)
 
 
 static func _color_name(piece_type: int) -> String:

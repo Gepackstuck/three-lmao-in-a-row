@@ -302,6 +302,14 @@ func _run() -> void:
 		"route panel fits inside the viewport"
 	)
 	_check(route_screen._options_row.get_child_count() == 2, "floor 2 route screen offers normal and skip doors")
+	_check(
+		_contains_label_text(route_screen._options_row, "ТЕРЯЕШЬ"),
+		"skip door explains losses transparently"
+	)
+	_check(
+		_contains_label_text(route_screen._options_row, "ВЗАМЕН"),
+		"skip door shows exact tag reward"
+	)
 	_check(not shop_screen.visible, "shop closes when choosing a door")
 	var route_options: Array[RouteOption] = run_manager.get_route_options()
 	_check(route_options.size() == 2, "run manager exposes route options")
@@ -326,6 +334,38 @@ func _run() -> void:
 		_check(rotate_button.disabled, "floor 2 lever disables after its single pull")
 		_check_board_stable(main.get_grid(), board_visual, "after floor 2 rotation")
 
+	var upgrade_screen: UpgradePickScreen = main.get_node("UpgradePickScreen")
+	run_manager.get_run_state().pending_route_upgrades = 1
+	main._save_active_run()
+	var persisted_snapshot: Dictionary = meta.get_saved_run()
+	var persisted_state: Dictionary = persisted_snapshot.get("run_state", {})
+	_check(
+		int(persisted_state.get("pending_route_upgrades", 0)) == 1,
+		"autosave stores pending route upgrades"
+	)
+	main._open_upgrade_picker()
+	await process_frame
+	_check(upgrade_screen.visible, "upgrade picker opens for pending route upgrade")
+	_check(main._modal_open, "upgrade picker blocks board input")
+	var upgrade_entries: Array[Dictionary] = main._upgrade_entries()
+	_check(upgrade_entries.size() > 0, "upgrade picker lists upgradeable deck cards")
+	if not upgrade_entries.is_empty():
+		var chosen_id := StringName(str(upgrade_entries[0].get("card_id", "")))
+		var upgraded_id := RewardTable.upgraded_card_id(chosen_id)
+		upgrade_screen.card_chosen.emit(chosen_id)
+		await process_frame
+		_check(
+			not run_manager.get_run_state().deck.has(chosen_id)
+				or run_manager.get_run_state().deck.has(upgraded_id),
+			"upgrade picker upgrades the chosen card"
+		)
+		_check(
+			run_manager.get_run_state().deck.has(upgraded_id),
+			"upgrade picker adds the upgraded card id"
+		)
+		_check(run_manager.get_run_state().pending_route_upgrades == 0, "upgrade picker consumes pending upgrade")
+		_check(not upgrade_screen.visible, "upgrade picker closes after choice")
+		_check(not main._modal_open, "board unlocks after upgrade choice")
 	var tracked_card: StringName = run_manager.get_run_state().deck[0]
 	run_manager.apply_damage(9999)
 	await process_frame
@@ -461,6 +501,17 @@ func _check_board_stable(grid: GridManager, board_visual: BoardVisual, context: 
 	_check(board_visual.get_piece_count() == grid.width * grid.height, context + ": visual matches grid")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), context + ": no matches remain")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), context + ": board has a move")
+
+
+func _contains_label_text(node: Node, needle: String) -> bool:
+	if node is Label:
+		var label: Label = node
+		if label.text.contains(needle):
+			return true
+	for child in node.get_children():
+		if _contains_label_text(child, needle):
+			return true
+	return false
 
 
 func _wait_until_idle(main: Main) -> void:

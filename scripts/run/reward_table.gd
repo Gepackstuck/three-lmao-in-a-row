@@ -82,13 +82,18 @@ func generate_options(
 			rest.append(template)
 	if upgrade_template != null and not used_ids.has(upgrade_template.id):
 		rest.append(upgrade_template)
-	if floor_type == FloorData.FloorType.BOSS:
-		var boss_relics: Array[OfferTemplate] = []
-		for template in rest:
-			if template.type == RewardOffer.Type.RELIC:
-				boss_relics.append(template)
-		if not boss_relics.is_empty():
-			_append_pick(rng, boss_relics, floor_number, floor_type, used_ids, offers)
+	if floor_type == FloorData.FloorType.BOSS or floor_type == FloorData.FloorType.ELITE:
+		var has_relic_offer := false
+		for offer in offers:
+			if offer.type == RewardOffer.Type.RELIC:
+				has_relic_offer = true
+		if not has_relic_offer:
+			var guaranteed_relics: Array[OfferTemplate] = []
+			for template in rest:
+				if template.type == RewardOffer.Type.RELIC and not used_ids.has(template.id):
+					guaranteed_relics.append(template)
+			if not guaranteed_relics.is_empty():
+				_append_pick(rng, guaranteed_relics, floor_number, floor_type, used_ids, offers)
 	while offers.size() < REWARD_OPTION_COUNT and not rest.is_empty():
 		_append_pick(rng, rest, floor_number, floor_type, used_ids, offers)
 		var filtered: Array[OfferTemplate] = []
@@ -198,14 +203,14 @@ func _template_weight(
 	elif template.rarity == RewardOffer.Rarity.RARE:
 		base_weight *= 1.0 + 0.12 * float(floor_number - 1)
 	if template.type == RewardOffer.Type.RELIC:
-		base_weight *= 0.85
+		base_weight *= 0.45
 	elif template.type == RewardOffer.Type.UPGRADE:
 		base_weight *= 1.15
 	if floor_type == FloorData.FloorType.ELITE and template.rarity != RewardOffer.Rarity.COMMON:
 		base_weight *= 1.5
 	elif floor_type == FloorData.FloorType.BOSS:
 		if template.type == RewardOffer.Type.RELIC or template.rarity == RewardOffer.Rarity.RARE:
-			base_weight *= 2.0
+			base_weight *= 2.2
 	return maxf(base_weight, 0.01)
 
 
@@ -262,6 +267,8 @@ func _card_templates_for_state(run_state: RunState) -> Array[OfferTemplate]:
 	var templates := _card_templates()
 	if run_state == null:
 		return templates
+	if run_state.is_deck_full():
+		return []
 	var filtered: Array[OfferTemplate] = []
 	for template in templates:
 		if template.rarity != RewardOffer.Rarity.COMMON and run_state.deck.has(template.id):

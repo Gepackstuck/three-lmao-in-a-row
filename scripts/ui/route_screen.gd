@@ -127,7 +127,7 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 	var accent := _accent_for(option.kind)
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(0.0, 286.0)
+	panel.custom_minimum_size = Vector2(0.0, 336.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 14))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 5)
@@ -148,28 +148,63 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 	title_box.add_child(title)
 	if option.preview_target > 0:
 		var target_text := "ЦЕЛЬ: %d" % option.preview_target
-		if option.kind == RouteOption.Kind.SKIP and _normal_preview_target > 0:
-			var increase := roundi(
-				(float(option.preview_target) / float(_normal_preview_target) - 1.0) * 100.0
-			)
-			if increase > 0:
-				target_text += " (+%d%% К ОБЫЧНОМУ ЭТАЖУ)" % increase
-		box.add_child(UiStyle.make_label(target_text, 15, accent.lightened(0.15)))
-	var description := UiStyle.make_label(option.description, 14, UiStyle.COLOR_MUTED)
+		if option.kind == RouteOption.Kind.SKIP:
+			target_text = "ЦЕЛЬ ЭТАЖА %d: %d" % [option.target_floor, option.preview_target]
+			if option.target_growth_percent != 0:
+				target_text += " (%+d%% К ОБЫЧНОМУ ЭТАЖУ %d)" % [
+					option.target_growth_percent,
+					option.skipped_floor,
+				]
+		elif option.target_growth_percent > 0:
+			target_text += " (+%d%% К ОБЫЧНОМУ ЭТАЖУ)" % option.target_growth_percent
+		box.add_child(UiStyle.make_label(target_text, 14, accent.lightened(0.15)))
+	var description := UiStyle.make_label(option.description, 13, UiStyle.COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
 	if option.kind == RouteOption.Kind.SKIP:
+		var loss_panel := PanelContainer.new()
+		loss_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_RED, 8))
+		box.add_child(loss_panel)
+		var loss_box := VBoxContainer.new()
+		loss_box.add_theme_constant_override("separation", 1)
+		loss_panel.add_child(loss_box)
+		loss_box.add_child(UiStyle.make_label("ТЕРЯЕШЬ:", 12, UiStyle.COLOR_RED.lightened(0.2)))
+		var loss_text := UiStyle.make_label(
+			"ЗОЛОТО ЭТАЖА ~%d, НАГРАДУ 1 ИЗ 3, МАГАЗИН, ОЧКИ И МЕТУ ЗА ЭТАЖ" % option.skipped_gold_loss,
+			11,
+			UiStyle.COLOR_WHITE
+		)
+		loss_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		loss_box.add_child(loss_text)
 		var tag_panel := PanelContainer.new()
 		tag_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_GREEN, 8))
 		box.add_child(tag_panel)
 		var tag_box := VBoxContainer.new()
 		tag_box.add_theme_constant_override("separation", 1)
 		tag_panel.add_child(tag_box)
-		tag_box.add_child(UiStyle.make_label("ВЗАМЕН: %s" % option.tag_title, 14, UiStyle.COLOR_GREEN))
-		var tag_description := UiStyle.make_label(option.tag_description, 12, UiStyle.COLOR_WHITE)
+		tag_box.add_child(UiStyle.make_label("ВЗАМЕН: %s" % option.tag_title, 13, UiStyle.COLOR_GREEN))
+		var tag_description := UiStyle.make_label(option.tag_description, 11, UiStyle.COLOR_WHITE)
 		tag_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tag_box.add_child(tag_description)
+	elif option.kind == RouteOption.Kind.ELITE:
+		var deal_panel := PanelContainer.new()
+		deal_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 8))
+		box.add_child(deal_panel)
+		var deal_box := VBoxContainer.new()
+		deal_box.add_theme_constant_override("separation", 1)
+		deal_panel.add_child(deal_box)
+		deal_box.add_child(UiStyle.make_label("СДЕЛКА:", 12, UiStyle.COLOR_YELLOW))
+		var deal_text := UiStyle.make_label(
+			"РИСК: +%d%% ЦЕЛИ И СЛУЧАЙНОЕ ПРОКЛЯТИЕ / ВЫГОДА: РЕЛИКВИЯ В НАГРАДЕ И +%d ЗОЛОТА ЗА ПРОХОЖДЕНИЕ" % [
+				option.target_growth_percent,
+				option.elite_gold_bonus,
+			],
+			11,
+			UiStyle.COLOR_WHITE
+		)
+		deal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		deal_box.add_child(deal_text)
 	var button := Button.new()
 	button.text = _button_text(option.kind)
 	UiStyle.style_button(button, 20, accent if option.kind != RouteOption.Kind.SKIP else UiStyle.COLOR_GREEN)

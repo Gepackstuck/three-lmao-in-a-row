@@ -74,6 +74,7 @@ var _leaderboard_screen: LeaderboardScreen
 var _progress_screen: ProgressScreen
 var _collection_screen: CollectionScreen
 var _route_screen: RouteScreen
+var _upgrade_screen: UpgradePickScreen
 var _new_run_screen: NewRunScreen
 var _transition_fx: TransitionFx
 var _menu_open := false
@@ -81,8 +82,6 @@ var _preview_active := false
 var _last_drag_trail_ms := 0
 var _turn_combo_hits := 0
 var _turn_combo_colors: Dictionary = {}
-var _pending_route_turns := 0
-var _pending_route_cascade := 0
 var _pending_swap_active := false
 var _pending_swap_from := INVALID_CELL
 var _pending_swap_to := INVALID_CELL
@@ -156,6 +155,9 @@ func _ready() -> void:
 	_route_screen = RouteScreen.new()
 	_route_screen.name = "RouteScreen"
 	add_child(_route_screen)
+	_upgrade_screen = UpgradePickScreen.new()
+	_upgrade_screen.name = "UpgradePickScreen"
+	add_child(_upgrade_screen)
 	_new_run_screen = NewRunScreen.new()
 	_new_run_screen.name = "NewRunScreen"
 	add_child(_new_run_screen)
@@ -325,6 +327,7 @@ func _connect_signals() -> void:
 	_board_visual.drag_target_changed.connect(_on_drag_target_changed)
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
 	_route_screen.route_chosen.connect(_on_route_chosen)
+	_upgrade_screen.card_chosen.connect(_on_upgrade_card_chosen)
 	_death_screen.restart_requested.connect(_on_restart_requested)
 	_journal_screen.closed.connect(_on_journal_closed)
 	_shop_screen.buy_requested.connect(_on_shop_buy_requested)
@@ -484,8 +487,6 @@ func _save_active_run() -> void:
 	data["color_goal_target"] = _color_goal_target
 	data["color_goal_progress"] = _color_goal_progress
 	data["color_goal_rewarded"] = _color_goal_rewarded
-	data["pending_route_turns"] = _pending_route_turns
-	data["pending_route_cascade"] = _pending_route_cascade
 	data["undo_uses_left"] = _undo_uses_left
 	data["table_yaw"] = _board_visual.get_table_yaw()
 	if _shards != null:
@@ -544,8 +545,8 @@ func _load_saved_run() -> bool:
 	_color_goal_target = int(data.get("color_goal_target", 0))
 	_color_goal_progress = int(data.get("color_goal_progress", 0))
 	_color_goal_rewarded = bool(data.get("color_goal_rewarded", false))
-	_pending_route_turns = int(data.get("pending_route_turns", 0))
-	_pending_route_cascade = int(data.get("pending_route_cascade", 0))
+	_run_state.pending_route_turns += maxi(int(data.get("pending_route_turns", 0)), 0)
+	_run_state.pending_route_free_levers += maxi(int(data.get("pending_route_cascade", 0)), 0)
 	_lever_uses_max = int(data.get("lever_uses_max", BASE_LEVER_USES_PER_FLOOR))
 	_lever_uses_left = clampi(int(data.get("lever_uses_left", _lever_uses_max)), 0, _lever_uses_max)
 	_gravity = GravityController.new(maxi(_run_state.max_gravity_charges, 1))
@@ -621,6 +622,8 @@ func _load_saved_run() -> bool:
 		_update_input_state()
 		if _floor_data.floor_number == 1 and not bool(_meta.tutorial_seen):
 			_open_tutorial()
+	if _run_state.pending_route_upgrades > 0:
+		_open_upgrade_picker()
 	return true
 
 
@@ -675,10 +678,12 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	if _floor_start_frozen_count > 0:
 		_apply_start_frozen_cells(_floor_start_frozen_count)
 	var has_free_rotation := RelicEffects.has_free_rotation(_run_state) or floor_free_rotation
-	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0)
+	var pending_free_levers := _run_state.pending_route_free_levers
+	_run_state.pending_route_free_levers = 0
+	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0) + pending_free_levers
 	_lever_uses_left = _lever_uses_max
 	var free_rotations := 0
-	if has_free_rotation:
+	if has_free_rotation or pending_free_levers > 0:
 		free_rotations = maxi(RelicEffects.free_rotations_per_floor(_run_state), _lever_uses_max)
 	_run_state.free_rotations_remaining = free_rotations
 
@@ -752,9 +757,6 @@ func _on_floor_started(data: FloorData) -> void:
 	_logic = MatchThreeLogic.new(_event_rng.get_rng())
 	_grid = data.create_grid()
 	_apply_floor_modifiers(data)
-	if _pending_route_cascade > 0:
-		_floor_cascade_bonus += _pending_route_cascade
-		_pending_route_cascade = 0
 	_gravity = GravityController.new(maxi(_run_state.max_gravity_charges, 1))
 	_gravity.force_direction(data.initial_gravity_direction)
 	_gravity.charges = _run_state.gravity_charges
@@ -810,8 +812,9 @@ func _on_floor_started(data: FloorData) -> void:
 	_refresh_all_hud()
 	_hud.reset_score_numbers()
 	_hud.update_timer(_timer_remaining, true)
-	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state) + _pending_route_turns
-	_pending_route_turns = 0
+	var pending_route_turns := _run_state.pending_route_turns
+	_run_state.pending_route_turns = 0
+	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state) + pending_route_turns
 	if extra_moves > 0:
 		_run_manager.grant_extra_turns(extra_moves)
 	_play_transition_wipe(Color(1.0, 0.84, 0.42, 1.0), 0.26, 0.32)
@@ -826,13 +829,19 @@ func _on_floor_started(data: FloorData) -> void:
 		_open_tutorial()
 	_update_input_state()
 	_save_active_run()
+	if _run_state.pending_route_upgrades > 0:
+		_open_upgrade_picker()
 
 
 func _on_floor_cleared(floor_number: int) -> void:
 	_modal_open = true
 	_clear_selection()
 	if _run_state != null:
-		var gold_gain := RelicEffects.boosted_gold(_run_state, 10 + floor_number * 2)
+		var floor_type := _floor_data.floor_type if _floor_data != null else FloorData.FloorType.NORMAL
+		var gold_gain := RelicEffects.boosted_gold(
+			_run_state,
+			FloorGenerator.clear_gold_base(floor_number, floor_type)
+		)
 		_run_state.add_gold(gold_gain)
 	_refresh_all_hud()
 	_sfx.play_floor_clear()
@@ -965,10 +974,10 @@ func _on_route_chosen(option: RouteOption) -> void:
 	if option == null or _run_manager.get_phase() != RunManagerScript.RunPhase.REWARD_PICK:
 		return
 	_route_screen.hide_screen()
-	if option.kind == RouteOption.Kind.SKIP:
-		_apply_route_tag(option)
 	_modal_open = false
 	_run_manager.advance_through_route(option)
+	if option.kind == RouteOption.Kind.SKIP:
+		_apply_route_tag(option)
 	_sfx.play(&"lever")
 
 
@@ -977,31 +986,97 @@ func _apply_route_tag(option: RouteOption) -> void:
 		return
 	match option.tag_id:
 		RouteOption.TAG_GOLD:
-			_run_state.add_gold(option.value)
 			_hud.show_message("ПОЛУЧЕНО +%d ЗОЛОТА" % option.value)
 		RouteOption.TAG_TURN:
-			_pending_route_turns += option.value
-			_hud.show_message("СЛЕДУЮЩИЙ ЭТАЖ: +%d ХОД" % option.value)
+			_hud.show_message("СЛЕДУЮЩИЙ ЭТАЖ: +%d ХОДА" % option.value)
 		RouteOption.TAG_UPGRADE:
-			var upgraded := false
-			for card_index in _run_state.deck.size():
-				var card_id := _run_state.deck[card_index]
-				var upgraded_id := RewardTable.upgraded_card_id(card_id)
-				if upgraded_id == &"":
-					continue
-				_run_state.deck[card_index] = upgraded_id
-				upgraded = true
-				_mutations.recompute_from_ids(_run_state.deck)
-				_hud.show_message("КАРТА УЛУЧШЕНА")
-				break
-			if not upgraded:
-				_run_state.add_gold(30)
-				_hud.show_message("ВСЕ КАРТЫ УЖЕ УЛУЧШЕНЫ - +30 ЗОЛОТА")
+			if _run_state.pending_route_upgrades > 0:
+				_hud.show_message("ВЫБЕРИ КАРТУ ДЛЯ УЛУЧШЕНИЯ")
+			else:
+				_hud.show_message("ВСЕ КАРТЫ УЖЕ УЛУЧШЕНЫ - ЗОЛОТО В КАЗНЕ")
 		RouteOption.TAG_CASCADE:
-			_pending_route_cascade += option.value
-			_hud.show_message("КАСКАД СО 2-ГО ШАГА ДАЁТ +%d ЗАРЯД" % option.value)
+			_hud.show_message("СЛЕДУЮЩИЙ ЭТАЖ: +%d БЕСПЛАТНЫЙ РЫЧАГ" % option.value)
 	_fx.show_banner("ПРОПУСК: %s" % option.tag_title, Color(0.66, 0.96, 0.7, 1.0))
 	_refresh_all_hud()
+
+
+func _upgrade_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if _run_state == null:
+		return entries
+	var order: Array[StringName] = []
+	var counts: Dictionary = {}
+	for card_id in _run_state.deck:
+		if not counts.has(card_id):
+			order.append(card_id)
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	for card_id in order:
+		var upgraded_id := RewardTable.upgraded_card_id(card_id)
+		if upgraded_id == &"":
+			continue
+		var from_card := CardCatalog.get_card(card_id)
+		var to_card := CardCatalog.get_card(upgraded_id)
+		if from_card == null or to_card == null:
+			continue
+		entries.append({
+			"card_id": card_id,
+			"color": from_card.color,
+			"from_name": from_card.display_name,
+			"to_name": to_card.display_name,
+			"count": int(counts.get(card_id, 1)),
+			"description": to_card.description,
+		})
+	return entries
+
+
+func _open_upgrade_picker() -> void:
+	if _upgrade_screen == null or _run_state == null:
+		return
+	if _run_state.pending_route_upgrades <= 0:
+		return
+	var entries := _upgrade_entries()
+	if entries.is_empty():
+		var fallback := _run_state.pending_route_upgrades * 30
+		_run_state.add_gold(fallback)
+		_run_state.pending_route_upgrades = 0
+		_hud.show_message("ВСЕ КАРТЫ УЖЕ УЛУЧШЕНЫ - +%d ЗОЛОТА" % fallback)
+		_refresh_all_hud()
+		_save_active_run()
+		return
+	_modal_open = true
+	_clear_selection()
+	_upgrade_screen.show_choices(entries, _run_state.pending_route_upgrades)
+	_update_input_state()
+
+
+func _on_upgrade_card_chosen(card_id: StringName) -> void:
+	if _run_state == null or _run_state.pending_route_upgrades <= 0:
+		return
+	var upgraded_id := RewardTable.upgraded_card_id(card_id)
+	if upgraded_id == &"":
+		return
+	var replaced := _run_state.replace_card(card_id, upgraded_id)
+	if not replaced:
+		return
+	_run_state.pending_route_upgrades -= 1
+	_mutations.recompute_from_ids(_run_state.deck)
+	_refresh_all_hud()
+	_sfx.play_card_pick()
+	_save_active_run()
+	if _run_state.pending_route_upgrades > 0:
+		var entries := _upgrade_entries()
+		if not entries.is_empty():
+			_upgrade_screen.show_choices(entries, _run_state.pending_route_upgrades)
+			return
+		var fallback := _run_state.pending_route_upgrades * 30
+		_run_state.add_gold(fallback)
+		_run_state.pending_route_upgrades = 0
+		_hud.show_message("ВСЕ КАРТЫ УЖЕ УЛУЧШЕНЫ - +%d ЗОЛОТА" % fallback)
+		_refresh_all_hud()
+		_save_active_run()
+	_upgrade_screen.hide_screen()
+	_modal_open = false
+	_update_input_state()
 
 
 func _on_run_ended(result: RunResult) -> void:
@@ -1018,6 +1093,8 @@ func _on_run_ended(result: RunResult) -> void:
 	_event_screen.hide_screen()
 	if _route_screen != null:
 		_route_screen.hide_screen()
+	if _upgrade_screen != null:
+		_upgrade_screen.hide_screen()
 	_tutorial_screen.hide_screen()
 	_workshop_screen.hide_screen()
 	if _new_run_screen != null:
@@ -1817,7 +1894,7 @@ func _on_rotate_gravity_requested() -> void:
 	_reset_turn_combo()
 	var before_snapshot := _capture_undo_snapshot()
 	var before_direction := _gravity.current_dir
-	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
+	var free_rotation := state.free_rotations_remaining > 0
 	if not _gravity.rotate_gravity(0, free_rotation):
 		return
 	if free_rotation:
@@ -2904,7 +2981,9 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 		"icon_color": icon_color,
 		"price": price,
 		"foil": offer.rarity == RewardOffer.Rarity.RARE,
-		"can_buy": _run_state.gold >= price,
+		"can_buy": _run_state.gold >= price and not (
+			offer.type == RewardOffer.Type.CARD and _run_state.is_deck_full()
+		),
 	}
 
 
@@ -2920,7 +2999,10 @@ func _build_deck_summary_text() -> String:
 	for piece_type in GridManager.PIECE_TYPES:
 		if counts.has(piece_type):
 			parts.append("%s %d" % [RewardScreen._color_name(piece_type), int(counts[piece_type])])
-	return "ТВОЯ КОЛОДА: " + ", ".join(parts)
+	var summary := "ТВОЯ КОЛОДА: " + ", ".join(parts)
+	if _run_state.is_deck_full():
+		summary += " / КОЛОДА ПОЛНА (%d): НОВЫЕ КАРТЫ НЕДОСТУПНЫ" % RunState.MAX_DECK_SIZE
+	return summary
 
 
 func _on_shop_buy_requested(offer_index: int) -> void:
@@ -3147,6 +3229,8 @@ func _close_all_modals_silent() -> void:
 		_shop_screen.hide_screen()
 	if _route_screen != null:
 		_route_screen.hide_screen()
+	if _upgrade_screen != null:
+		_upgrade_screen.hide_screen()
 	if _event_screen != null:
 		_event_screen.hide_screen()
 	if _tutorial_screen != null:
@@ -3224,8 +3308,8 @@ func _sync_lever_enabled() -> void:
 	if can_pull and _gravity != null:
 		var state: RunState = _run_manager.get_run_state()
 		var free_rotations := 0
-		if state != null and RelicEffects.has_free_rotation(state):
-			free_rotations = state.free_rotations_remaining
+		if state != null:
+			free_rotations = maxi(state.free_rotations_remaining, 0)
 		can_pull = _lever_uses_left > 0 and (_gravity.charges > 0 or free_rotations > 0)
 	_gravity_lever.call("set_enabled", can_pull)
 
@@ -3322,7 +3406,7 @@ func _refresh_gravity_hud() -> void:
 	if state == null:
 		return
 	_sync_gravity_from_state()
-	var free_rotations := state.free_rotations_remaining if RelicEffects.has_free_rotation(state) else 0
+	var free_rotations := maxi(state.free_rotations_remaining, 0)
 	_hud.update_gravity(
 		_gravity.current_dir,
 		_gravity.charges,

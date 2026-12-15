@@ -18,6 +18,12 @@ enum EffectType {
 	EXTRA_TURN,
 }
 
+enum Condition {
+	ALWAYS,
+	CASCADE,
+	GROUP_FOUR,
+}
+
 @export var id: StringName
 @export var display_name: String = ""
 @export var description: String = ""
@@ -26,3 +32,4 @@ enum EffectType {
 @export var effect_value: int = 0
 @export var color: int = -1
 @export var icon: String = ""
+@export var condition: Condition = Condition.ALWAYS

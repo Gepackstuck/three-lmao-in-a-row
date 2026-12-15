@@ -205,6 +205,7 @@ func advance_through_route(option: RouteOption) -> FloorData:
 		return null
 	var step := 1
 	if option.kind == RouteOption.Kind.SKIP:
+		_apply_skip_tag(option)
 		step = 2
 	var forced_type := -1
 	match option.kind:
@@ -215,6 +216,28 @@ func advance_through_route(option: RouteOption) -> FloorData:
 		RouteOption.Kind.BOSS:
 			forced_type = int(FloorData.FloorType.BOSS)
 	return _advance_floor_internal(step, forced_type)
+
+
+func _apply_skip_tag(option: RouteOption) -> void:
+	if _run_state == null or option == null:
+		return
+	match option.tag_id:
+		RouteOption.TAG_GOLD:
+			_run_state.add_gold(option.value)
+		RouteOption.TAG_TURN:
+			_run_state.pending_route_turns += maxi(option.value, 1)
+		RouteOption.TAG_UPGRADE:
+			var has_upgradeable := false
+			for card_id in _run_state.deck:
+				if RewardTable.upgraded_card_id(card_id) != &"":
+					has_upgradeable = true
+					break
+			if has_upgradeable:
+				_run_state.pending_route_upgrades += maxi(option.value, 1)
+			else:
+				_run_state.add_gold(30 + 5 * maxi(option.skipped_floor, 1))
+		RouteOption.TAG_CASCADE:
+			_run_state.pending_route_free_levers += maxi(option.value, 1)
 
 
 func _advance_floor_internal(step: int, forced_floor_type: int) -> FloorData:

@@ -214,13 +214,15 @@ func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_zero() -> voi
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores, [110])
+	assert_equal(scores, [55])
+	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE), 2)
+	assert_equal(scores, [55, 110])
 	manager.banned_color = GridManager.PieceType.YELLOW
 	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
 	assert_equal(preview["score"], 0)
 	assert_true(bool(preview["banned"]))
 	var logs := manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores.size(), 1)
+	assert_equal(scores.size(), 2)
 	var score_log := _find_log(logs, "score_calculated")
 	assert_true(bool(score_log["banned"]))
 	assert_equal(score_log["score"], 0)

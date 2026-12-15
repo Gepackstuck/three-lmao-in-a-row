@@ -56,10 +56,11 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 		}
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
-	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state)
-	total_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type)
-	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state)
-	total_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type)
+	var group_size := match_group.cells.size()
+	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state, 1)
+	total_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type, group_size)
+	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state, 1)
+	total_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type, group_size)
 	var card_ids: Array[StringName] = []
 	var cards: Array[Dictionary] = []
 	for card in activations:
@@ -114,11 +115,12 @@ func resolve_match_group(
 		return log
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
-	var relic_chips := RelicEffects.flat_chips_bonus(_run_state)
-	relic_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type)
+	var group_size := match_group.cells.size()
+	var relic_chips := RelicEffects.flat_chips_bonus(_run_state, cascade_step)
+	relic_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type, group_size)
 	var base_chips := base_chips_for(match_group) + relic_chips
-	var base_mult := 1 + RelicEffects.global_mult_bonus(_run_state)
-	base_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type)
+	var base_mult := 1 + RelicEffects.global_mult_bonus(_run_state, cascade_step)
+	base_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type, group_size)
 	var total_chips := base_chips
 	var total_mult := base_mult
 	for card in activations:

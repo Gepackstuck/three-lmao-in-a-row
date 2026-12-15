@@ -3,6 +3,7 @@ extends RefCounted
 
 const DEFAULT_MAX_HP := 30
 const DEFAULT_GRAVITY_CHARGES := 3
+const MAX_DECK_SIZE := 12
 
 var run_seed: int = 0
 var floor_number: int = 1
@@ -29,6 +30,9 @@ var cascade_score_bonus: int = 0
 var cascade_charge_perk: int = 0
 var free_shop_rerolls_per_shop: int = 0
 var endless: bool = false
+var pending_route_turns: int = 0
+var pending_route_free_levers: int = 0
+var pending_route_upgrades: int = 0
 
 
 func add_gold(amount: int) -> void:
@@ -73,10 +77,14 @@ func is_dead() -> bool:
 
 
 func add_card(card_id: StringName) -> bool:
-	if card_id == &"":
+	if card_id == &"" or is_deck_full():
 		return false
 	deck.append(card_id)
 	return true
+
+
+func is_deck_full() -> bool:
+	return deck.size() >= MAX_DECK_SIZE
 
 
 func replace_card(from_id: StringName, to_id: StringName) -> bool:
@@ -184,6 +192,9 @@ func to_dict() -> Dictionary:
 		"cascade_charge_perk": cascade_charge_perk,
 		"free_shop_rerolls_per_shop": free_shop_rerolls_per_shop,
 		"endless": endless,
+		"pending_route_turns": pending_route_turns,
+		"pending_route_free_levers": pending_route_free_levers,
+		"pending_route_upgrades": pending_route_upgrades,
 	}
 
 
@@ -214,6 +225,9 @@ func restore_from_dict(data: Dictionary) -> void:
 	cascade_charge_perk = restored.cascade_charge_perk
 	free_shop_rerolls_per_shop = restored.free_shop_rerolls_per_shop
 	endless = restored.endless
+	pending_route_turns = restored.pending_route_turns
+	pending_route_free_levers = restored.pending_route_free_levers
+	pending_route_upgrades = restored.pending_route_upgrades
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -251,6 +265,9 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.cascade_charge_perk = maxi(int(data.get("cascade_charge_perk", 0)), 0)
 	state.free_shop_rerolls_per_shop = maxi(int(data.get("free_shop_rerolls_per_shop", 0)), 0)
 	state.endless = bool(data.get("endless", false))
+	state.pending_route_turns = maxi(int(data.get("pending_route_turns", 0)), 0)
+	state.pending_route_free_levers = maxi(int(data.get("pending_route_free_levers", 0)), 0)
+	state.pending_route_upgrades = maxi(int(data.get("pending_route_upgrades", 0)), 0)
 	return state
 
 

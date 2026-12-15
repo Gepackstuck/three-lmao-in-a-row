@@ -126,39 +126,83 @@ static func cascade_charge_bonus(run_state: RunState) -> int:
 	)
 
 
-static func global_mult_bonus(run_state: RunState) -> int:
+static func global_mult_bonus(run_state: RunState, cascade_step: int = 1) -> int:
 	if run_state == null:
 		return 0
-	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.GLOBAL_MULT_BONUS), 0)
+	var total := 0
+	for relic_id in run_state.relic_ids:
+		var relic := get_relic(relic_id)
+		if relic == null or relic.effect_type != RelicResource.EffectType.GLOBAL_MULT_BONUS:
+			continue
+		if not condition_met(relic, cascade_step, 3):
+			continue
+		total += relic.effect_value
+	return maxi(total, 0)
+
+
+static func condition_met(relic: RelicResource, cascade_step: int, group_size: int) -> bool:
+	if relic == null:
+		return false
+	match relic.condition:
+		RelicResource.Condition.CASCADE:
+			return cascade_step >= 2
+		RelicResource.Condition.GROUP_FOUR:
+			return group_size >= 4
+	return true
 
 
 static func color_effect_total(
 	run_state: RunState,
 	effect_type: RelicResource.EffectType,
-	color: int
+	color: int,
+	cascade_step: int = 1,
+	group_size: int = 3
 ) -> int:
 	if run_state == null:
 		return 0
 	var total := 0
 	for relic_id in run_state.relic_ids:
 		var relic := get_relic(relic_id)
-		if relic != null and relic.effect_type == effect_type and relic.color == color:
-			total += relic.effect_value
+		if relic == null or relic.effect_type != effect_type or relic.color != color:
+			continue
+		if not condition_met(relic, cascade_step, group_size):
+			continue
+		total += relic.effect_value
 	return maxi(total, 0)
 
 
-static func color_mult_bonus(run_state: RunState, color: int) -> int:
-	return color_effect_total(run_state, RelicResource.EffectType.COLOR_MULT_BONUS, color)
+static func color_mult_bonus(run_state: RunState, color: int, group_size: int = 3) -> int:
+	return color_effect_total(
+		run_state,
+		RelicResource.EffectType.COLOR_MULT_BONUS,
+		color,
+		1,
+		group_size
+	)
 
 
-static func color_chips_bonus(run_state: RunState, color: int) -> int:
-	return color_effect_total(run_state, RelicResource.EffectType.COLOR_CHIPS_BONUS, color)
+static func color_chips_bonus(run_state: RunState, color: int, group_size: int = 3) -> int:
+	return color_effect_total(
+		run_state,
+		RelicResource.EffectType.COLOR_CHIPS_BONUS,
+		color,
+		1,
+		group_size
+	)
 
 
-static func flat_chips_bonus(run_state: RunState) -> int:
+static func flat_chips_bonus(run_state: RunState, cascade_step: int = 1) -> int:
 	if run_state == null:
 		return 0
-	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.FLAT_CHIPS_BONUS), 0)
+	var total := 0
+	for relic_id in run_state.relic_ids:
+		var relic := get_relic(relic_id)
+		if relic == null or relic.effect_type != RelicResource.EffectType.FLAT_CHIPS_BONUS:
+			continue
+		if not condition_met(relic, cascade_step, 3):
+			continue
+		total += relic.effect_value
+	return maxi(total, 0)
 
 
 static func shop_discount_multiplier(run_state: RunState) -> float:

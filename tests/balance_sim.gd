@@ -120,8 +120,6 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 	}
 	manager.start_run(seed_value, loadout)
 	var reward_table := RewardTable.new()
-	var pending_turns := 0
-	var pending_cascade := 0
 	while manager.get_run_state() != null:
 		if manager.get_phase() == RunManagerScript.RunPhase.RUN_OVER:
 			break
@@ -129,15 +127,16 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 		var data: FloorData = manager.get_current_floor()
 		if state == null or data == null:
 			break
-		_play_floor(manager, reward_table, state, data, pending_turns, pending_cascade)
-		pending_turns = 0
-		pending_cascade = 0
+		_play_floor(manager, reward_table, state, data)
 		if manager.get_run_state() == null:
 			break
 		if manager.get_phase() != RunManagerScript.RunPhase.REWARD_PICK:
 			break
 		var cleared_floor := data.floor_number
-		state.add_gold(RelicEffects.boosted_gold(state, 10 + cleared_floor * 2))
+		state.add_gold(RelicEffects.boosted_gold(
+			state,
+			FloorGenerator.clear_gold_base(cleared_floor, data.floor_type)
+		))
 		var reward_index := _choose_reward_index(reward_table, state, data)
 		if reward_index >= 0:
 			manager.choose_reward(reward_index)
@@ -149,25 +148,6 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 		if chosen.kind == RouteOption.Kind.SKIP:
 			_skip_counts += 1
 			_tag_counts[str(chosen.tag_id)] = int(_tag_counts.get(str(chosen.tag_id), 0)) + 1
-			match chosen.tag_id:
-				RouteOption.TAG_GOLD:
-					state.add_gold(chosen.value)
-				RouteOption.TAG_TURN:
-					pending_turns += chosen.value
-				RouteOption.TAG_UPGRADE:
-					var upgraded := false
-					for card_index in state.deck.size():
-						var card_id := state.deck[card_index]
-						var upgraded_id := RewardTable.upgraded_card_id(card_id)
-						if upgraded_id == &"":
-							continue
-						state.deck[card_index] = upgraded_id
-						upgraded = true
-						break
-					if not upgraded:
-						state.add_gold(30)
-				RouteOption.TAG_CASCADE:
-					pending_cascade += chosen.value
 		manager.advance_through_route(chosen)
 	var result: RunResult = manager.get_last_result()
 	var outcome := {"victory": false, "floors": 0, "score": 0}
@@ -185,10 +165,13 @@ func _play_floor(
 	manager,
 	reward_table: RewardTable,
 	state: RunState,
-	data: FloorData,
-	pending_turns: int = 0,
-	pending_cascade: int = 0
+	data: FloorData
 ) -> void:
+	_consume_pending_route_upgrades(state)
+	var pending_turns := state.pending_route_turns
+	state.pending_route_turns = 0
+	var pending_free_levers := state.pending_route_free_levers
+	state.pending_route_free_levers = 0
 	var grid: GridManager = data.create_grid()
 	var event_rng := EventRNG.new(state.run_seed, data.floor_number)
 	var logic := MatchThreeLogic.new(event_rng.get_rng())
@@ -232,9 +215,8 @@ func _play_floor(
 				cascade_bonus += maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.BLOCK_LEVER:
 				lever_blocked = true
-	var has_free := RelicEffects.has_free_rotation(state) or floor_free
-	lever_max = 1 + (1 if has_free else 0)
-	cascade_bonus += pending_cascade
+	var has_free := RelicEffects.has_free_rotation(state) or floor_free or pending_free_levers > 0
+	lever_max = 1 + (1 if (RelicEffects.has_free_rotation(state) or floor_free) else 0) + pending_free_levers
 	var lever_uses_left := 0 if lever_blocked else lever_max
 	if has_free:
 		free_rotations = maxi(RelicEffects.free_rotations_per_floor(state), lever_max)
@@ -297,6 +279,34 @@ func _play_floor(
 			manager.grant_extra_turns(2)
 		else:
 			manager.apply_damage(9999)
+
+
+func _consume_pending_route_upgrades(state: RunState) -> void:
+	var remaining := state.pending_route_upgrades
+	state.pending_route_upgrades = 0
+	while remaining > 0:
+		remaining -= 1
+		var best_index := -1
+		var best_gain := 0.0
+		for card_index in state.deck.size():
+			var card_id := state.deck[card_index]
+			var upgraded_id := RewardTable.upgraded_card_id(card_id)
+			if upgraded_id == &"":
+				continue
+			var before := _deck_strength(state)
+			var probe := RunState.from_dict(state.to_dict())
+			probe.deck[card_index] = upgraded_id
+			var gain := _deck_strength(probe) - before
+			if gain > best_gain:
+				best_gain = gain
+				best_index = card_index
+		if best_index < 0:
+			state.add_gold(30 * (remaining + 1))
+			break
+		var chosen_id := state.deck[best_index]
+		var chosen_upgrade := RewardTable.upgraded_card_id(chosen_id)
+		if not state.replace_card(chosen_id, chosen_upgrade):
+			break
 
 
 func _apply_start_frozen(grid: GridManager, count: int, rng: RandomNumberGenerator) -> void:
@@ -377,7 +387,7 @@ func _use_lever(
 	event_rng: EventRNG,
 	cascade_bonus: int = 0
 ) -> bool:
-	var free_rotation := RelicEffects.has_free_rotation(state) and state.free_rotations_remaining > 0
+	var free_rotation := state.free_rotations_remaining > 0
 	if not gravity.rotate_gravity(0, free_rotation):
 		return false
 	if free_rotation:
