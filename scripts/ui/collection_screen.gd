@@ -21,8 +21,9 @@ func _ready() -> void:
 	root.add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(1060.0, 620.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 20))
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 16))
 	center.add_child(panel)
+	UiStyle.attach_viewport_fit(panel, 14.0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	panel.add_child(box)
@@ -97,7 +98,7 @@ func _rebuild() -> void:
 			header_color
 		))
 		var grid := GridContainer.new()
-		grid.columns = 2
+		grid.columns = 5
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 6)
@@ -111,7 +112,7 @@ func _rebuild() -> void:
 	if not rainbow_cards.is_empty():
 		_content.add_child(UiStyle.make_label("РАДУЖНЫЕ КАРТЫ", 20, UiStyle.COLOR_WHITE))
 		var rainbow_grid := GridContainer.new()
-		rainbow_grid.columns = 2
+		rainbow_grid.columns = 5
 		rainbow_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rainbow_grid.add_theme_constant_override("h_separation", 8)
 		rainbow_grid.add_theme_constant_override("v_separation", 6)
@@ -120,7 +121,7 @@ func _rebuild() -> void:
 			rainbow_grid.add_child(_build_card_tile(card))
 	_content.add_child(UiStyle.make_label("РЕЛИКВИИ", 20, UiStyle.COLOR_CYAN))
 	var relic_grid := GridContainer.new()
-	relic_grid.columns = 2
+	relic_grid.columns = 5
 	relic_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	relic_grid.add_theme_constant_override("h_separation", 8)
 	relic_grid.add_theme_constant_override("v_separation", 6)
@@ -138,43 +139,15 @@ func _build_card_tile(card: CardResource) -> PanelContainer:
 		accent = PieceVisual.color_for(card.color).lightened(0.24)
 	if not seen:
 		accent = accent.lerp(Color(0.4, 0.37, 0.56, 1.0), 0.55)
-	var tile := PanelContainer.new()
-	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 8))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	tile.add_child(row)
-	var icon := CardIcon.new().setup(card.color, 30.0)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var tile := CardView.new().setup({
+		"compact": true, "expand": true, "hover": false,
+		"card_id": card.id, "title": card.display_name,
+		"accent": accent, "icon_color": card.color, "tier": card.tier,
+		"description": card.description + "\n\n" + ("ВЫБОР: %d / ЗАБЕГОВ: %d / ПОБЕД: %d" % [int(stats.get("choices", 0)), usage, int(stats.get("wins", 0))] if seen else "НЕ ВСТРЕЧАЛАСЬ"),
+		"badges": Hud._card_badges(card),
+	})
 	if not seen:
-		icon.modulate = Color(0.7, 0.68, 0.85, 0.85)
-	row.add_child(icon)
-	var info := VBoxContainer.new()
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 0)
-	row.add_child(info)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 6)
-	info.add_child(name_row)
-	var name_label := UiStyle.make_label(card.display_name.to_upper(), 15, accent)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_row.add_child(name_label)
-	var status_text := "ВЫБОР: %d / ЗАБЕГОВ: %d / ПОБЕД: %d" % [
-		int(stats.get("choices", 0)),
-		usage,
-		int(stats.get("wins", 0)),
-	] if seen else "НЕ ВСТРЕЧАЛАСЬ"
-	var status_label := UiStyle.make_label(status_text, 11, UiStyle.COLOR_MUTED)
-	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_row.add_child(status_label)
-	var badges := Hud._card_badges(card)
-	if not badges.is_empty():
-		info.add_child(UiStyle.make_label(badges, 11, UiStyle.COLOR_CYAN))
-	var description := UiStyle.make_label(card.description, 12, UiStyle.COLOR_WHITE)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not seen:
-		description.add_theme_color_override("font_color", UiStyle.COLOR_MUTED)
-	info.add_child(description)
+		tile.modulate = Color(0.65, 0.65, 0.7, 1.0)
 	return tile
 
 
@@ -202,10 +175,11 @@ func _build_relic_tile(relic: RelicResource) -> PanelContainer:
 		int(stats.get("wins", 0)),
 	] if seen else "НЕ ВСТРЕЧАЛАСЬ"
 	name_row.add_child(UiStyle.make_label(status_text, 11, UiStyle.COLOR_MUTED))
-	var description := UiStyle.make_label(relic.description, 12, UiStyle.COLOR_WHITE)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not seen:
-		description.add_theme_color_override("font_color", UiStyle.COLOR_MUTED)
+	var description := ColorText.make_label(
+		relic.description,
+		12,
+		UiStyle.COLOR_WHITE if seen else UiStyle.COLOR_MUTED
+	)
 	info.add_child(description)
 	return tile
 

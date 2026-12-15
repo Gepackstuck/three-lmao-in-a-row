@@ -85,6 +85,7 @@ var best_ascension_cleared: int = -1
 var max_deck_size: int = 0
 var max_relic_count: int = 0
 var deck_progress: Dictionary = {}
+var deck_best_scores: Dictionary = {}
 var unlocked_titles: Array[String] = []
 var equipped_title: String = ""
 var owned_cosmetics: Dictionary = {}
@@ -142,6 +143,7 @@ func reset_meta() -> void:
 	max_deck_size = 0
 	max_relic_count = 0
 	deck_progress = {}
+	deck_best_scores = {}
 	unlocked_titles = []
 	equipped_title = ""
 	owned_cosmetics = _default_owned_cosmetics()
@@ -304,6 +306,11 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 		total_floors_cleared += maxi(result.floors_cleared, 0)
 		total_gold += maxi(result.final_gold, 0)
 		best_run_score = maxi(best_run_score, score_value)
+		var score_deck_key := String(result_deck_id)
+		deck_best_scores[score_deck_key] = maxi(
+			int(deck_best_scores.get(score_deck_key, 0)),
+			score_value
+		)
 		result.is_new_best_score = score_value > previous_best and score_value > 0
 	var deck_list := _string_array(result.final_state.get("deck", []))
 	var relic_list := _string_array(result.final_state.get("relic_ids", []))
@@ -603,6 +610,20 @@ func deck_cleared_level(deck_id: StringName) -> int:
 	return int(deck_progress.get(String(deck_id), -1))
 
 
+func deck_best_score(deck_id: StringName) -> int:
+	return int(deck_best_scores.get(String(deck_id), 0))
+
+
+func default_stake_for_deck(deck_id: StringName) -> int:
+	var cleared := deck_cleared_level(deck_id)
+	var max_unlocked := unlocked_stake_level(deck_id)
+	if max_unlocked < 0:
+		return 0
+	if cleared < 0:
+		return 0
+	return clampi(cleared + 1, 0, max_unlocked)
+
+
 func is_deck_unlocked(deck_id: StringName) -> bool:
 	var decks := RunSetupCatalog.all_decks()
 	var index := RunSetupCatalog.deck_index(deck_id)
@@ -734,9 +755,9 @@ func get_achievements() -> Array[Dictionary]:
 		{
 			"id": &"big_deck",
 			"name": "БОЛЬШАЯ КОЛОДА",
-			"description": "Собрать 8 карт в колоде за забег.",
+			"description": "Собрать %d карт в колоде за забег." % RunState.MAX_DECK_SIZE,
 			"unlocked": max_deck_size >= 8,
-			"progress": "%d / 8" % mini(max_deck_size, 8),
+			"progress": "%d / %d" % [mini(max_deck_size, RunState.MAX_DECK_SIZE), RunState.MAX_DECK_SIZE],
 		},
 		{
 			"id": &"relics_4",
@@ -888,6 +909,7 @@ func _default_dict() -> Dictionary:
 		"max_deck_size": 0,
 		"max_relic_count": 0,
 		"deck_progress": {},
+		"deck_best_scores": {},
 		"unlocked_titles": [],
 		"equipped_title": "",
 		"owned_cosmetics": _default_owned_cosmetics(),
@@ -943,6 +965,7 @@ func _to_dict() -> Dictionary:
 		"max_deck_size": max_deck_size,
 		"max_relic_count": max_relic_count,
 		"deck_progress": deck_progress.duplicate(true),
+		"deck_best_scores": deck_best_scores.duplicate(true),
 		"unlocked_titles": unlocked_titles.duplicate(),
 		"equipped_title": equipped_title,
 		"owned_cosmetics": owned_cosmetics.duplicate(true),
@@ -1032,6 +1055,15 @@ func _apply_dict(data: Dictionary) -> void:
 			if deck_key.is_empty():
 				continue
 			deck_progress[deck_key] = clampi(int(deck_progress_data[key]), -1, ASCENSION_MAX)
+	deck_best_scores = {}
+	var deck_best_value: Variant = data.get("deck_best_scores", {})
+	if deck_best_value is Dictionary:
+		var deck_best_data: Dictionary = deck_best_value
+		for key in deck_best_data.keys():
+			var best_key := str(key)
+			if best_key.is_empty():
+				continue
+			deck_best_scores[best_key] = maxi(int(deck_best_data[key]), 0)
 	unlocked_titles = []
 	var titles_value: Variant = data.get("unlocked_titles", [])
 	if titles_value is Array:

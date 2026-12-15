@@ -1,0 +1,91 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 20 runs per deck/stake, policy=normal agent=greedy seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |    5    2  40.0%      8.80         12     10434
+BASE             A7    |    5    2  40.0%      9.40         12     23188
+RED              A0    |    5    4  80.0%     11.80         12     18328
+RED              A7    |    5    0   0.0%      3.60          7      4098
+ICE              A0    |    5    3  60.0%     11.60         12     16242
+ICE              A7    |    5    1  20.0%      7.00         12     11948
+GROWTH           A0    |    5    3  60.0%     10.40         12     18211
+GROWTH           A7    |    5    1  20.0%      8.80         12     15086
+YELLOW           A0    |    5    5 100.0%     12.00         12     18330
+YELLOW           A7    |    5    3  60.0%      9.20         12     17399
+PURPLE           A0    |    5    3  60.0%     10.60         12     15482
+PURPLE           A7    |    5    1  20.0%      6.20         12     10534
+ORANGE           A0    |    5    4  80.0%     11.20         12     17728
+ORANGE           A7    |    5    3  60.0%      8.40         12     19362
+GAMBLER          A0    |    5    3  60.0%     10.60         12     15013
+GAMBLER          A7    |    5    0   0.0%      4.20          9      8946
+MECHANIC         A0    |    5    4  80.0%     11.00         12     15316
+MECHANIC         A7    |    5    0   0.0%      3.40          9      5708
+COLLECTOR        A0    |    5    4  80.0%     11.00         12     18923
+COLLECTOR        A7    |    5    1  20.0%      5.20         12      9119
+
+DEATHS BY FLOOR: { 8: 8, 6: 2, 9: 2, 4: 8, 10: 7, 12: 5, 5: 4, 3: 2, 1: 2, 11: 4, 7: 3, 2: 6 }
+TOP SCORES: [46700, 35540, 32814, 30303, 27411, 27285, 26590, 26467]
+DILEMMAS: { "МАСТЕР РЫЧАГА": 43, "ЦВЕТОВОЙ КОНТРАКТ": 33, "НАЛОГОВЫЙ ИНСПЕКТОР": 44, "ТЁМНАЯ СДЕЛКА": 28, "КОНТРАБАНДИСТ": 27, "ПОЛЕВАЯ МАСТЕРСКАЯ": 49 }
+BOSS DEATHS: { "stone_judge/min_group_four": 4, "color_buyer/ban_color": 2, "clockmaker/turn_tax": 6, "snow_queen/freeze_cells": 2, "ice_director/freeze_row": 2, "iron_warden/block_lever": 1, "carnival_king/gravity_shift": 3, "ash_mage/charge_drain": 1 }
+GOLD: avg_final=63.2 avg_spent=69.7 avg_shop_purchases=1.95 avg_dilemma_spent=31.4
+
+TOP PICKS
+  upgrade_card             18
+  stone_heart              11
+  charge_core              10
+  red_harvest              10
+  free_lever               10
+  gilded_pocket            10
+  green_spore              10
+  red_orb                  9
+  haggler                  8
+  gold_magnet              8
+  red_ember                8
+  red_mirror               7
+  RELIC purple_lens        5
+  RELIC stone_heart        5
+  RELIC haggler            4
+  RELIC red_pulse          3
+  RELIC gold_magnet        3
+  RELIC charge_core        3
+  RELIC blue_heart         3
+  RELIC gilded_pocket      3
+
+CARD WIN RATES (owned at end)
+  red_orb                   67  38.8%
+  blue_ice                  49  36.7%
+  blue_glacier              35  51.4%
+  green_growth              34  29.4%
+  red_laser                 32  59.4%
+  green_forest              30  63.3%
+  yellow_coin               21  57.1%
+  purple_vortex             19  47.4%
+  orange_barrel             11  72.7%
+  red_ember                 11  72.7%
+  red_mirror                11  45.5%
+  red_harvest               10  60.0%
+  glass_cannon              10  40.0%
+  purple_battery            10  40.0%
+  green_spore               10  70.0%
+  rainbow_bridge             8  87.5%
+  yellow_bolt                8  87.5%
+  orange_ram                 7  71.4%
+  purple_maelstrom           7  57.1%
+  blue_storm                 7  57.1%
+RELIC WIN RATES (owned at end)
+  orange_spark               5  60.0%
+  prism_cell                 5  40.0%
+  red_lens                   5  80.0%
+  lucky_coin                 5  80.0%
+  second_wind                5  60.0%
+  overtime                   5  40.0%
+  purple_lens                6  66.7%
+  yellow_glow                6  50.0%
+  red_pulse                  6  50.0%
+  green_garden               7  42.9%
+  blue_heart                 7  71.4%
+  echo_cascade               8  75.0%
+  gold_magnet                8  87.5%
+  iron_ingot                 8  75.0%
+  haggler                    9  77.8%
+  blast_core                 9 100.0%

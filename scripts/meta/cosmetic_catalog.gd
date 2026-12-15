@@ -192,12 +192,12 @@ static func palette_colors(item_id: String) -> Dictionary:
 				GridManager.PieceType.ORANGE: Color(1.0, 0.42, 0.18, 1.0),
 			}
 	return {
-		GridManager.PieceType.RED: Color(1.0, 0.16, 0.26, 1.0),
-		GridManager.PieceType.BLUE: Color(0.1, 0.52, 1.0, 1.0),
-		GridManager.PieceType.GREEN: Color(0.16, 0.92, 0.38, 1.0),
-		GridManager.PieceType.YELLOW: Color(1.0, 0.8, 0.14, 1.0),
-		GridManager.PieceType.PURPLE: Color(0.62, 0.26, 1.0, 1.0),
-		GridManager.PieceType.ORANGE: Color(1.0, 0.42, 0.08, 1.0),
+		GridManager.PieceType.RED: Color("db3450"),
+		GridManager.PieceType.BLUE: Color("309bdc"),
+		GridManager.PieceType.GREEN: Color("26bf89"),
+		GridManager.PieceType.YELLOW: Color("efc454"),
+		GridManager.PieceType.PURPLE: Color("ac68de"),
+		GridManager.PieceType.ORANGE: Color("ef9140"),
 	}
 
 
@@ -222,9 +222,9 @@ static func board_colors(item_id: String) -> Dictionary:
 				"tile_b": Color(0.15, 0.115, 0.05, 1.0),
 			}
 	return {
-		"underlay": Color(0.3, 0.11, 0.58, 1.0),
-		"tile_a": Color(0.055, 0.045, 0.13, 1.0),
-		"tile_b": Color(0.088, 0.068, 0.195, 1.0),
+		"underlay": Color("18303c"),
+		"tile_a": Color("132630"),
+		"tile_b": Color("1a303a"),
 	}
 
 

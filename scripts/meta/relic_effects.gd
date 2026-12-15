@@ -110,9 +110,10 @@ static func is_color_doubled(run_state: RunState, color: int) -> bool:
 		return false
 	for relic_id in run_state.relic_ids:
 		var relic := get_relic(relic_id)
-		if relic == null:
+		if relic == null or relic.effect_type != RelicResource.EffectType.DOUBLE_CARD_COLOR:
 			continue
-		if relic.effect_type == RelicResource.EffectType.DOUBLE_CARD_COLOR and relic.effect_value == color:
+		var doubled_color := relic.color if relic.color >= 0 else relic.effect_value
+		if doubled_color == color:
 			return true
 	return false
 
@@ -221,7 +222,12 @@ static func shop_discount_multiplier(run_state: RunState) -> float:
 static func extra_turns_per_floor(run_state: RunState) -> int:
 	if run_state == null:
 		return 0
-	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.EXTRA_TURN), 0)
+	var bonus := maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.EXTRA_TURN), 0)
+	if bonus <= 0:
+		return 0
+	if run_state.floor_number % 2 == 0:
+		return 0
+	return bonus
 
 
 static func gold_cell_bonus(run_state: RunState) -> int:

@@ -1,0 +1,111 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 10 runs per deck/stake, policy=normal agent=random seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   10    0   0.0%      3.80         10      3641
+BASE             A2    |   10    0   0.0%      2.60          5      1970
+BASE             A4    |   10    0   0.0%      4.60          9      5292
+BASE             A7    |   10    0   0.0%      1.70          4      1515
+RED              A0    |   10    1  10.0%      4.50         12      5543
+RED              A2    |   10    0   0.0%      3.50          7      3838
+RED              A4    |   10    0   0.0%      4.10          7      4348
+RED              A7    |   10    0   0.0%      1.10          4      1057
+ICE              A0    |   10    1  10.0%      3.80         12      3588
+ICE              A2    |   10    1  10.0%      4.10         12      5376
+ICE              A4    |   10    0   0.0%      2.40          5      2136
+ICE              A7    |   10    0   0.0%      1.40          4      1325
+GROWTH           A0    |   10    1  10.0%      5.70         12      6478
+GROWTH           A2    |   10    0   0.0%      6.20          9      6894
+GROWTH           A4    |   10    0   0.0%      3.00          7      2973
+GROWTH           A7    |   10    0   0.0%      2.40          8      2794
+YELLOW           A0    |   10    0   0.0%      2.70          5      2185
+YELLOW           A2    |   10    0   0.0%      2.70          6      2301
+YELLOW           A4    |   10    0   0.0%      2.90          9      3390
+YELLOW           A7    |   10    0   0.0%      1.00          4      1106
+PURPLE           A0    |   10    0   0.0%      3.40          8      2872
+PURPLE           A2    |   10    0   0.0%      4.50         10      4951
+PURPLE           A4    |   10    0   0.0%      1.90          5      1466
+PURPLE           A7    |   10    0   0.0%      1.50          5      1479
+ORANGE           A0    |   10    2  20.0%      6.60         12      8959
+ORANGE           A2    |   10    0   0.0%      4.70          9      6360
+ORANGE           A4    |   10    1  10.0%      5.70         12      7701
+ORANGE           A7    |   10    0   0.0%      2.00          5      2414
+GAMBLER          A0    |   10    1  10.0%      2.70         12      2718
+GAMBLER          A2    |   10    0   0.0%      3.40          8      3788
+GAMBLER          A4    |   10    0   0.0%      2.10          9      2606
+GAMBLER          A7    |   10    0   0.0%      0.70          3       939
+MECHANIC         A0    |   10    1  10.0%      6.00         12      6868
+MECHANIC         A2    |   10    0   0.0%      3.20          7      2394
+MECHANIC         A4    |   10    0   0.0%      2.50          5      2344
+MECHANIC         A7    |   10    0   0.0%      1.40          5      1287
+COLLECTOR        A0    |   10    2  20.0%      6.40         12      9606
+COLLECTOR        A2    |   10    0   0.0%      3.60          7      3710
+COLLECTOR        A4    |   10    0   0.0%      4.00          9      5248
+COLLECTOR        A7    |   10    0   0.0%      1.70          7      2128
+
+DEATHS BY FLOOR: { 4: 90, 11: 4, 2: 74, 3: 38, 8: 16, 6: 37, 5: 28, 9: 10, 10: 11, 1: 59, 7: 20, 12: 2 }
+TOP SCORES: [28861, 25819, 23770, 22848, 22323, 22090, 21027, 20804]
+DILEMMAS: { "ПОЛЕВАЯ МАСТЕРСКАЯ": 79, "МАСТЕР РЫЧАГА": 81, "ЦВЕТОВОЙ КОНТРАКТ": 70, "КОНТРАБАНДИСТ": 51, "НАЛОГОВЫЙ ИНСПЕКТОР": 67, "ТЁМНАЯ СДЕЛКА": 10 }
+BOSS DEATHS: { "ice_director/freeze_row": 11, "stone_judge/min_group_four": 18, "clockmaker/turn_tax": 12, "iron_warden/block_lever": 16, "color_buyer/ban_color": 16, "ash_mage/charge_drain": 9, "snow_queen/freeze_cells": 11, "carnival_king/gravity_shift": 15 }
+GOLD: avg_final=23.4 avg_spent=18.1 avg_shop_purchases=0.51 avg_dilemma_spent=9.2
+
+TOP PICKS
+  red_orb                  14
+  lucky_coin               12
+  glass_cannon             11
+  charge_core              11
+  stone_heart              11
+  free_lever               10
+  cursed_jackpot           10
+  upgrade_card             10
+  green_garden             9
+  red_laser                9
+  green_growth             9
+  rainbow_weave            9
+  RELIC free_lever         6
+  RELIC stone_heart        6
+  RELIC lucky_coin         6
+  RELIC blue_heart         5
+  RELIC yellow_glow        5
+  RELIC gold_magnet        4
+  RELIC blast_core         4
+  RELIC purple_lens        4
+
+CARD WIN RATES (owned at end)
+  red_orb                  351   1.7%
+  blue_ice                 228   1.8%
+  green_growth             179   2.8%
+  yellow_coin               83   1.2%
+  purple_vortex             81   1.2%
+  green_forest              75   8.0%
+  blue_glacier              63   7.9%
+  purple_battery            43   0.0%
+  orange_barrel             43   7.0%
+  yellow_spark              42   2.4%
+  orange_ram                40   7.5%
+  red_laser                 38   7.9%
+  red_frenzy                16   0.0%
+  gilded_vein               14  14.3%
+  purple_maelstrom          14   0.0%
+  glass_cannon              14   7.1%
+  cursed_jackpot            13  15.4%
+  green_bloom               12   8.3%
+  red_harvest               11   9.1%
+  red_ember                 11   0.0%
+RELIC WIN RATES (owned at end)
+  echo_cascade               5  20.0%
+  orange_spark               6  16.7%
+  gilded_pocket              6   0.0%
+  prism_cell                 7   0.0%
+  purple_lens                7  14.3%
+  yellow_glow                7  28.6%
+  gold_magnet                7  14.3%
+  blast_core                 8  25.0%
+  blue_heart                 8  25.0%
+  red_pulse                  8   0.0%
+  haggler                    8   0.0%
+  iron_ingot                 8  12.5%
+  overtime                   8  25.0%
+  green_garden               9   0.0%
+  free_lever                10  30.0%
+  charge_core               11  27.3%

@@ -1,0 +1,62 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+FLOOR 1 NORMAL target=200 turns=5 mods=[&"goal_yellow_30"] boss=/ gold=15 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism"]
+  played: score=43613 turns=1 gold=15
+  clear_gold=+7 gold=22
+  dilemma: none
+  route=NORMAL -> 2 tag= options=["NORMAL:2:", "SKIP:3:tag_cascade"]
+FLOOR 2 NORMAL target=270 turns=5 mods=[&"goal_yellow_30"] boss=/ gold=22 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism"]
+  played: score=60770 turns=1 gold=22
+  clear_gold=+8 gold=30
+  dilemma: gold_delta=7 gold=37 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism"]
+  route=NORMAL -> 3 tag= options=["NORMAL:3:", "ELITE:3:"]
+FLOOR 3 NORMAL target=360 turns=6 mods=[&"goal_blue_30", &"gravity_starts_right"] boss=/ gold=37 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism"]
+  played: score=62031 turns=1 gold=40
+  clear_gold=+9 gold=49
+  dilemma: none
+  route=BOSS -> 4 tag= options=["BOSS:4:"]
+FLOOR 4 BOSS target=530 turns=5 mods=[&"curse_turn"] boss=ice_director/freeze_row gold=49 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism"]
+  played: score=25220 turns=1 gold=49
+  clear_gold=+10 gold=59
+  reward=haggler (RELIC) options=["gold_magnet", "haggler", "green_garden"]
+  shop: spent=30 gold=29 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist"]
+  route=NORMAL -> 5 tag= options=["NORMAL:5:", "ELITE:5:", "SKIP:6:tag_upgrade"]
+FLOOR 5 NORMAL target=580 turns=7 mods=[&"curse_frozen_start", &"small_board"] boss=/ gold=29 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist"]
+  played: score=20050 turns=1 gold=29
+  clear_gold=+11 gold=40
+  dilemma: none
+  route=NORMAL -> 6 tag= options=["NORMAL:6:", "ELITE:6:", "SKIP:7:tag_turn"]
+FLOOR 6 NORMAL target=820 turns=7 mods=[&"free_rotation", &"gravity_starts_up"] boss=/ gold=40 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist"]
+  played: score=823 turns=6 gold=40
+  clear_gold=+12 gold=52
+  dilemma: gold_delta=-40 gold=12 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet"]
+  route=NORMAL -> 7 tag= options=["NORMAL:7:", "ELITE:7:"]
+FLOOR 7 NORMAL target=1030 turns=8 mods=[&"immovable_blue", &"cascade_charge"] boss=/ gold=12 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet"]
+  played: score=233724 turns=2 gold=12
+  clear_gold=+16 gold=28
+  dilemma: none
+  route=BOSS -> 8 tag= options=["BOSS:8:"]
+FLOOR 8 BOSS target=1380 turns=9 mods=[&"goal_yellow_30"] boss=ice_director/freeze_row gold=28 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet"]
+  played: score=25583 turns=3 gold=31
+  clear_gold=+17 gold=48
+  reward=gold_rush (RELIC) options=["green_garden", "orange_spark", "gold_rush"]
+  shop: spent=36 gold=12 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell"]
+  route=NORMAL -> 9 tag= options=["NORMAL:9:", "ELITE:9:", "SKIP:10:tag_cascade"]
+FLOOR 9 NORMAL target=1530 turns=10 mods=[&"block_lever", &"immovable_blue"] boss=/ gold=12 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell"]
+  played: score=39930 turns=1 gold=12
+  clear_gold=+18 gold=30
+  dilemma: none
+  route=NORMAL -> 10 tag= options=["NORMAL:10:", "ELITE:10:", "SKIP:11:tag_turn"]
+FLOOR 10 NORMAL target=1820 turns=10 mods=[&"cascade_charge", &"gravity_starts_left"] boss=/ gold=30 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell"]
+  played: score=22274 turns=5 gold=36
+  clear_gold=+20 gold=56
+  dilemma: gold_delta=-56 gold=0 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell", &"gilded_pocket"]
+  route=NORMAL -> 11 tag= options=["NORMAL:11:", "ELITE:11:"]
+FLOOR 11 NORMAL target=2140 turns=12 mods=[&"goal_blue_30", &"blessing_turn"] boss=/ gold=0 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell", &"gilded_pocket"]
+  played: score=20628 turns=4 gold=8
+  clear_gold=+21 gold=29
+  dilemma: none
+  route=BOSS -> 12 tag= options=["BOSS:12:"]
+FLOOR 12 BOSS target=2290 turns=11 mods=[&"block_lever"] boss=stone_judge/min_group_four gold=29 deck=[&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"] relics=[&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet", &"gold_rush", &"stone_heart", &"prism_cell", &"gilded_pocket"]
+  played: score=22040 turns=1 gold=-1
+TRACE OUTCOME: { "victory": true, "floors": 12, "score": 576686, "gold": 29, "seed": 79472137, "deck": "base", "stake": 0, "policy": "normal", "agent": "greedy", "max_turn_score": 233524, "max_depth": 12, "cascade_cap_hits": 0, "best_turn": { "floor": 7, "turn": 2, "points": 233524, "target": 1030, "deck": [&"rainbow_bridge", &"red_frenzy", &"glass_edge", &"yellow_bolt", &"rainbow_bridge", &"red_frenzy"], "relics": [&"rainbow_prism", &"haggler", &"lucky_coin", &"echo_cascade", &"cell_alchemist", &"gold_magnet"] }, "final_deck": ["rainbow_bridge", "red_frenzy", "glass_edge", "yellow_bolt", "rainbow_bridge", "red_frenzy"], "final_relics": ["rainbow_prism", "haggler", "lucky_coin", "echo_cascade", "cell_alchemist", "gold_magnet", "gold_rush", "stone_heart", "prism_cell", "gilded_pocket"] }

@@ -66,6 +66,33 @@ static func find_matches(grid: GridManager) -> Array[MatchGroup]:
 	return matches
 
 
+static func has_match_at(grid: GridManager, start: Vector2i) -> bool:
+	if not grid.is_valid_position(start):
+		return false
+	var piece_type := grid.get_piece(start)
+	if piece_type == GridManager.EMPTY:
+		return false
+	var visited: Dictionary = {start: true}
+	var queue: Array[Vector2i] = [start]
+	var head := 0
+	var count := 0
+	while head < queue.size():
+		var cell := queue[head]
+		head += 1
+		count += 1
+		if count >= MIN_MATCH_LENGTH:
+			return true
+		for offset in NEIGHBOR_OFFSETS:
+			var neighbor := cell + offset
+			if not grid.is_valid_position(neighbor) or visited.has(neighbor):
+				continue
+			if grid.get_piece(neighbor) != piece_type:
+				continue
+			visited[neighbor] = true
+			queue.append(neighbor)
+	return false
+
+
 static func clear_matches(grid: GridManager, matches: Array[MatchGroup]) -> Array[Vector2i]:
 	var cleared: Array[Vector2i] = []
 	var seen: Dictionary = {}

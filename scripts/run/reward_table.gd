@@ -103,7 +103,127 @@ func generate_options(
 		rest = filtered
 	if offers.size() < REWARD_OPTION_COUNT:
 		push_error("Reward table produced only %d offers." % offers.size())
+	if floor_type == FloorData.FloorType.BOSS or floor_type == FloorData.FloorType.ELITE:
+		_apply_compound_variants(rng, offers, run_state)
 	return offers
+
+
+static func _apply_compound_variants(
+	rng: RandomNumberGenerator,
+	offers: Array[RewardOffer],
+	run_state: RunState
+) -> void:
+	if run_state == null:
+		return
+	for offer in offers:
+		if offer.type != RewardOffer.Type.UPGRADE or offer.id != RewardOffer.UPGRADE_CARD_ID:
+			continue
+		if offer.payload.has("remove_card") or run_state.deck.size() <= 1:
+			break
+		if rng.randf() > 0.72:
+			break
+		var from_id := StringName(str(offer.payload.get("from", "")))
+		var to_id := StringName(str(offer.payload.get("to", "")))
+		var remove_id := _pick_cleanup_card(run_state, from_id)
+		if remove_id == &"":
+			break
+		var to_card := CardCatalog.get_card(to_id)
+		var from_card := CardCatalog.get_card(from_id)
+		var remove_card := CardCatalog.get_card(remove_id)
+		if to_card == null or from_card == null or remove_card == null:
+			break
+		offer.payload["remove_card"] = String(remove_id)
+		offer.display_name = "Улучшение + чистка"
+		offer.description = "Улучшить %s до %s и убрать %s." % [
+			from_card.display_name,
+			to_card.display_name,
+			remove_card.display_name,
+		]
+		break
+	for offer in offers:
+		if offer.type != RewardOffer.Type.RELIC or offer.payload.has("curse"):
+			continue
+		if rng.randf() > 0.5:
+			continue
+		var curse_id := _pick_curse_id(rng, run_state)
+		if curse_id == &"":
+			continue
+		offer.payload["curse"] = String(curse_id)
+		offer.description += "
+
+ЦЕНА: следующий этаж - %s." % curse_description(curse_id)
+		break
+
+
+static func _pick_cleanup_card(run_state: RunState, keep_id: StringName) -> StringName:
+	var counts: Dictionary = {}
+	for card_id in run_state.deck:
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	for card_id in run_state.deck:
+		if card_id != keep_id and int(counts.get(card_id, 1)) >= 2:
+			return card_id
+	for index in range(run_state.deck.size() - 1, -1, -1):
+		var card_id := run_state.deck[index]
+		if card_id != keep_id:
+			return card_id
+	return &""
+
+
+static func _pick_curse_id(rng: RandomNumberGenerator, run_state: RunState) -> StringName:
+	if rng.randf() < 0.5:
+		return &"curse_turn"
+	var color_counts: Dictionary = {}
+	var colors: Array[int] = []
+	for card_id in run_state.deck:
+		var card := CardCatalog.get_card(card_id)
+		if card == null or card.color < 0:
+			continue
+		if not colors.has(card.color):
+			colors.append(card.color)
+		color_counts[card.color] = int(color_counts.get(card.color, 0)) + 1
+	if colors.is_empty():
+		return &"curse_turn"
+	var main_color: int = colors[0]
+	for color in colors:
+		if int(color_counts.get(color, 0)) > int(color_counts.get(main_color, 0)):
+			main_color = color
+	return StringName("bane_%s" % _curse_color_key(main_color))
+
+
+static func _curse_color_key(color: int) -> String:
+	match color:
+		GridManager.PieceType.RED:
+			return "red"
+		GridManager.PieceType.BLUE:
+			return "blue"
+		GridManager.PieceType.GREEN:
+			return "green"
+		GridManager.PieceType.YELLOW:
+			return "yellow"
+		GridManager.PieceType.PURPLE:
+			return "purple"
+		GridManager.PieceType.ORANGE:
+			return "orange"
+	return "red"
+
+
+static func curse_description(curse_id: StringName) -> String:
+	match curse_id:
+		&"curse_turn":
+			return "-1 ХОД НА СЛЕДУЮЩЕМ ЭТАЖЕ"
+		&"bane_red":
+			return "ЗАПРЕЩЕНЫ КРАСНЫЕ ФИШКИ"
+		&"bane_blue":
+			return "ЗАПРЕЩЕНЫ СИНИЕ ФИШКИ"
+		&"bane_green":
+			return "ЗАПРЕЩЕНЫ ЗЕЛЁНЫЕ ФИШКИ"
+		&"bane_yellow":
+			return "ЗАПРЕЩЕНЫ ЖЁЛТЫЕ ФИШКИ"
+		&"bane_purple":
+			return "ЗАПРЕЩЕНЫ ФИОЛЕТОВЫЕ ФИШКИ"
+		&"bane_orange":
+			return "ЗАПРЕЩЕНЫ ОРАНЖЕВЫЕ ФИШКИ"
+	return str(curse_id).to_upper()
 
 
 func generate_shop_options(
@@ -135,24 +255,40 @@ func generate_shop_options(
 	return offers
 
 
+static func card_sell_price(card_id: StringName, floor_number: int) -> int:
+	var card := CardCatalog.get_card(card_id)
+	if card == null:
+		return 1
+	var offer := RewardOffer.new()
+	offer.type = RewardOffer.Type.CARD
+	offer.id = card.id
+	offer.display_name = card.display_name
+	if card.tier == CardResource.TierValue.ENHANCED:
+		offer.rarity = RewardOffer.Rarity.UNCOMMON
+	elif card.tier == CardResource.TierValue.RARE:
+		offer.rarity = RewardOffer.Rarity.RARE
+	var base_price := offer_price(offer, floor_number)
+	return maxi(1, int(floor(float(base_price) * 0.5)))
+
+
 static func offer_price(offer: RewardOffer, floor_number: int) -> int:
 	if offer == null:
 		return 0
-	var base := 10 + floor_number * 2
+	var base := 8 + floor_number
 	match offer.type:
 		RewardOffer.Type.CARD:
 			if offer.rarity == RewardOffer.Rarity.UNCOMMON:
-				base += 8
+				base += 5
 			elif offer.rarity == RewardOffer.Rarity.RARE:
-				base += 18
+				base += 12
 		RewardOffer.Type.RELIC:
-			base += 5
-			if offer.rarity == RewardOffer.Rarity.UNCOMMON:
-				base += 8
-			elif offer.rarity == RewardOffer.Rarity.RARE:
-				base += 18
-		RewardOffer.Type.UPGRADE:
 			base += 4
+			if offer.rarity == RewardOffer.Rarity.UNCOMMON:
+				base += 5
+			elif offer.rarity == RewardOffer.Rarity.RARE:
+				base += 12
+		RewardOffer.Type.UPGRADE:
+			base += 3
 		_:
 			base += 2
 	return base

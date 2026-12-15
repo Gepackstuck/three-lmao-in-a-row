@@ -1,0 +1,97 @@
+{
+  "total_runs": 400,
+  "by_stake": {
+    "0": {
+      "runs": 100,
+      "wins": 83,
+      "win_percent": 83.0,
+      "wilson_95_percent": [
+        74.45,
+        89.11
+      ],
+      "avg_floor": 11.21,
+      "avg_score": 18328
+    },
+    "2": {
+      "runs": 100,
+      "wins": 66,
+      "win_percent": 66.0,
+      "wilson_95_percent": [
+        56.28,
+        74.54
+      ],
+      "avg_floor": 10.98,
+      "avg_score": 20694
+    },
+    "4": {
+      "runs": 100,
+      "wins": 51,
+      "win_percent": 51.0,
+      "wilson_95_percent": [
+        41.35,
+        60.58
+      ],
+      "avg_floor": 9.55,
+      "avg_score": 19181
+    },
+    "7": {
+      "runs": 100,
+      "wins": 19,
+      "win_percent": 19.0,
+      "wilson_95_percent": [
+        12.51,
+        27.78
+      ],
+      "avg_floor": 6.36,
+      "avg_score": 13108
+    }
+  },
+  "by_deck": {
+    "orange": {
+      "0": {
+        "runs": 100,
+        "wins": 83,
+        "win_percent": 83.0,
+        "wilson_95_percent": [
+          74.45,
+          89.11
+        ],
+        "avg_floor": 11.21,
+        "avg_score": 18328
+      },
+      "2": {
+        "runs": 100,
+        "wins": 66,
+        "win_percent": 66.0,
+        "wilson_95_percent": [
+          56.28,
+          74.54
+        ],
+        "avg_floor": 10.98,
+        "avg_score": 20694
+      },
+      "4": {
+        "runs": 100,
+        "wins": 51,
+        "win_percent": 51.0,
+        "wilson_95_percent": [
+          41.35,
+          60.58
+        ],
+        "avg_floor": 9.55,
+        "avg_score": 19181
+      },
+      "7": {
+        "runs": 100,
+        "wins": 19,
+        "win_percent": 19.0,
+        "wilson_95_percent": [
+          12.51,
+          27.78
+        ],
+        "avg_floor": 6.36,
+        "avg_score": 13108
+      }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "source_sha256": "aef65a928535395f00915595e52925f316737c7f55752e2503a03a9e07a54787",
+  "rare_builder_sha256": "472b5c8d59b2257bf9e32b10c3060af787a259af24cef9eb4e528013c32b073e",
+  "seed_offset": 10000,
+  "suite": "rare_builder",
+  "jobs": [
+    {
+      "name": "rare-builder-0",
+      "group": "normal/rare_builder",
+      "options": [
+        "--runs=20",
+        "--stakes=0,7",
+        "--shards=4",
+        "--shard=0"
+      ],
+      "expected": 100,
+      "script": "res://tests/balance_rare_builder.gd"
+    },
+    {
+      "name": "rare-builder-1",
+      "group": "normal/rare_builder",
+      "options": [
+        "--runs=20",
+        "--stakes=0,7",
+        "--shards=4",
+        "--shard=1"
+      ],
+      "expected": 100,
+      "script": "res://tests/balance_rare_builder.gd"
+    },
+    {
+      "name": "rare-builder-2",
+      "group": "normal/rare_builder",
+      "options": [
+        "--runs=20",
+        "--stakes=0,7",
+        "--shards=4",
+        "--shard=2"
+      ],
+      "expected": 100,
+      "script": "res://tests/balance_rare_builder.gd"
+    },
+    {
+      "name": "rare-builder-3",
+      "group": "normal/rare_builder",
+      "options": [
+        "--runs=20",
+        "--stakes=0,7",
+        "--shards=4",
+        "--shard=3"
+      ],
+      "expected": 100,
+      "script": "res://tests/balance_rare_builder.gd"
+    }
+  ],
+  "note": "Forced builds are injected at start; their success does not estimate natural build availability."
+}

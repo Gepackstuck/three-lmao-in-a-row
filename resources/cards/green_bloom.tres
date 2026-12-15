@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"green_bloom"
 display_name = "Зелёный взрыв"
-description = "Группа 4+ зелёных: +15 силы и добавляет 3 новые фишки. С жёлтой картой в колоде: ещё +15 силы."
+description = "Группа 4+ зелёных: +25 силы. С жёлтой картой в колоде: ещё +15 силы."
 color = 2
 tier = 1
-effect_type = &"spawn_pieces"
-effect_value = 3
-chips_bonus = 15
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 25
 mult_bonus = 0
 scale_chips = 0
 scale_mult = 0

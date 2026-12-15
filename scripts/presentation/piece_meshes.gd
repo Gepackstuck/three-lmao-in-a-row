@@ -1,261 +1,82 @@
 extends RefCounted
 
+static var source_geometry_only := false
+const MODEL_NAMES := ["ruby_crown","sapphire_cushion","emerald_trillion","golden_seal","amethyst_kite","amber_ring"]
 
+static func set_source_export(enabled: bool) -> void:
+	source_geometry_only = enabled
+
+static func _model_for(type_value: int) -> Node3D:
+	if source_geometry_only or type_value < 0 or type_value >= MODEL_NAMES.size(): return null
+	var path := "res://assets/models/%s.glb" % MODEL_NAMES[type_value]
+	if not ResourceLoader.exists(path): return null
+	var scene: PackedScene = load(path)
+	return scene.instantiate()
+
+## Six deliberately different silhouettes in a shared jewellery/arcade language.
 static func mesh_for(type_value: int) -> Mesh:
+	var model := _model_for(type_value)
+	if model != null:
+		var crown: MeshInstance3D = model.find_child("EnamelCrown",true,false)
+		var mesh := crown.mesh
+		model.free()
+		return mesh
 	match type_value:
 		GridManager.PieceType.RED:
-			return _make_red_orb()
+			return ModelGeometry.token(ModelGeometry.polygon(12,.38,0,PI/12), [Vector2(0,-.3),Vector2(.4,-.3),Vector2(1,-.08),Vector2(1,.02),Vector2(.7,.23),Vector2(0,.23)])
 		GridManager.PieceType.BLUE:
-			return _make_rounded_cube(0.33, 0.11, 9)
+			return ModelGeometry.rounded_box(Vector3(.66,.48,.66),.12,6)
 		GridManager.PieceType.GREEN:
-			return _make_green_spire()
+			return ModelGeometry.token(ModelGeometry.polygon(3,.46,.13,-PI*.5), [Vector2(0,-.29),Vector2(.72,-.29),Vector2(1,-.12),Vector2(1,.03),Vector2(.72,.24),Vector2(0,.24)])
 		GridManager.PieceType.YELLOW:
-			return _make_yellow_token()
+			return ModelGeometry.token(ModelGeometry.polygon(6,.38,.07,PI/6),[Vector2(0,-.22),Vector2(.82,-.22),Vector2(1,-.13),Vector2(1,.13),Vector2(.82,.22),Vector2(0,.22)])
 		GridManager.PieceType.PURPLE:
-			return _make_crystal_cluster()
+			var contour := PackedVector2Array([Vector2(0,-.45),Vector2(.26,-.13),Vector2(.3,0),Vector2(.26,.13),Vector2(0,.45),Vector2(-.26,.13),Vector2(-.3,0),Vector2(-.26,-.13)])
+			return ModelGeometry.token(contour,[Vector2(0,-.28),Vector2(1,-.06),Vector2(1,.02),Vector2(.48,.25),Vector2(0,.25)])
 		GridManager.PieceType.ORANGE:
-			return _make_twisted_torus()
+			var ring := TorusMesh.new()
+			ring.inner_radius=.14;ring.outer_radius=.39;ring.rings=48;ring.ring_segments=20
+			return ring
 	return null
 
-
-static func _make_red_orb() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body := SphereMesh.new()
-	body.radius = 0.33
-	body.height = 0.66
-	body.radial_segments = 28
-	body.rings = 14
-	tool.append_from(body, 0, Transform3D(Basis.IDENTITY, Vector3.ZERO))
-	var bump := SphereMesh.new()
-	bump.radius = 0.105
-	bump.height = 0.21
-	bump.radial_segments = 14
-	bump.rings = 7
-	tool.append_from(
-		bump,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(-0.21, 0.22, 0.04))
-	)
-	tool.append_from(
-		bump,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.21, 0.22, 0.04))
-	)
-	var crown := SphereMesh.new()
-	crown.radius = 0.09
-	crown.height = 0.18
-	crown.radial_segments = 12
-	crown.rings = 6
-	tool.append_from(
-		crown,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.31, 0.0))
-	)
-	return tool.commit()
-
-
-static func _make_rounded_cube(half_size: float, radius: float, subdivisions: int) -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var core := maxf(half_size - radius, 0.001)
-	var faces: Array[Dictionary] = [
-		{"normal": Vector3(1, 0, 0), "right": Vector3(0, 0, -1), "up": Vector3(0, 1, 0)},
-		{"normal": Vector3(-1, 0, 0), "right": Vector3(0, 0, 1), "up": Vector3(0, 1, 0)},
-		{"normal": Vector3(0, 1, 0), "right": Vector3(1, 0, 0), "up": Vector3(0, 0, -1)},
-		{"normal": Vector3(0, -1, 0), "right": Vector3(1, 0, 0), "up": Vector3(0, 0, 1)},
-		{"normal": Vector3(0, 0, 1), "right": Vector3(1, 0, 0), "up": Vector3(0, 1, 0)},
-		{"normal": Vector3(0, 0, -1), "right": Vector3(-1, 0, 0), "up": Vector3(0, 1, 0)},
-	]
-	var row := subdivisions + 1
-	var base_offset := 0
-	for face in faces:
-		var face_normal: Vector3 = face["normal"]
-		var face_right: Vector3 = face["right"]
-		var face_up: Vector3 = face["up"]
-		for j in row:
-			var v := float(j) / float(subdivisions) * 2.0 - 1.0
-			for i in row:
-				var u := float(i) / float(subdivisions) * 2.0 - 1.0
-				var point := face_normal * half_size + face_right * (u * half_size) + face_up * (v * half_size)
-				var clamped := Vector3(
-					clampf(point.x, -core, core),
-					clampf(point.y, -core, core),
-					clampf(point.z, -core, core)
-				)
-				var offset := point - clamped
-				var normal := offset.normalized()
-				tool.set_normal(normal)
-				tool.set_uv(Vector2((u + 1.0) * 0.5, (v + 1.0) * 0.5))
-				tool.add_vertex(clamped + normal * radius)
-		for j in subdivisions:
-			for i in subdivisions:
-				var index := base_offset + j * row + i
-				tool.add_index(index)
-				tool.add_index(index + row)
-				tool.add_index(index + 1)
-				tool.add_index(index + 1)
-				tool.add_index(index + row)
-				tool.add_index(index + row + 1)
-		base_offset += row * row
-	tool.generate_tangents()
-	return tool.commit()
-
-
-static func _make_green_spire() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var base := CylinderMesh.new()
-	base.top_radius = 0.2
-	base.bottom_radius = 0.42
-	base.height = 0.38
-	base.radial_segments = 4
-	base.rings = 1
-	tool.append_from(
-		base,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.16, 0.0))
-	)
-	var tip := CylinderMesh.new()
-	tip.top_radius = 0.0
-	tip.bottom_radius = 0.2
-	tip.height = 0.38
-	tip.radial_segments = 4
-	tip.rings = 1
-	tool.append_from(
-		tip,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.21, 0.0))
-	)
-	return tool.commit()
-
-
-static func _make_yellow_token() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var body := CylinderMesh.new()
-	body.top_radius = 0.31
-	body.bottom_radius = 0.31
-	body.height = 0.48
-	body.radial_segments = 6
-	body.rings = 2
-	tool.append_from(
-		body,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.04, 0.0))
-	)
-	var top_cap := CylinderMesh.new()
-	top_cap.top_radius = 0.25
-	top_cap.bottom_radius = 0.29
-	top_cap.height = 0.14
-	top_cap.radial_segments = 6
-	top_cap.rings = 1
-	tool.append_from(
-		top_cap,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.27, 0.0))
-	)
-	var bottom_cap := CylinderMesh.new()
-	bottom_cap.top_radius = 0.29
-	bottom_cap.bottom_radius = 0.24
-	bottom_cap.height = 0.12
-	bottom_cap.radial_segments = 6
-	bottom_cap.rings = 1
-	tool.append_from(
-		bottom_cap,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, -0.33, 0.0))
-	)
-	return tool.commit()
-
-
-static func _make_crystal_cluster() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var main := SphereMesh.new()
-	main.radius = 0.26
-	main.height = 0.8
-	main.radial_segments = 6
-	main.rings = 4
-	tool.append_from(
-		main,
-		0,
-		Transform3D(Basis.IDENTITY, Vector3(0.0, 0.02, 0.0))
-	)
-	var shard := SphereMesh.new()
-	shard.radius = 0.15
-	shard.height = 0.46
-	shard.radial_segments = 4
-	shard.rings = 2
-	tool.append_from(
-		shard,
-		0,
-		Transform3D(
-			Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(-28.0)),
-			Vector3(-0.22, -0.16, 0.08)
-		)
-	)
-	tool.append_from(
-		shard,
-		0,
-		Transform3D(
-			Basis(Vector3(0.0, 0.0, 1.0), deg_to_rad(32.0)),
-			Vector3(0.23, -0.19, -0.04)
-		)
-	)
-	return tool.commit()
-
-
-static func _make_twisted_torus() -> ArrayMesh:
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings := 36
-	var sides := 16
-	var center_radius := 0.265
-	var tube_radius := 0.108
-	var eps := 0.01
-	for ring_index in rings:
-		var theta := TAU * float(ring_index) / float(rings)
-		for side_index in sides:
-			var phi := TAU * float(side_index) / float(sides)
-			var point := _torus_point(theta, phi, center_radius, tube_radius)
-			var tangent_theta := _torus_point(theta + eps, phi, center_radius, tube_radius) \
-				- _torus_point(theta - eps, phi, center_radius, tube_radius)
-			var tangent_phi := _torus_point(theta, phi + eps, center_radius, tube_radius) \
-				- _torus_point(theta, phi - eps, center_radius, tube_radius)
-			var normal := tangent_phi.cross(tangent_theta).normalized()
-			tool.set_normal(normal)
-			tool.set_uv(Vector2(float(ring_index) / float(rings), float(side_index) / float(sides)))
-			tool.add_vertex(point)
-	for ring_index in rings:
-		var next_ring := (ring_index + 1) % rings
-		for side_index in sides:
-			var next_side := (side_index + 1) % sides
-			var a := ring_index * sides + side_index
-			var b := ring_index * sides + next_side
-			var c := next_ring * sides + side_index
-			var d := next_ring * sides + next_side
-			tool.add_index(a)
-			tool.add_index(c)
-			tool.add_index(b)
-			tool.add_index(b)
-			tool.add_index(c)
-			tool.add_index(d)
-	tool.generate_tangents()
-	return tool.commit()
-
-
-static func _torus_point(
-	theta: float,
-	phi: float,
-	center_radius: float,
-	tube_radius: float
-) -> Vector3:
-	var ripple := 1.0 + 0.14 * sin(theta * 7.0 + phi * 2.0)
-	var radius := tube_radius * ripple
-	var ring_radius := center_radius + radius * cos(phi)
-	return Vector3(
-		ring_radius * cos(theta),
-		radius * sin(phi),
-		ring_radius * sin(theta)
-	)
+static func add_details(root: Node3D, type_value: int) -> void:
+	var model := _model_for(type_value)
+	if model != null:
+		for part in model.find_children("*","MeshInstance3D",true,false):
+			if part.name != "EnamelCrown":
+				part.owner = null
+				part.reparent(root,false)
+		model.free()
+		return
+	var metal := ModelGeometry.material(Color("cfb58b"),.72,.24)
+	var dark := ModelGeometry.material(Color("21313d"),.55,.28)
+	var bezel: Mesh
+	match type_value:
+		GridManager.PieceType.BLUE:
+			bezel=ModelGeometry.rect_frame(Vector2(.66,.66),.12,.035,.035)
+		GridManager.PieceType.GREEN:
+			bezel=ModelGeometry.token(ModelGeometry.polygon(3,.46,.13,-PI*.5),[Vector2(.98,-.015),Vector2(1.02,-.015),Vector2(1.02,.015),Vector2(.98,.015)])
+		GridManager.PieceType.YELLOW:
+			bezel=ModelGeometry.token(ModelGeometry.polygon(6,.38,.07,PI/6),[Vector2(.98,-.015),Vector2(1.02,-.015),Vector2(1.02,.015),Vector2(.98,.015),Vector2(.98,-.015)])
+		GridManager.PieceType.PURPLE:
+			# A restrained dark metallic girdle separates the crown and pavilion.
+			bezel=ModelGeometry.token(PackedVector2Array([Vector2(0,-.45),Vector2(.3,0),Vector2(0,.45),Vector2(-.3,0)]),[Vector2(.96,-.01),Vector2(1.02,-.01),Vector2(1.02,.01),Vector2(.96,.01)])
+		_:
+			var ring:=TorusMesh.new()
+			ring.inner_radius=.345 if type_value!=GridManager.PieceType.ORANGE else .15
+			ring.outer_radius=.385 if type_value!=GridManager.PieceType.ORANGE else .18
+			ring.rings=48;ring.ring_segments=8
+			bezel=ring
+	var trim := ModelGeometry.part(root,"MetalGirdle",bezel,Vector3(0,-.075,0),metal)
+	if type_value==GridManager.PieceType.ORANGE:
+		trim.position.y=.12
+	if type_value==GridManager.PieceType.YELLOW:
+		var disk:=CylinderMesh.new()
+		disk.top_radius=.21;disk.bottom_radius=.21;disk.height=.015;disk.radial_segments=32
+		ModelGeometry.part(root,"RecessedMedallion",disk,Vector3(0,.224,0),dark)
+		var star:=PackedVector2Array()
+		for i in 10:
+			var angle:=TAU*float(i)/10.0
+			var r:=.135 if i%2==0 else .06
+			star.append(Vector2(cos(angle),sin(angle))*r)
+		ModelGeometry.part(root,"RaisedStarSeal",ModelGeometry.token(star,[Vector2(0,-.009),Vector2(1,-.009),Vector2(1,.009),Vector2(0,.009)]),Vector3(0,.239,0),metal)

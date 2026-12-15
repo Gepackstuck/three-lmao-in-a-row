@@ -1,0 +1,193 @@
+{
+  "source_sha256": "aef65a928535395f00915595e52925f316737c7f55752e2503a03a9e07a54787",
+  "seed_offset": 10000,
+  "jobs": [
+    {
+      "name": "matrix-0",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=0"
+      ],
+      "expected": 1040
+    },
+    {
+      "name": "matrix-1",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=1"
+      ],
+      "expected": 1040
+    },
+    {
+      "name": "matrix-2",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=2"
+      ],
+      "expected": 1040
+    },
+    {
+      "name": "matrix-3",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=3"
+      ],
+      "expected": 1040
+    },
+    {
+      "name": "matrix-4",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=4"
+      ],
+      "expected": 960
+    },
+    {
+      "name": "matrix-5",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=5"
+      ],
+      "expected": 960
+    },
+    {
+      "name": "matrix-6",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=6"
+      ],
+      "expected": 960
+    },
+    {
+      "name": "matrix-7",
+      "group": "normal/greedy",
+      "options": [
+        "--runs=100",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=7"
+      ],
+      "expected": 960
+    },
+    {
+      "name": "elite",
+      "group": "elite/greedy",
+      "options": [
+        "--runs=10",
+        "--stakes=0,2,4,7",
+        "--policy=elite"
+      ],
+      "expected": 400
+    },
+    {
+      "name": "skip_gold_early",
+      "group": "skip_gold_early/greedy",
+      "options": [
+        "--runs=10",
+        "--stakes=0,2,4,7",
+        "--policy=skip_gold_early"
+      ],
+      "expected": 400
+    },
+    {
+      "name": "skip_upgrade_early",
+      "group": "skip_upgrade_early/greedy",
+      "options": [
+        "--runs=10",
+        "--stakes=0,2,4,7",
+        "--policy=skip_upgrade_early"
+      ],
+      "expected": 400
+    },
+    {
+      "name": "random",
+      "group": "normal/random",
+      "options": [
+        "--runs=10",
+        "--stakes=0,2,4,7",
+        "--agent=random"
+      ],
+      "expected": 400
+    },
+    {
+      "name": "largest",
+      "group": "normal/largest",
+      "options": [
+        "--runs=10",
+        "--stakes=0,2,4,7",
+        "--agent=largest"
+      ],
+      "expected": 400
+    },
+    {
+      "name": "bridge_demolition",
+      "group": "forced/bridge_demolition",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,red_laser,yellow_bolt,orange_meteor,glass_edge,demolition",
+        "--extra-relics=rainbow_prism,blast_core"
+      ],
+      "expected": 100
+    },
+    {
+      "name": "red_mono",
+      "group": "forced/red_mono",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=red_orb,red_frenzy,red_ember,red_mirror,red_harvest,red_laser",
+        "--extra-relics=red_lens"
+      ],
+      "expected": 100
+    },
+    {
+      "name": "glass_rainbow",
+      "group": "forced/glass_rainbow",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,glass_edge,glass_cannon,molten_core,rainbow_weave,fragile_genius",
+        "--extra-relics=rainbow_prism"
+      ],
+      "expected": 100
+    },
+    {
+      "name": "gold_bombs",
+      "group": "forced/gold_bombs",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=golden_touch,gilded_vein,gold_fever,demolition,bomb_shell,shatter_blast",
+        "--extra-relics=blast_core"
+      ],
+      "expected": 100
+    }
+  ],
+  "note": "Forced builds are injected at start; their success does not estimate natural build availability."
+}

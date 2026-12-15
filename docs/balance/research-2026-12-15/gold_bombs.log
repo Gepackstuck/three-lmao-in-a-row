@@ -1,0 +1,59 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 50 runs per deck/stake, policy=normal agent=greedy seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   50   44  88.0%     11.60         12     17983
+BASE             A7    |   50    8  16.0%      6.82         12     13062
+
+DEATHS BY FLOOR: { 4: 4, 8: 5, 12: 8, 10: 6, 2: 9, 5: 3, 9: 5, 3: 1, 6: 3, 11: 3, 1: 1 }
+TOP SCORES: [32513, 29417, 28285, 26693, 26033, 25497, 25430, 24856]
+DILEMMAS: { "НАЛОГОВЫЙ ИНСПЕКТОР": 51, "ТЁМНАЯ СДЕЛКА": 32, "МАСТЕР РЫЧАГА": 46, "ЦВЕТОВОЙ КОНТРАКТ": 56, "ПОЛЕВАЯ МАСТЕРСКАЯ": 47 }
+BOSS DEATHS: { "stone_judge/min_group_four": 5, "carnival_king/gravity_shift": 2, "color_buyer/ban_color": 1, "snow_queen/freeze_cells": 2, "clockmaker/turn_tax": 1, "iron_warden/block_lever": 3, "ash_mage/charge_drain": 2, "ice_director/freeze_row": 1 }
+GOLD: avg_final=119.4 avg_spent=105.5 avg_shop_purchases=4.25 avg_dilemma_spent=20.1
+
+TOP PICKS
+  echo_cascade             36
+  haggler                  36
+  blue_heart               31
+  iron_ingot               31
+  free_lever               30
+  green_garden             30
+  prism_cell               30
+  overtime                 28
+  orange_spark             28
+  lucky_coin               26
+  glass_cutter             25
+  charge_core              25
+  RELIC orange_spark       12
+  RELIC cell_alchemist     12
+  RELIC prism_cell         11
+  RELIC iron_ingot         11
+  RELIC echo_cascade       9
+  RELIC blue_heart         9
+  RELIC gold_rush          8
+  RELIC overtime           8
+
+CARD WIN RATES (owned at end)
+  golden_touch             100  52.0%
+  gilded_vein              100  52.0%
+  gold_fever               100  52.0%
+  demolition               100  52.0%
+  bomb_shell               100  52.0%
+  shatter_blast            100  52.0%
+RELIC WIN RATES (owned at end)
+  second_wind               16  56.2%
+  red_lens                  18  55.6%
+  gilded_pocket             20  80.0%
+  purple_lens               20  75.0%
+  gold_magnet               21  61.9%
+  rainbow_prism             22  68.2%
+  red_pulse                 22  63.6%
+  yellow_glow               25  64.0%
+  gold_rush                 25  56.0%
+  cell_alchemist            25  68.0%
+  glass_cutter              25  72.0%
+  charge_core               26  57.7%
+  stone_heart               27  66.7%
+  orange_spark              28  78.6%
+  lucky_coin                29  75.9%
+  overtime                  30  73.3%

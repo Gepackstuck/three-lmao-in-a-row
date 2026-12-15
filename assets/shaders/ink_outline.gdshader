@@ -10,9 +10,7 @@ float hash(vec3 p) {
 
 void vertex() {
 	vec3 scale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	vec3 spot = floor(VERTEX * scale * 12.0);
-	float wobble = 0.78 + hash(spot + floor(TIME * 6.0) * 0.31) * 0.5;
-	VERTEX += NORMAL * width * wobble / max(scale, vec3(0.001));
+	VERTEX += NORMAL * width / max(scale, vec3(0.001));
 }
 
 void fragment() {

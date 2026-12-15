@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"rainbow_weave"
 display_name = "Радужное плетение"
-description = "Группа 3+ любого цвета: +20 силы, +1 к множителю и 2 радужные клетки."
+description = "Группа 4+ любого цвета: +15 силы и 1 радужная клетка (+1 к множителю при матче)."
 color = -2
 tier = 1
 effect_type = &"spawn_rainbow_cells"
-effect_value = 2
-chips_bonus = 20
-mult_bonus = 1
+effect_value = 1
+chips_bonus = 15
+mult_bonus = 0
 icon = ""

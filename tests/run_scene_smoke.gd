@@ -33,6 +33,7 @@ func _run() -> void:
 	var death_screen: DeathScreen = main.get_node("DeathScreen")
 	var tutorial_screen: TutorialScreen = main.get_node("TutorialScreen")
 	var shop_screen: ShopScreen = main.get_node("ShopScreen")
+	var event_screen: EventScreen = main.get_node("EventScreen")
 	var main_menu: MainMenuScreen = main.get_node("MainMenuScreen")
 	var leaderboard_screen: LeaderboardScreen = main.get_node("LeaderboardScreen")
 	var progress_screen: ProgressScreen = main.get_node("ProgressScreen")
@@ -95,7 +96,7 @@ func _run() -> void:
 	_check(not tutorial_screen.is_open(), "tutorial closes")
 	_check(bool(meta.tutorial_seen), "tutorial seen flag is saved")
 	_check(grid.get_empty_cells().is_empty(), "initial floor grid is full")
-	_check(grid.width == 8 and grid.height == 8, "initial floor grid is 8x8")
+	_check(grid.width == GridManager.DEFAULT_SIZE.x and grid.height == GridManager.DEFAULT_SIZE.y, "initial floor grid matches default size")
 	_check(board_visual.get_piece_count() == grid.width * grid.height, "board visual matches grid pieces")
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), "initial grid has no matches")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), "initial grid is playable")
@@ -174,6 +175,14 @@ func _run() -> void:
 		_check(neighbor_piece.position.distance_to(neighbor_world) <= 0.03, "escape snaps neighbor piece back")
 
 	var frozen_cell := Vector2i(0, 0)
+	for y in grid.height:
+		for x in grid.width:
+			var candidate_cell := Vector2i(x, y)
+			if not grid.is_empty(candidate_cell) and not grid.has_special_cell(candidate_cell):
+				frozen_cell = candidate_cell
+				break
+		if not grid.is_empty(frozen_cell) and not grid.has_special_cell(frozen_cell):
+			break
 	grid.freeze_cell(frozen_cell, 2)
 	board_visual.refresh_status_markers()
 	_check(not grid.is_immovable(frozen_cell), "frost does not block movement")
@@ -218,8 +227,8 @@ func _run() -> void:
 		_check(grid.to_rows() != initial_rows, "successful swap changes the board")
 		_check(run_manager.get_turns_used() == 1, "successful swap consumes one turn")
 		_check(run_manager.get_floor_score() > 0, "successful swap adds score")
-		_check(hud._formula_label.text.contains("="), "score formula is shown after match")
-		_check(grid.to_rows().size() == 8 and main._run_state.deck.size() == 3, "deck does not grow automatically")
+		_check(hud._formula_label.text.begins_with("ЗА ХОД: +"), "full turn total is shown after match")
+		_check(grid.to_rows().size() == GridManager.DEFAULT_SIZE.y and main._run_state.deck.size() == 3, "deck does not grow automatically")
 		_check_board_stable(grid, board_visual, "after swap cascade")
 		main._request_undo()
 		await process_frame
@@ -227,7 +236,7 @@ func _run() -> void:
 		_check(grid.to_rows() == initial_rows, "undo restores the board")
 		_check(run_manager.get_turns_used() == 0, "undo restores turn counter")
 		_check(run_manager.get_floor_score() == 0, "undo restores score")
-		_check(board_visual.get_piece_count() == 64, "undo restores visuals")
+		_check(board_visual.get_piece_count() == GridManager.DEFAULT_SIZE.x * GridManager.DEFAULT_SIZE.y, "undo restores visuals")
 		_check(not main.is_resolving_animation(), "undo leaves board interactive")
 
 	var before_rotation := grid.to_rows()
@@ -264,52 +273,15 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
-	_check(reward_screen.visible, "reward screen opens after floor clear")
-	_check(_contains_label_text(reward_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "reward screen shows main deck color")
-	var viewport_size := main.get_viewport().get_visible_rect().size
-	_check(
-		reward_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
-		"reward panel fits inside the viewport"
-	)
-	if reward_screen.visible:
-		_check(reward_screen._options_row.get_child_count() == 3, "reward screen renders three cards")
-		var safe_count := 0
-		for offer in run_manager.get_current_floor().reward_options:
-			if offer.is_safe():
-				safe_count += 1
-		_check(safe_count == 0, "rewards are build choices without filler safe options")
-		var reward_card: Control = reward_screen._options_row.get_child(0)
-		_check(reward_card.has_node("Sheen"), "reward cards have mouse-reactive sheen overlay")
-		_check(reward_card.get_child_count() >= 2, "reward cards mount hover fx node")
-	if run_manager.get_run_state() != null:
-		run_manager.get_run_state().add_gold(100)
-	reward_screen.reward_chosen.emit(0)
-	await process_frame
-	await process_frame
-	_check(not reward_screen.visible, "reward screen closes after choice")
-	_check(shop_screen.visible, "shop opens after choosing reward")
-	_check(_contains_label_text(shop_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "shop screen shows main deck color")
-	_check(
-		shop_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
-		"shop panel fits inside the viewport"
-	)
-	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
-	var shop_card: Control = shop_screen._offers_row.get_child(0)
-	_check(shop_card.has_node("Sheen"), "shop cards have mouse-reactive sheen overlay")
-	var gold_before_buy: int = run_manager.get_run_state().gold
-	shop_screen.buy_requested.emit(0)
-	await process_frame
-	_check(run_manager.get_run_state().gold < gold_before_buy, "buying a shop offer spends gold")
-	_check(shop_screen._offers_row.get_child_count() == 2, "bought offer disappears from shop")
-	var deck_before_cleanup: int = run_manager.get_run_state().deck.size()
-	shop_screen.card_remove_requested.emit(run_manager.get_run_state().deck[0])
-	await process_frame
-	_check(run_manager.get_run_state().deck.size() == deck_before_cleanup - 1, "shop cleanup removes a card from deck")
-	shop_screen.continue_requested.emit()
-	await process_frame
-	await process_frame
+	_check(not reward_screen.visible, "normal floor does not open reward screen")
+	_check(not event_screen.visible, "floor 1 clears without a dilemma popup")
 	var route_screen: RouteScreen = main.get_node("RouteScreen")
-	_check(route_screen.visible, "route screen opens after shop")
+	_check(route_screen.visible, "route screen opens after normal floor")
+	_check(
+		_contains_label_text(route_screen._options_row, "-1 ХОД"),
+		"skip door exposes its speed penalty"
+	)
+	var viewport_size := main.get_viewport().get_visible_rect().size
 	_check(
 		route_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
 		"route panel fits inside the viewport"
@@ -323,7 +295,6 @@ func _run() -> void:
 		_contains_label_text(route_screen._options_row, "ВЗАМЕН"),
 		"skip door shows exact tag reward"
 	)
-	_check(not shop_screen.visible, "shop closes when choosing a door")
 	var route_options: Array[RouteOption] = run_manager.get_route_options()
 	_check(route_options.size() == 2, "run manager exposes route options")
 	_check(route_options.size() == 2 and route_options[0].preview_target > 0, "route doors preview target score")
@@ -346,6 +317,49 @@ func _run() -> void:
 		_check(floor_two_gravity.current_dir != floor_two_direction, "lever works again on the next floor")
 		_check(rotate_button.disabled, "floor 2 lever disables after its single pull")
 		_check_board_stable(main.get_grid(), board_visual, "after floor 2 rotation")
+
+	reward_screen.show_offers(
+		run_manager.get_current_floor().reward_options,
+		"ТЕСТ НАГРАДЫ",
+		run_manager.get_run_state().deck
+	)
+	await process_frame
+	_check(reward_screen.visible, "reward screen can be shown")
+	_check(_contains_label_text(reward_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "reward screen shows main deck color")
+	_check(
+		reward_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
+		"reward panel fits inside the viewport"
+	)
+	_check(reward_screen._options_row.get_child_count() == 3, "reward screen renders three cards")
+	var reward_card: Control = reward_screen._options_row.get_child(0)
+	_check(reward_card.has_node("Sheen"), "reward cards have mouse-reactive sheen overlay")
+	reward_screen.hide_screen()
+	run_manager.get_run_state().add_gold(100)
+	main._open_shop()
+	await process_frame
+	await process_frame
+	_check(shop_screen.visible, "shop screen can open")
+	_check(_contains_label_text(shop_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "shop screen shows main deck color")
+	_check(
+		shop_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
+		"shop panel fits inside the viewport"
+	)
+	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
+	var shop_card: Control = shop_screen._offers_row.get_child(0)
+	_check(shop_card.has_node("Sheen"), "shop cards have mouse-reactive sheen overlay")
+	var gold_before_buy: int = run_manager.get_run_state().gold
+	shop_screen.buy_requested.emit(0)
+	await process_frame
+	_check(run_manager.get_run_state().gold < gold_before_buy, "buying a shop offer spends gold")
+	_check(shop_screen._offers_row.get_child_count() == 2, "bought offer disappears from shop")
+	var deck_before_cleanup: int = run_manager.get_run_state().deck.size()
+	shop_screen.card_remove_requested.emit(run_manager.get_run_state().deck[0])
+	await process_frame
+	_check(run_manager.get_run_state().deck.size() == deck_before_cleanup - 1, "shop cleanup removes a card from deck")
+	shop_screen.hide_screen()
+	main._modal_open = false
+	main._update_input_state()
+	await process_frame
 
 	var upgrade_screen: UpgradePickScreen = main.get_node("UpgradePickScreen")
 	run_manager.get_run_state().pending_route_upgrades = 1
@@ -553,6 +567,10 @@ func _contains_label_text(node: Node, needle: String) -> bool:
 	if node is Label:
 		var label: Label = node
 		if label.text.contains(needle):
+			return true
+	if node is RichTextLabel:
+		var rich_label: RichTextLabel = node
+		if rich_label.text.contains(needle):
 			return true
 	for child in node.get_children():
 		if _contains_label_text(child, needle):

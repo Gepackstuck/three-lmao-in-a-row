@@ -60,7 +60,7 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 4. `board_size`: 8×8 или 7×7 при модификаторе `BOARD_SIZE`.
 5. `layout`: построчная генерация без готовых матчей (запрет третьего одинакового цвета в строке/столбце) + проверка `PuzzleStateValidator.has_valid_move(grid)`; при отсутствии хода — повтор с тем же потоком RNG. Это тот же метод, что использует рантайм в `is_soft_locked()`.
 6. `initial_gravity_direction`: из модификатора `START_GRAVITY_DIRECTION`, иначе `DOWN`.
-7. `target_score`: `round10((130 + (floor-1)*70 + (floor-1)^2*16) * type_multiplier)`, где `ELITE=1.12`, `BOSS=1.2`; `turn_limit = 4 + (floor_number - 1) / 2`; финальный этаж `FINAL_FLOOR = 12` — босс. Цветовые цели и табу (`goal_*`, `bane_*`) фильтруются по цветам карт в колоде игрока; «Красный лёд» доступен со 2-го этажа.
+7. `target_score`: `round10((200 + (floor-1)*46 + (floor-1)^2*11) * type_multiplier)`, где `ELITE=1.12`, `BOSS=1.15`; `turn_limit = 5 + (floor_number - 1) / 2`; финальный этаж `FINAL_FLOOR = 12` — босс. Цветовые цели и табу (`goal_*`, `bane_*`) фильтруются по цветам карт в колоде игрока, табу не выбирается на доминирующий цвет; «Красный лёд» доступен со 2-го этажа.
 8. `reward_options`: `RewardTable.generate_options(rng, floor_number, floor_type, run_state)` — 3 предложения, минимум одно безопасное (золото или HP).
 
 Порядок вызовов RNG фиксирован, поэтому одинаковые `seed_value` + `floor_number` + стартовое состояние дают идентичную раскладку, модификаторы, тип этажа и награды. Раскладка и модификаторы зависят только от seed и этажа; награды дополнительно фильтруются по текущему `RunState` (уже полученные реликвии не предлагаются, улучшение карты берётся из колоды).
@@ -75,8 +75,8 @@ Run State нигде не сохраняется на диск. `RunState.to_dic
 | `immovable_red` | Красный лёд | `IMMOVABLE_COLOR` | `color = RED` | стартовые красные фишки вморожены (`freeze_cell(..., 999)`), пока их не соберут |
 | `cascade_charge` | Зарядный каскад | `CASCADE_CHARGE_BONUS` | `+1` | каждый каскад глубиной 2+ даёт +1 заряд рычага |
 | `small_board` | Тесная сетка | `BOARD_SIZE` | `7` | поле 7×7 |
-| `goal_red_30` | Красная цель | `COLOR_COLLECTION_GOAL` | `30`, `RED` | собрать 30 красных фишек: +60 очков |
-| `goal_yellow_30` | Жёлтая цель | `COLOR_COLLECTION_GOAL` | `30`, `YELLOW` | собрать 30 жёлтых фишек: +60 очков |
+| `goal_red_30` | Красная цель | `COLOR_COLLECTION_GOAL` | `12`, `RED` | собрать 12 красных фишек: бонус 40 + 20·этаж |
+| `goal_yellow_30` | Жёлтая цель | `COLOR_COLLECTION_GOAL` | `12`, `YELLOW` | собрать 12 жёлтых фишек: бонус 40 + 20·этаж |
 | `gravity_starts_right` | Крен вправо | `START_GRAVITY_DIRECTION` | `RIGHT` | стол стартует повёрнутым на 90° по часовой |
 | `gravity_starts_up` | Крен вверх | `START_GRAVITY_DIRECTION` | `UP` | стол стартует перевёрнутым на 180° |
 | `gravity_starts_left` | Крен влево | `START_GRAVITY_DIRECTION` | `LEFT` | стол стартует повёрнутым на 90° против часовой |

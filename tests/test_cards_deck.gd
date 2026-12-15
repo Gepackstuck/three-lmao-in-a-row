@@ -62,18 +62,18 @@ func test_red_orb_adds_mult_and_scores_chips_times_mult() -> void:
 	var group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
 	var preview := manager.preview_match_group(group)
 	assert_equal(preview["chips"], 30)
-	assert_equal(preview["mult"], 3)
-	assert_equal(preview["score"], 90)
+	assert_equal(preview["mult"], 2)
+	assert_equal(preview["score"], 60)
 	var logs := manager.resolve_match_group(group)
 	assert_equal(state.deck, [&"red_orb"])
-	assert_equal(scores, [90])
+	assert_equal(scores, [60])
 	assert_true(_has_log(logs, "card_triggered"))
 	assert_true(_has_log(logs, "score_calculated"))
 	var score_log := _find_log(logs, "score_calculated")
 	assert_equal(score_log["base_chips"], 30)
 	assert_equal(score_log["chips"], 30)
-	assert_equal(score_log["mult"], 3)
-	assert_equal(score_log["score"], 90)
+	assert_equal(score_log["mult"], 2)
+	assert_equal(score_log["score"], 60)
 
 
 func test_red_lens_doubles_red_card_activation() -> void:
@@ -83,7 +83,35 @@ func test_red_lens_doubles_red_card_activation() -> void:
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	manager.resolve_match_group(_line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores, [150])
+	assert_equal(scores, [90])
+
+
+func test_red_lens_doubles_only_first_red_card_and_purple_lens_works() -> void:
+	var state := RunState.new()
+	state.deck = [&"red_orb", &"red_mirror"]
+	state.add_relic(&"red_lens")
+	var scores: Array[int] = []
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
+	var group := _group(GridManager.PieceType.RED, MatchThreeLogic.Tier.ENHANCED, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	])
+	var logs := manager.resolve_match_group(group)
+	assert_equal(scores, [300])
+	var triggered := 0
+	for entry in logs:
+		if str(entry.get("event", "")) == "card_triggered":
+			triggered += 1
+	assert_equal(triggered, 3)
+	var purple_state := RunState.new()
+	purple_state.deck = [&"purple_vortex"]
+	purple_state.add_relic(&"purple_lens")
+	assert_true(RelicEffects.is_color_doubled(purple_state, GridManager.PieceType.PURPLE))
+	assert_false(RelicEffects.is_color_doubled(purple_state, GridManager.PieceType.RED))
+	var purple_scores: Array[int] = []
+	_manager(GridManager.new(Vector2i(4, 4)), purple_state, purple_scores).resolve_match_group(
+		_line_group(GridManager.PieceType.PURPLE, MatchThreeLogic.Tier.BASE)
+	)
+	assert_equal(purple_scores, [90])
 
 
 func test_rainbow_prism_and_rainbow_bridge_activate_all_cards_twice() -> void:
@@ -93,11 +121,11 @@ func test_rainbow_prism_and_rainbow_bridge_activate_all_cards_twice() -> void:
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	var logs := manager.resolve_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.RARE))
-	assert_equal(scores, [400])
+	assert_equal(scores, [240])
 	assert_equal(state.deck.size(), 2)
 	var score_log := _find_log(logs, "score_calculated")
 	assert_equal(score_log["base_chips"], 80)
-	assert_equal(score_log["mult"], 5)
+	assert_equal(score_log["mult"], 3)
 	assert_equal(score_log["card_count"], 2)
 
 
@@ -107,7 +135,7 @@ func test_rainbow_bridge_adds_chips_and_mult_from_whole_deck() -> void:
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	var logs := manager.resolve_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.RARE))
-	assert_equal(scores, [315])
+	assert_equal(scores, [200])
 	assert_true(_has_log(logs, "cards_activated"))
 	assert_equal(state.deck.size(), 3)
 
@@ -121,7 +149,7 @@ func test_blue_ice_freezes_and_green_growth_spawns() -> void:
 	var blue_scores: Array[int] = []
 	var blue_manager := _manager(blue_grid, blue_state, blue_scores)
 	var blue_logs := blue_manager.resolve_match_group(_line_group(GridManager.PieceType.BLUE, MatchThreeLogic.Tier.BASE))
-	assert_equal(blue_scores, [45])
+	assert_equal(blue_scores, [50])
 	assert_equal(blue_grid.get_frosted_cells().size(), 1)
 	assert_equal(blue_grid.get_frozen_turns(blue_grid.get_frosted_cells()[0]), 2)
 	assert_false(blue_grid.is_immovable(blue_grid.get_frosted_cells()[0]))
@@ -138,9 +166,10 @@ func test_blue_ice_freezes_and_green_growth_spawns() -> void:
 	var green_scores: Array[int] = []
 	var green_manager := _manager(green_grid, green_state, green_scores)
 	green_manager.resolve_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
-	assert_equal(green_grid.get_empty_cells().size(), 0)
+	assert_equal(green_grid.get_empty_cells().size(), 2)
 	assert_equal(green_state.deck, [&"green_growth"])
-	assert_equal(green_scores, [40])
+	assert_equal(green_scores, [50])
+	assert_true(MatchThreeLogic.find_matches(green_grid).is_empty())
 
 
 func test_laser_bolt_ram_and_charge_cards() -> void:
@@ -158,7 +187,7 @@ func test_laser_bolt_ram_and_charge_cards() -> void:
 			Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1),
 		])
 	)
-	assert_equal(laser_scores, [240])
+	assert_equal(laser_scores, [180])
 	for x in laser_grid.width:
 		assert_true(laser_grid.is_empty(Vector2i(x, 1)))
 	assert_true(_has_log(laser_logs, "extra_clear"))
@@ -192,7 +221,7 @@ func test_laser_bolt_ram_and_charge_cards() -> void:
 	_manager(ram_grid, ram_state, ram_scores).resolve_match_group(
 		_line_group(GridManager.PieceType.ORANGE, MatchThreeLogic.Tier.BASE)
 	)
-	assert_equal(ram_grid.get_empty_cells().size(), 3)
+	assert_equal(ram_grid.get_empty_cells().size(), 2)
 	assert_equal(ram_scores, [40])
 	var charge_grid := GridManager.new(Vector2i(4, 4))
 	var charge_state := RunState.new()
@@ -207,25 +236,26 @@ func test_laser_bolt_ram_and_charge_cards() -> void:
 	assert_equal(charge_scores, [60])
 
 
-func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_zero() -> void:
+func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_half() -> void:
 	var state := RunState.new()
 	state.deck = [&"yellow_spark"]
 	state.add_relic(&"stone_heart")
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores, [55])
+	assert_equal(scores, [50])
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE), 2)
-	assert_equal(scores, [55, 110])
+	assert_equal(scores, [50, 110])
 	manager.banned_color = GridManager.PieceType.YELLOW
 	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(preview["score"], 0)
+	assert_equal(preview["score"], 25)
 	assert_true(bool(preview["banned"]))
 	var logs := manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores.size(), 2)
+	assert_equal(scores.size(), 3)
+	assert_equal(scores[2], 25)
 	var score_log := _find_log(logs, "score_calculated")
 	assert_true(bool(score_log["banned"]))
-	assert_equal(score_log["score"], 0)
+	assert_equal(score_log["score"], 25)
 
 
 func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
@@ -234,7 +264,7 @@ func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
-	assert_equal(scores, [95])
+	assert_equal(scores, [76])
 	var mirror_state := RunState.new()
 	mirror_state.deck = [&"red_mirror"]
 	var mirror_scores: Array[int] = []
@@ -244,7 +274,7 @@ func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
 	])
 	mirror_manager.resolve_match_group(four_group)
 	mirror_manager.resolve_match_group(four_group, 2)
-	assert_equal(mirror_scores, [180, 240])
+	assert_equal(mirror_scores, [180, 264])
 	var tide_state := RunState.new()
 	tide_state.deck = [&"blue_tide", &"purple_vortex", &"purple_maelstrom"]
 	var tide_scores: Array[int] = []
@@ -376,3 +406,67 @@ func test_reward_screen_build_clarity_analysis() -> void:
 	relic_offer.type = RewardOffer.Type.RELIC
 	relic_offer.id = &"gold_magnet"
 	assert_true(RewardScreen.offer_synergy_text(relic_offer, three_colors).contains("ОСНОВНОЙ ЦВЕТ"))
+
+
+func test_color_set_and_alternation_bonuses() -> void:
+	var mono_state := RunState.new()
+	mono_state.deck = [&"red_orb", &"red_orb", &"red_orb"]
+	var mono_scores: Array[int] = []
+	var mono_manager := _manager(GridManager.new(Vector2i(4, 4)), mono_state, mono_scores)
+	var mono_preview := mono_manager.preview_match_group(
+		_line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	)
+	assert_equal(int(mono_preview.get("color_set_count", 0)), 3)
+	assert_equal(int(mono_preview.get("mult", 0)), 5)
+	assert_equal(int(mono_preview.get("score", 0)), 150)
+	var mono_logs := mono_manager.resolve_match_group(
+		_line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	)
+	assert_true(_has_log(mono_logs, "color_set_bonus"))
+	assert_equal(mono_scores, [150])
+	var rhythm_state := RunState.new()
+	rhythm_state.deck = [&"rainbow_bridge", &"red_orb", &"yellow_spark", &"purple_vortex", &"green_growth"]
+	var rhythm_scores: Array[int] = []
+	var rhythm_manager := _manager(GridManager.new(Vector2i(4, 4)), rhythm_state, rhythm_scores)
+	var rhythm_group := _group(
+		GridManager.PieceType.GREEN,
+		MatchThreeLogic.Tier.RARE,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)]
+	)
+	var rhythm_preview := rhythm_manager.preview_match_group(rhythm_group)
+	assert_true(int(rhythm_preview.get("alternations", 0)) >= 2)
+	var rhythm_logs := rhythm_manager.resolve_match_group(rhythm_group)
+	assert_true(_has_log(rhythm_logs, "alternation_bonus"))
+	var score_log := _find_log(rhythm_logs, "score_calculated")
+	assert_true(int(score_log.get("score", 0)) > 0)
+
+
+func test_weak_group_scale_scores_fraction_without_blocking() -> void:
+	var state := RunState.new()
+	state.deck = [&"yellow_spark"]
+	var scores: Array[int] = []
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
+	manager.min_group_size = 4
+	manager.weak_group_score_scale = 0.5
+	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
+	assert_equal(int(preview.get("score", 0)), 25)
+	assert_false(bool(preview.get("blocked", true)))
+	var logs := manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
+	var score_log := _find_log(logs, "score_calculated")
+	assert_equal(int(score_log.get("score", 0)), 25)
+	assert_equal(scores, [25])
+
+
+func test_deep_cascades_reward_groups_and_cap_growth() -> void:
+	var state := RunState.new()
+	state.deck = [&"red_orb"]
+	var scores: Array[int] = []
+	var manager := _manager(null, state, scores)
+	var group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	for depth in [1, 2, 5, 11, 64, 128]:
+		manager.resolve_match_group(group, depth)
+	assert_true(scores[1] > scores[0])
+	assert_true(scores[2] > scores[1])
+	assert_equal(scores[3], scores[0] * 2)
+	assert_equal(scores[4], scores[3])
+	assert_equal(scores[5], scores[3])

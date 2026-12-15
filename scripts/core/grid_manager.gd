@@ -8,7 +8,7 @@ signal grid_reset()
 enum PieceType { RED, BLUE, GREEN, YELLOW, PURPLE, ORANGE }
 
 const EMPTY := -1
-const DEFAULT_SIZE := Vector2i(8, 8)
+const DEFAULT_SIZE := Vector2i(9, 9)
 const PIECE_TYPES: Array[int] = [
 	PieceType.RED,
 	PieceType.BLUE,

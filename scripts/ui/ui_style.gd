@@ -2,8 +2,8 @@ class_name UiStyle
 extends RefCounted
 
 const COLOR_BG := Color(0.035, 0.03, 0.08, 0.98)
-const COLOR_PANEL := Color(0.045, 0.04, 0.105, 0.97)
-const COLOR_CARD := Color(0.075, 0.062, 0.155, 0.98)
+const COLOR_PANEL := Color(0.045, 0.04, 0.105, 0.58)
+const COLOR_CARD := Color(0.075, 0.062, 0.155, 0.54)
 const COLOR_CYAN := Color(0.58, 0.86, 1.0, 1.0)
 const COLOR_PINK := Color(1.0, 0.52, 0.84, 1.0)
 const COLOR_YELLOW := Color(1.0, 0.81, 0.46, 1.0)
@@ -56,6 +56,7 @@ static func make_label(text: String, font_size: int, color: Color) -> Label:
 
 
 static func style_button(button: Button, font_size: int = 24, accent_color: Color = COLOR_YELLOW) -> void:
+	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_color_override("font_color", COLOR_DARK)
 	button.add_theme_color_override("font_hover_color", COLOR_DARK)
@@ -119,8 +120,37 @@ static func attach_hover_lift(control: Control, scale_up: float = 1.045) -> void
 	)
 
 
+static func attach_viewport_fit(panel: Control, margin: float = 18.0) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	if panel.has_meta("viewport_fit_base"):
+		return
+	panel.set_meta("viewport_fit_base", panel.custom_minimum_size)
+	panel.set_meta("viewport_fit_margin", margin)
+	panel.set_meta("viewport_fit_scale", 1.0)
+	attach_glass_trim(panel, COLOR_CYAN)
+	var proxy := ViewportFit.new()
+	proxy.name = "ViewportFit"
+	panel.add_child(proxy)
+	proxy.setup(panel, margin)
+
+
+static func apply_viewport_fit(panel: Control) -> void:
+	if panel == null or not is_instance_valid(panel):
+		return
+	var proxy_value: Variant = panel.get_node_or_null("ViewportFit")
+	if proxy_value is ViewportFit:
+		var proxy: ViewportFit = proxy_value
+		proxy.apply_now()
+
+
 static func play_panel_intro(panel: Control) -> void:
 	if panel == null or not is_instance_valid(panel):
+		return
+	var proxy_value: Variant = panel.get_node_or_null("ViewportFit")
+	if proxy_value is ViewportFit:
+		var proxy: ViewportFit = proxy_value
+		proxy.play_intro()
 		return
 	panel.pivot_offset = panel.size * 0.5
 	panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -157,6 +187,7 @@ static func _tween_control_scale(control: Control, target_scale: float) -> void:
 
 
 static func style_secondary_button(button: Button, font_size: int = 16) -> void:
+	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", font_size)
 	button.add_theme_color_override("font_color", Color(0.9, 0.88, 0.98, 1.0))
 	button.add_theme_color_override("font_hover_color", COLOR_GOLD_BRIGHT)
@@ -202,7 +233,7 @@ static func style_secondary_button(button: Button, font_size: int = 16) -> void:
 static func make_dim_rect() -> ColorRect:
 	var dim := ColorRect.new()
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.012, 0.01, 0.035, 0.86)
+	dim.color = Color(0.012, 0.01, 0.035, 0.48)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	return dim
 
@@ -225,3 +256,16 @@ static func clear_children(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+static func body_font() -> Font:
+	return preload("res://assets/ui/body_font.tres")
+
+
+static func attach_glass_trim(panel: Control, accent: Color) -> void:
+	if panel.has_node("GlassTrim"):
+		return
+	var trim := preload("res://scripts/ui/glass_trim.gd").new()
+	trim.name = "GlassTrim"
+	trim.accent = accent
+	panel.add_child(trim)

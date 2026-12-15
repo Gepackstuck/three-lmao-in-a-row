@@ -6,9 +6,9 @@
 script = ExtResource("1_modifier")
 id = &"small_board"
 display_name = "Тесная сетка"
-description = "Поле 7x7: цель этажа ниже на 10%."
+description = "Поле 8x8: цель этажа ниже на 10%."
 effect_type = 3
-effect_value = 7
+effect_value = 8
 color = -1
 weight = 0.75
 min_floor = 2

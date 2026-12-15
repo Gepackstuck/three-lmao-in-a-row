@@ -10,8 +10,8 @@ const VIEW_AXIS := Vector3(0.0, 0.70710678, -0.70710678)
 const BASE_OFFSET_RIGHT := 5.05
 const BASE_OFFSET_UP := -1.75
 const BASE_OFFSET_VIEW := 2.4
-const ARM_LENGTH := 2.75
-const KNOB_RADIUS := 0.44
+const ARM_LENGTH := 2.15
+const KNOB_RADIUS := 0.31
 const PIVOT_RADIUS := 0.22
 const REST_ANGLE := 0.32
 const PULL_ANGLE := 1.22
@@ -20,13 +20,15 @@ const TRIGGER_PULL := 0.18
 const RETURN_DURATION := 0.3
 const KNOB_OUTLINE_WIDTH := 0.055
 const ARM_OUTLINE_WIDTH := 0.045
-const COLOR_BALL := Color(1.0, 0.18, 0.14, 1.0)
-const COLOR_BALL_DISABLED := Color(0.34, 0.26, 0.36, 1.0)
-const COLOR_ARM := Color(0.86, 0.42, 0.16, 1.0)
-const COLOR_ARM_DISABLED := Color(0.25, 0.22, 0.33, 1.0)
+const COLOR_BALL := Color("b52c48")
+const COLOR_BALL_DISABLED := Color("6b3946")
+const COLOR_ARM := Color("c3cfd5")
+const COLOR_ARM_DISABLED := Color("99a5af")
 const COLOR_OUTLINE := Color(1.0, 0.86, 0.32, 1.0)
 const COLOR_OUTLINE_DISABLED := Color(0.34, 0.3, 0.46, 1.0)
 const COLOR_MOUNT := Color(0.1, 0.085, 0.19, 1.0)
+
+var source_geometry_only := false
 
 var _camera: Camera3D
 var _enabled := true
@@ -71,110 +73,70 @@ func set_enabled(enabled: bool) -> void:
 
 
 func _build_materials() -> void:
-	_ball_material = StandardMaterial3D.new()
-	_ball_material.roughness = 0.32
-	_ball_material.metallic = 0.08
-	_ball_material.emission_enabled = true
-	_ball_material.emission = Color(0.3, 0.02, 0.015, 1.0)
-	_ball_material.emission_energy_multiplier = 0.28
-	_ball_material.normal_enabled = true
-	_ball_material.normal_texture = SurfaceTextures.normal_map_texture()
-	_ball_material.normal_scale = 0.18
-	_arm_material = StandardMaterial3D.new()
-	_arm_material.roughness = 0.42
-	_arm_material.metallic = 0.26
-	_arm_material.normal_enabled = true
-	_arm_material.normal_texture = SurfaceTextures.normal_map_texture()
-	_arm_material.normal_scale = 0.12
-	_arm_outline_material = ShaderMaterial.new()
-	_arm_outline_material.shader = OUTLINE_SHADER
-	_arm_outline_material.set_shader_parameter(&"width", ARM_OUTLINE_WIDTH)
-	_ball_outline_material = ShaderMaterial.new()
-	_ball_outline_material.shader = OUTLINE_SHADER
-	_ball_outline_material.set_shader_parameter(&"width", KNOB_OUTLINE_WIDTH)
+	_ball_material = ModelGeometry.material(COLOR_BALL,.12,.19)
+	_arm_material = ModelGeometry.material(COLOR_ARM,.88,.2)
+	_arm_outline_material = _make_outline_material(.008,Color("10202a"))
+	_ball_outline_material = _make_outline_material(.008,Color("10202a"))
 
 
 func _build_geometry() -> void:
-	var mount_material := StandardMaterial3D.new()
-	mount_material.albedo_color = COLOR_MOUNT
-	mount_material.roughness = 0.7
-	mount_material.metallic = 0.3
-	var mount_mesh := BoxMesh.new()
-	mount_mesh.size = Vector3(0.95, 0.24, 0.42)
-	var mount := MeshInstance3D.new()
-	mount.mesh = mount_mesh
-	mount.material_override = mount_material
-	mount.position = Vector3(-0.45, -0.06, 0.0)
-	add_child(mount)
-	var mount_outline := MeshInstance3D.new()
-	mount_outline.mesh = mount_mesh
-	mount_outline.material_override = _make_outline_material(0.04, Color(0.02, 0.012, 0.05, 1.0))
-	mount_outline.position = mount.position
-	add_child(mount_outline)
-	var pivot_mesh := SphereMesh.new()
-	pivot_mesh.radius = PIVOT_RADIUS
-	pivot_mesh.height = PIVOT_RADIUS * 2.0
-	pivot_mesh.radial_segments = 16
-	pivot_mesh.rings = 8
-	var pivot := MeshInstance3D.new()
-	pivot.mesh = pivot_mesh
-	pivot.material_override = _arm_material
-	add_child(pivot)
-	var pivot_outline := MeshInstance3D.new()
-	pivot_outline.mesh = pivot_mesh
-	pivot_outline.material_override = _make_outline_material(0.04, Color(0.02, 0.012, 0.05, 1.0))
-	add_child(pivot_outline)
+	if not source_geometry_only and ResourceLoader.exists("res://assets/models/mechanical_lever.glb"):
+		var authored: PackedScene = load("res://assets/models/mechanical_lever.glb")
+		var model := authored.instantiate()
+		add_child(model)
+		_arm_pivot = model.find_child("LeverArmPivot",true,false)
+		_knob_body = model.find_child("LeverKnob",true,false)
+		var grip: MeshInstance3D = model.find_child("LacqueredGrip",true,false)
+		grip.material_override = _ball_material
+		ModelGeometry.part(_knob_body,"GripOutline",grip.mesh,Vector3.ZERO,_ball_outline_material)
+		for shaft in model.find_children("*SteelShaft*","MeshInstance3D",true,false): shaft.material_override = _arm_material
+		return
+	var black := ModelGeometry.material(Color("172a35"),.4,.28)
+	var brass := ModelGeometry.material(Color("c5a77b"),.78,.23)
+	var rubber := ModelGeometry.material(Color("121c24"),.05,.68)
+	ModelGeometry.part(self,"CastMountShoulder",ModelGeometry.rounded_box(Vector3(1.05,.45,.55),.13),Vector3(-.38,-.07,-.16),black)
+	var hub_profile: Array[Vector2] = [Vector2(0,-.17),Vector2(.23,-.17),Vector2(.31,-.1),Vector2(.31,.1),Vector2(.26,.17),Vector2(0,.17)]
+	var hub := ModelGeometry.part(self,"PivotBearingHousing",ModelGeometry.lathe(hub_profile,48),Vector3(0,0,.03),brass)
+	hub.rotation.x = PI*.5
+	var disk := CylinderMesh.new()
+	disk.top_radius=.23;disk.bottom_radius=.23;disk.height=.04;disk.radial_segments=40
+	var face := ModelGeometry.part(self,"RecessedPivotFace",disk,Vector3(0,0,.22),black)
+	face.rotation.x=PI*.5
+	for i in 4:
+		var angle:=TAU*float(i)/4 + PI*.25
+		var bolt:=CylinderMesh.new()
+		bolt.top_radius=.035;bolt.bottom_radius=.035;bolt.height=.027;bolt.radial_segments=12
+		var screw:=ModelGeometry.part(self,"BearingRetainerBolt",bolt,Vector3(cos(angle)*.18,sin(angle)*.18,.25),_arm_material)
+		screw.rotation.x=PI*.5
 	_arm_pivot = Node3D.new()
 	_arm_pivot.name = "LeverArmPivot"
 	add_child(_arm_pivot)
-	var arm_mesh := CylinderMesh.new()
-	arm_mesh.top_radius = 0.08
-	arm_mesh.bottom_radius = 0.105
-	arm_mesh.height = ARM_LENGTH - PIVOT_RADIUS
-	arm_mesh.radial_segments = 12
-	arm_mesh.rings = 1
-	var arm := MeshInstance3D.new()
-	arm.mesh = arm_mesh
-	arm.material_override = _arm_material
-	arm.position = Vector3(0.0, (ARM_LENGTH - PIVOT_RADIUS) * 0.5 + PIVOT_RADIUS * 0.6, 0.0)
-	_arm_pivot.add_child(arm)
-	var arm_outline := MeshInstance3D.new()
-	arm_outline.mesh = arm_mesh
-	arm_outline.material_override = _arm_outline_material
-	arm_outline.position = arm.position
-	_arm_pivot.add_child(arm_outline)
-	_knob_body = Node3D.new()
-	_knob_body.name = "LeverKnob"
-	_knob_body.position = Vector3(0.0, ARM_LENGTH, 0.0)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius=.075;shaft.bottom_radius=.11;shaft.height=ARM_LENGTH-.24;shaft.radial_segments=32
+	ModelGeometry.part(_arm_pivot,"PolishedSteelShaft",shaft,Vector3(0,ARM_LENGTH*.5,0),_arm_material)
+	# A real concertina boot and machined retaining collars, rather than a thin rod.
+	for i in 5:
+		var boot := TorusMesh.new()
+		boot.inner_radius=.09;boot.outer_radius=.16-float(i)*.005;boot.rings=32;boot.ring_segments=10
+		ModelGeometry.part(_arm_pivot,"RubberBellows",boot,Vector3(0,.18+float(i)*.07,0),rubber)
+	for y in [.12,ARM_LENGTH-.22]:
+		var collar:=CylinderMesh.new()
+		collar.top_radius=.14;collar.bottom_radius=.15;collar.height=.085;collar.radial_segments=32
+		ModelGeometry.part(_arm_pivot,"MachinedShaftCollar",collar,Vector3(0,y,0),brass)
+	_knob_body=Node3D.new()
+	_knob_body.name="LeverKnob"
+	_knob_body.position=Vector3(0,ARM_LENGTH,0)
 	_arm_pivot.add_child(_knob_body)
-	var knob_mesh := SphereMesh.new()
-	knob_mesh.radius = KNOB_RADIUS
-	knob_mesh.height = KNOB_RADIUS * 2.0
-	knob_mesh.radial_segments = 24
-	knob_mesh.rings = 12
-	var knob := MeshInstance3D.new()
-	knob.name = "LeverKnobMesh"
-	knob.mesh = knob_mesh
-	knob.material_override = _ball_material
-	_knob_body.add_child(knob)
-	var knob_outline := MeshInstance3D.new()
-	knob_outline.mesh = knob_mesh
-	knob_outline.material_override = _ball_outline_material
-	_knob_body.add_child(knob_outline)
-	var glint_mesh := SphereMesh.new()
-	glint_mesh.radius = 0.1
-	glint_mesh.height = 0.2
-	glint_mesh.radial_segments = 10
-	glint_mesh.rings = 5
-	var glint_material := StandardMaterial3D.new()
-	glint_material.albedo_color = Color(1.0, 0.85, 0.75, 0.8)
-	glint_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glint_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var glint := MeshInstance3D.new()
-	glint.mesh = glint_mesh
-	glint.material_override = glint_material
-	glint.position = Vector3(-0.18, 0.16, KNOB_RADIUS * 0.72)
-	_knob_body.add_child(glint)
+	var grip:=SphereMesh.new()
+	grip.radius=KNOB_RADIUS;grip.height=KNOB_RADIUS*2.35;grip.radial_segments=48;grip.rings=24
+	ModelGeometry.part(_knob_body,"LacqueredGrip",grip,Vector3.ZERO,_ball_material)
+	ModelGeometry.part(_knob_body,"GripOutline",grip,Vector3.ZERO,_ball_outline_material)
+	var band:=TorusMesh.new()
+	band.inner_radius=KNOB_RADIUS*.97;band.outer_radius=KNOB_RADIUS*1.04;band.rings=48;band.ring_segments=8
+	ModelGeometry.part(_knob_body,"GripEquatorInlay",band,Vector3.ZERO,brass)
+	var endcap:=SphereMesh.new()
+	endcap.radius=.095;endcap.height=.035;endcap.radial_segments=24;endcap.rings=8
+	ModelGeometry.part(_knob_body,"GripEndCap",endcap,Vector3(0,KNOB_RADIUS*1.155,0),brass)
 
 
 func _make_outline_material(width_value: float, outline_color: Color) -> ShaderMaterial:
@@ -190,8 +152,9 @@ func _apply_materials() -> void:
 		return
 	_ball_material.albedo_color = COLOR_BALL if _enabled else COLOR_BALL_DISABLED
 	_arm_material.albedo_color = COLOR_ARM if _enabled else COLOR_ARM_DISABLED
-	_ball_material.emission_enabled = _enabled
-	var outline_color := COLOR_OUTLINE if _enabled else COLOR_OUTLINE_DISABLED
+	_ball_material.emission_enabled = false
+	var outline_color := Color("c5a77b") if _enabled and _hovered else Color("12222a")
+	_ball_outline_material.set_shader_parameter(&"width", .018 if _enabled and _hovered else .006)
 	_ball_outline_material.set_shader_parameter(&"ink_color", outline_color)
 	_arm_outline_material.set_shader_parameter(&"ink_color", outline_color)
 	if _ball_outline_material != null:
@@ -202,8 +165,8 @@ func _apply_materials() -> void:
 func _set_pull(value: float) -> void:
 	_pull = clampf(value, 0.0, 1.0)
 	if _arm_pivot != null:
-		var angle := lerpf(REST_ANGLE, PULL_ANGLE, _pull)
-		_arm_pivot.rotation.z = -angle
+		_arm_pivot.rotation.z = -.08
+		_arm_pivot.rotation.x = lerpf(-.08, 1.02, _pull)
 	_apply_materials()
 
 

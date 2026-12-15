@@ -76,6 +76,20 @@ func test_passive_relic_queries() -> void:
 	assert_equal(RelicEffects.flat_chips_bonus(state, 2), 15)
 
 
+func test_overtime_grants_extra_turn_on_odd_floors_only() -> void:
+	var state := RunState.new()
+	state.add_relic(&"overtime")
+	state.floor_number = 1
+	assert_equal(RelicEffects.extra_turns_per_floor(state), 1)
+	state.floor_number = 2
+	assert_equal(RelicEffects.extra_turns_per_floor(state), 0)
+	state.floor_number = 7
+	assert_equal(RelicEffects.extra_turns_per_floor(state), 1)
+	var plain := RunState.new()
+	plain.floor_number = 1
+	assert_equal(RelicEffects.extra_turns_per_floor(plain), 0)
+
+
 func test_cheat_death_relic_works_through_run_manager() -> void:
 	var state := RunState.new()
 	assert_false(RelicEffects.try_cheat_death(state))
@@ -108,11 +122,11 @@ func test_run_manager_applies_relic_rewards_and_gold_bonus() -> void:
 	relic_reward.type = RewardOffer.Type.RELIC
 	relic_reward.id = &"gold_magnet"
 	assert_true(manager.apply_reward(gold_reward))
-	assert_equal(state.gold, 20)
+	assert_equal(state.gold, 35)
 	assert_true(manager.apply_reward(relic_reward))
 	assert_true(state.relic_ids.has(&"gold_magnet"))
 	assert_true(manager.apply_reward(gold_reward))
-	assert_equal(state.gold, 45)
+	assert_equal(state.gold, 60)
 	var charge_reward := RewardOffer.new()
 	charge_reward.type = RewardOffer.Type.RELIC
 	charge_reward.id = &"charge_core"

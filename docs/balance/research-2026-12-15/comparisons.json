@@ -1,0 +1,46 @@
+{
+  "paired_route_and_move": {
+    "elite/greedy": {
+      "runs": 400,
+      "baseline_wins": 167,
+      "probe_wins": 190,
+      "baseline_only_wins": 64,
+      "probe_only_wins": 87
+    },
+    "skip_gold_early/greedy": {
+      "runs": 400,
+      "baseline_wins": 167,
+      "probe_wins": 171,
+      "baseline_only_wins": 10,
+      "probe_only_wins": 14
+    },
+    "skip_upgrade_early/greedy": {
+      "runs": 400,
+      "baseline_wins": 167,
+      "probe_wins": 169,
+      "baseline_only_wins": 11,
+      "probe_only_wins": 13
+    },
+    "normal/random": {
+      "runs": 400,
+      "baseline_wins": 167,
+      "probe_wins": 11,
+      "baseline_only_wins": 159,
+      "probe_only_wins": 3
+    },
+    "normal/largest": {
+      "runs": 400,
+      "baseline_wins": 167,
+      "probe_wins": 89,
+      "baseline_only_wins": 109,
+      "probe_only_wins": 31
+    }
+  },
+  "rare_builder": {
+    "runs": 400,
+    "baseline_wins": 171,
+    "rare_wins": 178,
+    "baseline_bridge_owners": 5,
+    "rare_bridge_owners": 32
+  }
+}

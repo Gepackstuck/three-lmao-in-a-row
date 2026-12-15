@@ -64,6 +64,35 @@ func test_has_valid_move_ignores_empty_cells() -> void:
 	assert_false(PuzzleStateValidator.has_valid_move(grid))
 
 
+func test_find_repair_change_fixes_soft_lock_with_one_piece() -> void:
+	var grid := BoardFixture.from_layout(dead_layout)
+	grid.freeze_cell(Vector2i(0, 0), 2)
+	grid.set_special_cell(Vector2i(1, 1), &"gold")
+	var before := BoardFixture.layout_of(grid)
+	var repair := PuzzleStateValidator.find_repair_change(grid)
+	assert_false(repair.is_empty())
+	var cell_value: Variant = repair.get("cell", Vector2i(-1, -1))
+	var type_value: Variant = repair.get("piece_type", GridManager.EMPTY)
+	assert_true(cell_value is Vector2i)
+	assert_true(type_value is int)
+	if cell_value is Vector2i and type_value is int:
+		var cell: Vector2i = cell_value
+		var piece_type: int = type_value
+		assert_true(grid.set_piece(cell, piece_type))
+		var after := BoardFixture.layout_of(grid)
+		var changed := 0
+		for y in grid.height:
+			for x in grid.width:
+				if before[y][x] != after[y][x]:
+					changed += 1
+		assert_equal(changed, 1)
+		assert_true(MatchThreeLogic.find_matches(grid).is_empty())
+		assert_true(PuzzleStateValidator.has_valid_move(grid))
+		assert_true(grid.is_frozen(Vector2i(0, 0)))
+		assert_true(grid.is_gold_cell(Vector2i(1, 1)))
+		assert_false(PuzzleStateValidator.is_soft_locked(grid))
+
+
 func test_get_state_prioritizes_win_then_moves_then_soft_lock() -> void:
 	var active_grid := BoardFixture.from_layout(active_layout)
 	var dead_grid := BoardFixture.from_layout(dead_layout)

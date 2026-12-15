@@ -28,8 +28,9 @@ func _ready() -> void:
 	margin.add_child(center)
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(820.0, 0.0)
-	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_GREEN, 20, 22))
+	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_GREEN, 20, 18))
 	center.add_child(_panel)
+	UiStyle.attach_viewport_fit(_panel, 14.0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	_panel.add_child(box)
@@ -41,7 +42,7 @@ func _ready() -> void:
 	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_subtitle_label)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0.0, 420.0)
+	scroll.custom_minimum_size = Vector2(0.0, 360.0)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
@@ -86,7 +87,7 @@ func _build_entry_row(entry: Dictionary) -> PanelContainer:
 		title_text += " x%d" % count
 	text_box.add_child(UiStyle.make_label(title_text, 20, accent.lightened(0.2)))
 	var upgrade_text := UiStyle.make_label(
-		"%s -> %s" % [str(entry.get("from_name", "")), str(entry.get("to_name", ""))],
+		"%s  >  %s" % [str(entry.get("from_name", "")), str(entry.get("to_name", ""))],
 		13,
 		UiStyle.COLOR_CYAN
 	)

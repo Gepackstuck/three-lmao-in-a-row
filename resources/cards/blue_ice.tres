@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"blue_ice"
 display_name = "Синий лёд"
-description = "Группа 3+ синих: +15 силы и покрывает инеем 1 случайную клетку с фишкой (+20 очков, когда группа очищает эту клетку)."
+description = "Группа 3+ синих: +20 силы и покрывает инеем 1 случайную клетку с фишкой (+20 очков, когда группа очищает эту клетку)."
 color = 1
 tier = 0
 effect_type = &"freeze_random"
 effect_value = 1
-chips_bonus = 15
+chips_bonus = 20
 mult_bonus = 0
 icon = ""
 upgrade_id = &"blue_glacier"

@@ -55,9 +55,10 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(820.0, 600.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 22))
+	panel.custom_minimum_size = Vector2(820.0, 0.0)
+	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 18))
 	center.add_child(panel)
+	UiStyle.attach_viewport_fit(panel, 16.0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
@@ -78,7 +79,7 @@ func _ready() -> void:
 	box.add_child(_upgrades_box)
 	box.add_child(UiStyle.make_label("КОСМЕТИКА И ТИТУЛЫ", 15, UiStyle.COLOR_CYAN))
 	var cosmetics_scroll := ScrollContainer.new()
-	cosmetics_scroll.custom_minimum_size = Vector2(0.0, 190.0)
+	cosmetics_scroll.custom_minimum_size = Vector2(0.0, 160.0)
 	cosmetics_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cosmetics_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(cosmetics_scroll)

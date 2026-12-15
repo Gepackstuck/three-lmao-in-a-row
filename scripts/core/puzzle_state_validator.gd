@@ -42,6 +42,28 @@ static func is_soft_locked(grid: GridManager) -> bool:
 	return not has_valid_move(grid)
 
 
+static func find_repair_change(grid: GridManager) -> Dictionary:
+	if grid == null or not is_soft_locked(grid):
+		return {}
+	var probe := grid.copy()
+	for y in grid.height:
+		for x in grid.width:
+			var cell := Vector2i(x, y)
+			if grid.is_empty(cell) or grid.is_immovable(cell) or grid.is_frozen(cell):
+				continue
+			var original := grid.get_piece(cell)
+			for piece_type in GridManager.PIECE_TYPES:
+				if piece_type == original:
+					continue
+				probe.set_piece(cell, piece_type)
+				var repaired := MatchThreeLogic.find_matches(probe).is_empty() \
+					and has_valid_move(probe)
+				probe.set_piece(cell, original)
+				if repaired:
+					return {"cell": cell, "piece_type": piece_type}
+	return {}
+
+
 static func get_state(score: int, target_score: int, moves_left: int, grid: GridManager) -> State:
 	if is_goal_reached(score, target_score):
 		return State.WON

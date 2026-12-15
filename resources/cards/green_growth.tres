@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"green_growth"
 display_name = "Зелёный рост"
-description = "Группа 3+ зелёных: +10 силы и добавляет 2 новые фишки в пустые клетки."
+description = "Группа 3+ зелёных: +20 силы."
 color = 2
 tier = 0
-effect_type = &"spawn_pieces"
-effect_value = 2
-chips_bonus = 10
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 20
 mult_bonus = 0
 icon = ""
 upgrade_id = &"green_forest"

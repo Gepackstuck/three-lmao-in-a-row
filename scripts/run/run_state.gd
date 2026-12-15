@@ -3,7 +3,7 @@ extends RefCounted
 
 const DEFAULT_MAX_HP := 30
 const DEFAULT_GRAVITY_CHARGES := 3
-const MAX_DECK_SIZE := 12
+const MAX_DECK_SIZE := 6
 
 var run_seed: int = 0
 var floor_number: int = 1
@@ -33,6 +33,7 @@ var endless: bool = false
 var pending_route_turns: int = 0
 var pending_route_free_levers: int = 0
 var pending_route_upgrades: int = 0
+var pending_floor_curse_id: StringName = &""
 var combo_bonus_multiplier: int = 1
 var turn_limit_modifier: int = 0
 var free_lever_interval: int = 0
@@ -138,6 +139,27 @@ func remove_card(card_id: StringName) -> bool:
 	return true
 
 
+func remove_card_at(index: int) -> StringName:
+	if index < 0 or index >= deck.size():
+		return &""
+	var card_id := deck[index]
+	deck.remove_at(index)
+	return card_id
+
+
+func move_card(from_index: int, to_index: int) -> bool:
+	if from_index < 0 or from_index >= deck.size():
+		return false
+	if to_index < 0 or to_index >= deck.size():
+		return false
+	if from_index == to_index:
+		return false
+	var card_id := deck[from_index]
+	deck.remove_at(from_index)
+	deck.insert(to_index, card_id)
+	return true
+
+
 func merge_cards(from_id: StringName, to_id: StringName) -> bool:
 	if to_id == &"":
 		return false
@@ -228,6 +250,7 @@ func to_dict() -> Dictionary:
 		"pending_route_turns": pending_route_turns,
 		"pending_route_free_levers": pending_route_free_levers,
 		"pending_route_upgrades": pending_route_upgrades,
+		"pending_floor_curse_id": String(pending_floor_curse_id),
 		"combo_bonus_multiplier": combo_bonus_multiplier,
 		"turn_limit_modifier": turn_limit_modifier,
 		"free_lever_interval": free_lever_interval,
@@ -277,6 +300,7 @@ func restore_from_dict(data: Dictionary) -> void:
 	pending_route_turns = restored.pending_route_turns
 	pending_route_free_levers = restored.pending_route_free_levers
 	pending_route_upgrades = restored.pending_route_upgrades
+	pending_floor_curse_id = restored.pending_floor_curse_id
 	combo_bonus_multiplier = restored.combo_bonus_multiplier
 	turn_limit_modifier = restored.turn_limit_modifier
 	free_lever_interval = restored.free_lever_interval
@@ -333,6 +357,8 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.pending_route_turns = maxi(int(data.get("pending_route_turns", 0)), 0)
 	state.pending_route_free_levers = maxi(int(data.get("pending_route_free_levers", 0)), 0)
 	state.pending_route_upgrades = maxi(int(data.get("pending_route_upgrades", 0)), 0)
+	var pending_curse_text := str(data.get("pending_floor_curse_id", ""))
+	state.pending_floor_curse_id = StringName(pending_curse_text) if not pending_curse_text.is_empty() else &""
 	state.combo_bonus_multiplier = maxi(int(data.get("combo_bonus_multiplier", 1)), 1)
 	state.turn_limit_modifier = clampi(int(data.get("turn_limit_modifier", 0)), -2, 2)
 	state.free_lever_interval = maxi(int(data.get("free_lever_interval", 0)), 0)

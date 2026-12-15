@@ -202,3 +202,30 @@ func test_shop_options_are_purchasable_and_prices_scale() -> void:
 	rare_card.rarity = RewardOffer.Rarity.RARE
 	assert_true(RewardTable.offer_price(rare_card, 1) > RewardTable.offer_price(cheap_card, 1))
 	assert_true(RewardTable.offer_price(cheap_card, 6) > RewardTable.offer_price(cheap_card, 1))
+
+
+func test_compound_boss_offers_have_second_effect() -> void:
+	var table := RewardTable.new()
+	var found_cleanup := false
+	var found_cursed_relic := false
+	for seed_value in range(0, 80):
+		var offers := table.generate_options(
+			_make_rng(seed_value),
+			4,
+			FloorData.FloorType.BOSS,
+			_fresh_state()
+		)
+		for offer in offers:
+			if offer.type == RewardOffer.Type.UPGRADE and offer.payload.has("remove_card"):
+				found_cleanup = true
+				var remove_id := StringName(str(offer.payload.get("remove_card", "")))
+				assert_true(remove_id != &"")
+				assert_false(remove_id == StringName(str(offer.payload.get("from", ""))))
+				assert_true(offer.description.contains("убрать"))
+			if offer.type == RewardOffer.Type.RELIC and offer.payload.has("curse"):
+				found_cursed_relic = true
+				var curse_id := StringName(str(offer.payload.get("curse", "")))
+				assert_true(curse_id == &"curse_turn" or str(curse_id).begins_with("bane_"))
+				assert_true(offer.description.contains("ЦЕНА"))
+	assert_true(found_cleanup, "boss rewards sometimes offer upgrade plus cleanup")
+	assert_true(found_cursed_relic, "boss relics sometimes carry a curse price")

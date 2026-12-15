@@ -1,0 +1,151 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 100 runs per deck/stake, policy=normal agent=greedy seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   13   11  84.6%     11.85         12     18074
+BASE             A1    |   13    5  38.5%      9.54         12     13977
+BASE             A2    |   13    3  23.1%      8.77         12     12975
+BASE             A3    |   13    6  46.2%      9.62         12     14921
+BASE             A4    |   13    4  30.8%      8.92         12     14620
+BASE             A5    |   13    3  23.1%      8.62         12     14695
+BASE             A6    |   13    2  15.4%      7.69         12     12764
+BASE             A7    |   13    1   7.7%      5.77         12      9277
+RED              A0    |   13    8  61.5%     10.46         12     15850
+RED              A1    |   13    7  53.8%      9.77         12     15563
+RED              A2    |   13    8  61.5%     10.15         12     15226
+RED              A3    |   13    9  69.2%     10.46         12     18537
+RED              A4    |   13    9  69.2%     10.77         12     20054
+RED              A5    |   13    8  61.5%     10.15         12     21153
+RED              A6    |   13    3  23.1%      7.85         12     14531
+RED              A7    |   13    2  15.4%      6.54         12     10876
+ICE              A0    |   13    7  53.8%     10.46         12     15227
+ICE              A1    |   13    7  53.8%      9.62         12     14310
+ICE              A2    |   13    4  30.8%      9.62         12     13984
+ICE              A3    |   13    7  53.8%     10.23         12     17219
+ICE              A4    |   13    6  46.2%      9.62         12     15319
+ICE              A5    |   13    4  30.8%      9.46         12     16997
+ICE              A6    |   13    5  38.5%      9.77         12     17746
+ICE              A7    |   13    1   7.7%      6.00         12      9118
+GROWTH           A0    |   13   11  84.6%     11.23         12     18624
+GROWTH           A1    |   13    7  53.8%     10.69         12     15878
+GROWTH           A2    |   13    8  61.5%     10.15         12     16041
+GROWTH           A3    |   13    7  53.8%     10.77         12     18693
+GROWTH           A4    |   13    8  61.5%     10.69         12     19280
+GROWTH           A5    |   13    5  38.5%      9.08         12     15508
+GROWTH           A6    |   13    4  30.8%      8.77         12     16451
+GROWTH           A7    |   13    2  15.4%      6.85         12     12594
+YELLOW           A0    |   13    7  53.8%     10.54         12     16422
+YELLOW           A1    |   13   10  76.9%     11.08         12     16385
+YELLOW           A2    |   13    7  53.8%      9.69         12     15831
+YELLOW           A3    |   13    5  38.5%      9.38         12     15834
+YELLOW           A4    |   13    2  15.4%      8.08         12     11618
+YELLOW           A5    |   13    4  30.8%      9.08         12     14378
+YELLOW           A6    |   13    1   7.7%      6.15         12      9337
+YELLOW           A7    |   13    2  15.4%      6.85         12     12255
+PURPLE           A0    |   13    7  53.8%     10.69         12     15154
+PURPLE           A1    |   13    9  69.2%     10.46         12     15496
+PURPLE           A2    |   13    7  53.8%     10.23         12     15932
+PURPLE           A3    |   13    7  53.8%      9.69         12     16322
+PURPLE           A4    |   13    6  46.2%      9.23         12     15283
+PURPLE           A5    |   13    2  15.4%      8.00         12     13148
+PURPLE           A6    |   13    3  23.1%      7.62         12     13762
+PURPLE           A7    |   13    3  23.1%      6.54         12     11804
+ORANGE           A0    |   13   10  76.9%     11.54         12     17989
+ORANGE           A1    |   13    7  53.8%     10.46         12     17628
+ORANGE           A2    |   13    8  61.5%      9.62         12     16275
+ORANGE           A3    |   13    8  61.5%     11.00         12     21659
+ORANGE           A4    |   13    8  61.5%     11.08         12     23783
+ORANGE           A5    |   13    5  38.5%      8.62         12     17669
+ORANGE           A6    |   13    6  46.2%      8.38         12     17907
+ORANGE           A7    |   13    0   0.0%      5.23         11      9825
+GAMBLER          A0    |   13   11  84.6%     11.85         12     18188
+GAMBLER          A1    |   13    9  69.2%     11.23         12     19046
+GAMBLER          A2    |   13    4  30.8%      8.77         12     13708
+GAMBLER          A3    |   13    4  30.8%      7.92         12     13275
+GAMBLER          A4    |   13    4  30.8%      9.62         12     18363
+GAMBLER          A5    |   13    4  30.8%      8.00         12     14976
+GAMBLER          A6    |   13    3  23.1%      7.00         12     12660
+GAMBLER          A7    |   13    2  15.4%      3.62         12      6266
+MECHANIC         A0    |   13   10  76.9%     11.00         12     15338
+MECHANIC         A1    |   13    7  53.8%     10.38         12     15224
+MECHANIC         A2    |   13    6  46.2%      9.85         12     15859
+MECHANIC         A3    |   13    2  15.4%      9.38         12     15930
+MECHANIC         A4    |   13    4  30.8%      9.15         12     16003
+MECHANIC         A5    |   13    1   7.7%      7.38         12     12219
+MECHANIC         A6    |   13    1   7.7%      8.46         12     14844
+MECHANIC         A7    |   13    2  15.4%      6.85         12     12080
+COLLECTOR        A0    |   13    8  61.5%     10.85         12     16051
+COLLECTOR        A1    |   13    6  46.2%      9.54         12     14973
+COLLECTOR        A2    |   13    8  61.5%     10.85         12     19193
+COLLECTOR        A3    |   13    6  46.2%     10.46         12     19217
+COLLECTOR        A4    |   13    4  30.8%      8.92         12     17288
+COLLECTOR        A5    |   13    6  46.2%     10.08         12     19442
+COLLECTOR        A6    |   13    4  30.8%      8.31         12     16196
+COLLECTOR        A7    |   13    2  15.4%      7.23         12     13955
+
+DEATHS BY FLOOR: { 12: 132, 11: 50, 7: 55, 10: 57, 8: 101, 6: 48, 4: 73, 9: 34, 5: 20, 3: 15, 2: 15, 1: 6 }
+TOP SCORES: [38772, 36901, 35647, 35515, 34094, 33546, 32022, 32004]
+DILEMMAS: { "ПОЛЕВАЯ МАСТЕРСКАЯ": 506, "НАЛОГОВЫЙ ИНСПЕКТОР": 458, "МАСТЕР РЫЧАГА": 475, "ЦВЕТОВОЙ КОНТРАКТ": 459, "КОНТРАБАНДИСТ": 334, "ТЁМНАЯ СДЕЛКА": 266 }
+BOSS DEATHS: { "snow_queen/freeze_cells": 39, "stone_judge/min_group_four": 45, "ash_mage/charge_drain": 35, "color_buyer/ban_color": 52, "clockmaker/turn_tax": 35, "iron_warden/block_lever": 32, "ice_director/freeze_row": 33, "carnival_king/gravity_shift": 35 }
+GOLD: avg_final=66.2 avg_spent=74.5 avg_shop_purchases=2.10 avg_dilemma_spent=34.1
+
+TOP PICKS
+  upgrade_card             125
+  orange_spark             115
+  stone_heart              107
+  free_lever               103
+  blast_core               102
+  haggler                  102
+  echo_cascade             101
+  yellow_glow              100
+  red_ember                96
+  charge_core              95
+  gold_magnet              94
+  glass_cannon             94
+  RELIC gold_magnet        38
+  RELIC haggler            37
+  RELIC echo_cascade       36
+  RELIC free_lever         36
+  RELIC yellow_glow        36
+  RELIC blast_core         35
+  RELIC orange_spark       35
+  RELIC lucky_coin         34
+
+CARD WIN RATES (owned at end)
+  red_orb                  718  38.4%
+  blue_ice                 447  38.0%
+  green_forest             381  48.6%
+  blue_glacier             367  45.2%
+  red_laser                363  53.7%
+  green_growth             330  40.9%
+  yellow_coin              236  39.0%
+  purple_vortex            182  35.2%
+  red_ember                121  56.2%
+  glass_cannon             119  56.3%
+  orange_barrel            118  53.4%
+  red_frenzy               116  52.6%
+  purple_battery           114  41.2%
+  purple_maelstrom         103  55.3%
+  red_mirror               103  44.7%
+  red_harvest               97  48.5%
+  cursed_jackpot            94  56.4%
+  orange_ram                91  45.1%
+  yellow_spark              81  30.9%
+  blue_prism                76  52.6%
+RELIC WIN RATES (owned at end)
+  gold_rush                 30  60.0%
+  purple_lens               42  71.4%
+  red_lens                  43  51.2%
+  cell_alchemist            47  42.6%
+  second_wind               52  48.1%
+  rainbow_prism             55  45.5%
+  blue_heart                81  64.2%
+  green_garden              87  56.3%
+  overtime                  88  60.2%
+  iron_ingot                88  58.0%
+  red_pulse                 88  53.4%
+  gilded_pocket             94  59.6%
+  gold_magnet               96  56.2%
+  prism_cell                96  49.0%
+  lucky_coin                97  57.7%
+  glass_cutter             101  55.4%

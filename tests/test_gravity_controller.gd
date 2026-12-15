@@ -3,6 +3,7 @@ extends TestCase
 const RED := GridManager.PieceType.RED
 const BLUE := GridManager.PieceType.BLUE
 const GREEN := GridManager.PieceType.GREEN
+const YELLOW := GridManager.PieceType.YELLOW
 
 var sample_layout := PackedStringArray([
 	"R.G",

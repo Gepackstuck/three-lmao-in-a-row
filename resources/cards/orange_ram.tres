@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"orange_ram"
 display_name = "Оранжевый таран"
-description = "Группа 3+ оранжевых: +10 силы и убирает 3 случайные фишки."
+description = "Группа 3+ оранжевых: +10 силы и убирает 2 случайные фишки."
 color = 5
 tier = 0
 effect_type = &"remove_random"
-effect_value = 3
+effect_value = 2
 chips_bonus = 10
 mult_bonus = 0
 icon = ""

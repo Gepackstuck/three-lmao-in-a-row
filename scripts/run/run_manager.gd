@@ -262,7 +262,7 @@ func get_route_options() -> Array[RouteOption]:
 			_run_state.ascension_level
 		)
 		target_multiplier = float(stake_effects.get("target_multiplier", 1.0))
-	return RouteOption.generate_options(_run_state.run_seed, next_floor, cap, target_multiplier)
+	return RouteOption.generate_options(_run_state.run_seed, next_floor, cap, target_multiplier, _run_state)
 
 
 func advance_through_route(option: RouteOption) -> FloorData:
@@ -292,6 +292,8 @@ func advance_through_route(option: RouteOption) -> FloorData:
 func _apply_skip_tag(option: RouteOption) -> void:
 	if _run_state == null or option == null:
 		return
+	if _run_state.pending_floor_curse_id == &"":
+		_run_state.pending_floor_curse_id = &"curse_turn"
 	match option.tag_id:
 		RouteOption.TAG_GOLD:
 			_run_state.add_gold(option.value)
@@ -329,6 +331,17 @@ func _advance_floor_internal(step: int, forced_floor_type: int) -> FloorData:
 		_run_state,
 		forced_floor_type
 	)
+	if _run_state.pending_floor_curse_id != &"":
+		var curse_modifier := FloorGenerator.modifier_by_id(_run_state.pending_floor_curse_id)
+		if curse_modifier != null:
+			var already_present := false
+			for existing in data.modifiers:
+				if existing.id == curse_modifier.id:
+					already_present = true
+					break
+			if not already_present:
+				data.modifiers.append(curse_modifier)
+		_run_state.pending_floor_curse_id = &""
 	for modifier in data.modifiers:
 		if modifier.effect_type == FloorModifier.EffectType.TURN_MODIFIER:
 			data.turn_limit = maxi(data.turn_limit + modifier.effect_value, 2)
@@ -425,11 +438,19 @@ func complete_floor() -> bool:
 	return true
 
 
+func mark_reward_skipped() -> bool:
+	if _phase != RunPhase.REWARD_PICK or _reward_chosen:
+		return false
+	_reward_chosen = true
+	return true
+
+
 func choose_reward(option_index: int) -> RewardOffer:
 	if _phase != RunPhase.REWARD_PICK or _reward_chosen or _current_floor == null:
 		return null
 	if option_index < 0 or option_index >= _current_floor.reward_options.size():
 		return null
+	refresh_reward_availability()
 	var offer := _current_floor.reward_options[option_index]
 	if not apply_reward(offer):
 		return null
@@ -455,6 +476,9 @@ func apply_reward(offer: RewardOffer) -> bool:
 			if not RelicEffects.apply_acquire(offer.id, _run_state):
 				return false
 			_run_state.record_relic_pick(offer.id)
+			var curse_text := str(offer.payload.get("curse", ""))
+			if not curse_text.is_empty():
+				_run_state.pending_floor_curse_id = StringName(curse_text)
 			return true
 		RewardOffer.Type.UPGRADE:
 			return _apply_upgrade_reward(offer)
@@ -646,7 +670,12 @@ func _apply_upgrade_reward(offer: RewardOffer) -> bool:
 		RewardOffer.UPGRADE_CARD_ID:
 			var from_id := StringName(str(offer.payload.get("from", "")))
 			var to_id := StringName(str(offer.payload.get("to", "")))
-			return _run_state.replace_card(from_id, to_id)
+			if not _run_state.replace_card(from_id, to_id):
+				return false
+			var remove_text := str(offer.payload.get("remove_card", ""))
+			if not remove_text.is_empty() and _run_state.deck.size() > 1:
+				_run_state.remove_card(StringName(remove_text))
+			return true
 	return false
 
 
@@ -699,3 +728,20 @@ func _get_floor_generator() -> FloorGenerator:
 	if _floor_generator == null:
 		_floor_generator = FloorGenerator.new()
 	return _floor_generator
+
+
+func refresh_reward_availability() -> void:
+	if _current_floor == null or _run_state == null:
+		return
+	for index in _current_floor.reward_options.size():
+		var offer := _current_floor.reward_options[index]
+		var unavailable := offer.type == RewardOffer.Type.CARD and _run_state.is_deck_full()
+		unavailable = unavailable or (offer.type == RewardOffer.Type.RELIC and _run_state.relic_ids.has(offer.id))
+		if unavailable:
+			var compensation := RewardOffer.new()
+			compensation.type = RewardOffer.Type.GOLD
+			compensation.id = RewardOffer.GOLD_ID
+			compensation.value = 12 + _current_floor.floor_number
+			compensation.display_name = "Золотой резерв"
+			compensation.description = "+%d золота. Колода заполнена — награда остаётся полезной." % compensation.value
+			_current_floor.reward_options[index] = compensation

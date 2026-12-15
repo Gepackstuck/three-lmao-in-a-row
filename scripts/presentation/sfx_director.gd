@@ -252,6 +252,7 @@ func play_match(
 		semitones += COLOR_SEMITONES[color]
 	if cascade_depth >= 2:
 		semitones += mini((cascade_depth - 2) * 2, 6)
+		volume_bonus += minf(float(cascade_depth - 2) * 0.5, 3.0)
 	var pitch := clampf(pow(2.0, float(semitones) / 12.0), 0.76, 1.55)
 	_play_event(base_name, pitch, PLAYER_VOLUME_DB + volume_bonus)
 

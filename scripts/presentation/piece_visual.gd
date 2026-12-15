@@ -8,12 +8,12 @@ const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd
 const PieceMeshes := preload("res://scripts/presentation/piece_meshes.gd")
 
 const COLORS := {
-	GridManager.PieceType.RED: Color(1.0, 0.16, 0.26),
-	GridManager.PieceType.BLUE: Color(0.1, 0.52, 1.0),
-	GridManager.PieceType.GREEN: Color(0.16, 0.92, 0.38),
-	GridManager.PieceType.YELLOW: Color(1.0, 0.8, 0.14),
-	GridManager.PieceType.PURPLE: Color(0.62, 0.26, 1.0),
-	GridManager.PieceType.ORANGE: Color(1.0, 0.42, 0.08),
+	GridManager.PieceType.RED: Color("db3450"),
+	GridManager.PieceType.BLUE: Color("309bdc"),
+	GridManager.PieceType.GREEN: Color("26bf89"),
+	GridManager.PieceType.YELLOW: Color("efc454"),
+	GridManager.PieceType.PURPLE: Color("ac68de"),
+	GridManager.PieceType.ORANGE: Color("ef9140"),
 }
 
 const SHADES := {
@@ -73,6 +73,7 @@ var piece_type: int = GridManager.EMPTY
 var _tween: Tween
 var _highlight_tween: Tween
 var _hover_tween: Tween
+var _details: Node3D
 var _face: Node3D
 var _face_base_position := Vector3.ZERO
 var _shadow: MeshInstance3D
@@ -98,6 +99,9 @@ var _special_kind: StringName = &""
 func _ready() -> void:
 	_build_shadow()
 	_build_face()
+	_details = Node3D.new()
+	_details.name = "CraftedDetails"
+	add_child(_details)
 	_build_match_outline()
 
 
@@ -122,20 +126,20 @@ func set_special_kind(kind: StringName) -> void:
 		return
 	if _special_ring == null:
 		var ring_mesh := TorusMesh.new()
-		ring_mesh.inner_radius = 0.56
-		ring_mesh.outer_radius = 0.66
+		ring_mesh.inner_radius = 0.42
+		ring_mesh.outer_radius = 0.46
 		ring_mesh.rings = 28
 		ring_mesh.ring_segments = 8
 		_special_ring = MeshInstance3D.new()
 		_special_ring.name = "SpecialCellRing"
 		_special_ring.mesh = ring_mesh
-		_special_ring.position = Vector3(0.0, 0.28, 0.0)
+		_special_ring.position = Vector3(0.0, -0.43, 0.0)
 		add_child(_special_ring)
 	var ring_material := StandardMaterial3D.new()
 	ring_material.albedo_color = special_color_for(kind)
 	ring_material.emission_enabled = true
 	ring_material.emission = special_color_for(kind)
-	ring_material.emission_energy_multiplier = 1.3
+	ring_material.emission_energy_multiplier = 0.55
 	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_special_ring.material_override = ring_material
 	_special_ring.visible = visible
@@ -190,9 +194,15 @@ func initialize(
 		_face.rotation = Vector3(deg_to_rad(FACE_TILT_DEGREES), 0.0, 0.0)
 		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
+	UiStyle.clear_children(_details)
+	PieceMeshes.add_details(_details, piece_type)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = _material_for(piece_type)
 	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
+	var seated_y := -.45 - mesh.get_aabb().position.y
+	_mesh_instance.position.y = seated_y
+	_outline_instance.position.y = seated_y
+	_details.position.y = seated_y
 	_outline_instance.mesh = mesh
 	_outline_instance.material_override = _outline_material_for()
 	_outline_instance.rotation = _mesh_instance.rotation
@@ -213,9 +223,15 @@ func set_piece_type(new_type: int) -> void:
 		_face.rotation = Vector3(deg_to_rad(FACE_TILT_DEGREES), 0.0, 0.0)
 		_face.scale = Vector3.ONE
 	var mesh := _mesh_for(piece_type)
+	UiStyle.clear_children(_details)
+	PieceMeshes.add_details(_details, piece_type)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = _material_for(piece_type)
 	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
+	var seated_y := -.45 - mesh.get_aabb().position.y
+	_mesh_instance.position.y = seated_y
+	_outline_instance.position.y = seated_y
+	_details.position.y = seated_y
 	_outline_instance.mesh = mesh
 	_outline_instance.material_override = _outline_material_for()
 	_outline_instance.rotation = _mesh_instance.rotation
@@ -248,6 +264,7 @@ func _update_match_outline(mesh: Mesh) -> void:
 	if _match_outline == null:
 		return
 	_match_outline.mesh = mesh
+	_match_outline.position = _mesh_instance.position
 	_match_outline.rotation = _mesh_instance.rotation
 	_match_outline.visible = _match_preview_active
 
@@ -561,7 +578,7 @@ func drop_to(target: Vector3, spawn_height: float, duration: float) -> Tween:
 	return _tween
 
 
-func play_clear() -> Tween:
+func play_clear(duration_scale: float = 1.0) -> Tween:
 	_kill_tween()
 	_kill_highlight_tween()
 	_drag_active = false
@@ -570,23 +587,24 @@ func play_clear() -> Tween:
 	_set_glow(0.0)
 	if _face != null:
 		_face.scale = Vector3(1.2, 1.2, 1.2)
+	var duration := maxf(CLEAR_DURATION * duration_scale, 0.06)
 	_tween = create_tween()
 	_tween.set_parallel(true)
-	_tween.tween_property(self, "scale", Vector3(1.75, 1.75, 1.75), CLEAR_DURATION * 0.38) \
+	_tween.tween_property(self, "scale", Vector3(1.75, 1.75, 1.75), duration * 0.38) \
 		.from(Vector3.ONE) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw + PI * 1.25, 0.35), CLEAR_DURATION * 0.38) \
+	_tween.tween_property(self, "rotation", Vector3(0.0, _facing_yaw + PI * 1.25, 0.35), duration * 0.38) \
 		.from(Vector3(0.0, _facing_yaw, 0.0)) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.chain().tween_property(self, "scale", Vector3(0.02, 0.02, 0.02), CLEAR_DURATION * 0.62) \
+	_tween.chain().tween_property(self, "scale", Vector3(0.02, 0.02, 0.02), duration * 0.62) \
 		.set_trans(Tween.TRANS_BACK) \
 		.set_ease(Tween.EASE_IN)
-	_tween.parallel().tween_property(self, "position:y", position.y + 0.32, CLEAR_DURATION * 0.62) \
+	_tween.parallel().tween_property(self, "position:y", position.y + 0.32, duration * 0.62) \
 		.set_trans(Tween.TRANS_QUAD) \
 		.set_ease(Tween.EASE_OUT)
-	_tween.parallel().tween_method(_set_flash, 0.85, 0.0, CLEAR_DURATION)
+	_tween.parallel().tween_method(_set_flash, 0.85, 0.0, duration)
 	return _tween
 
 
@@ -804,8 +822,7 @@ func _build_face() -> void:
 	add_child(_face)
 	_eyes.clear()
 	_eye_scales.clear()
-	_add_eye(Vector3(-0.135, 0.1, 0.0), 1.14)
-	_add_eye(Vector3(0.135, 0.05, -0.015), 0.92)
+	# Tokens have sculpted crowns and inlays rather than floating cartoon eyes.
 
 
 func _add_eye(local_position: Vector3, eye_scale: float) -> void:
@@ -879,7 +896,7 @@ static func _ensure_eye_resources() -> void:
 	_shadow_mesh.radial_segments = 18
 	_shadow_mesh.rings = 1
 	_shadow_material = StandardMaterial3D.new()
-	_shadow_material.albedo_color = Color(0.0, 0.0, 0.025, 0.36)
+	_shadow_material.albedo_color = Color(0.0, 0.0, 0.025, 0.18)
 	_shadow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_shadow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
@@ -888,7 +905,7 @@ static func _outline_material_for() -> ShaderMaterial:
 	if _outline_material == null:
 		_outline_material = ShaderMaterial.new()
 		_outline_material.shader = OUTLINE_SHADER
-		_outline_material.set_shader_parameter(&"width", 0.052)
+		_outline_material.set_shader_parameter(&"width", 0.009)
 		_outline_material.set_shader_parameter(&"ink_color", Color(0.02, 0.01, 0.035))
 	return _outline_material
 
@@ -903,14 +920,7 @@ static func _mesh_for(type_value: int) -> Mesh:
 	return mesh
 
 
-static func _mesh_yaw(type_value: int) -> float:
-	match type_value:
-		GridManager.PieceType.BLUE:
-			return PI * 0.25
-		GridManager.PieceType.GREEN:
-			return PI * 0.25
-		GridManager.PieceType.YELLOW:
-			return PI / 6.0
+static func _mesh_yaw(_type_value: int) -> float:
 	return 0.0
 
 
@@ -924,8 +934,6 @@ static func _material_for(type_value: int) -> ShaderMaterial:
 	material.set_shader_parameter(&"shade_color", base_color.darkened(0.64))
 	material.set_shader_parameter(&"rim_color", base_color.lightened(0.52))
 	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
-	material.set_shader_parameter(&"normal_tex", SurfaceTextures.normal_map_texture())
-	material.set_shader_parameter(&"normal_strength", 0.3)
-	material.set_shader_parameter(&"light_dir", Vector3(-0.38, 0.8, 0.46))
+	material.set_shader_parameter(&"metalness", .55 if type_value == GridManager.PieceType.YELLOW else .22)
 	_material_cache[type_value] = material
 	return material

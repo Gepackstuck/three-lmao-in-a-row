@@ -8,7 +8,8 @@ signal continue_requested
 
 var _options_row: HBoxContainer
 var _title_label: Label
-var _subtitle_label: Label
+var _subtitle_label: RichTextLabel
+var _slots_label: Label
 var _panel: PanelContainer
 
 
@@ -22,33 +23,43 @@ func _ready() -> void:
 	root.add_child(UiStyle.make_dim_rect())
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 50)
-	margin.add_theme_constant_override("margin_right", 50)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_left", 30)
+	margin.add_theme_constant_override("margin_right", 30)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
 	root.add_child(margin)
 	var center := CenterContainer.new()
 	margin.add_child(center)
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(980.0, 0.0)
-	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 20, 20))
+	_panel.custom_minimum_size = Vector2(1000.0, 0.0)
+	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 16))
 	center.add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
-	_title_label = UiStyle.make_label("ВЫБЕРИ НАГРАДУ", 30, UiStyle.COLOR_YELLOW)
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(_title_label)
-	_subtitle_label = UiStyle.make_label("", 14, UiStyle.COLOR_MUTED)
-	_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 10)
+	box.add_child(header_row)
+	_title_label = UiStyle.make_label("ВЫБЕРИ НАГРАДУ", 28, UiStyle.COLOR_YELLOW)
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_row.add_child(_title_label)
+	_slots_label = UiStyle.make_label("КОЛОДА: 0 / %d" % RunState.MAX_DECK_SIZE, 15, UiStyle.COLOR_CYAN)
+	_slots_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_row.add_child(_slots_label)
+	_subtitle_label = ColorText.make_label("", 13, UiStyle.COLOR_MUTED)
 	box.add_child(_subtitle_label)
 	_options_row = HBoxContainer.new()
-	_options_row.add_theme_constant_override("separation", 14)
+	_options_row.add_theme_constant_override("separation", 12)
+	_options_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_options_row)
-	var hint := UiStyle.make_label("ВЫБЕРИ ОДНУ НАГРАДУ - ПОСЛЕ НЕЁ ОТКРОЕТСЯ МАГАЗИН", 12, UiStyle.COLOR_MUTED)
+	var hint := UiStyle.make_label(
+		"ВЫБЕРИ ОДНУ НАГРАДУ - ПОСЛЕ НЕЁ ОТКРОЕТСЯ МАГАЗИН / КОЛОДА: ДО %d КАРТ" % RunState.MAX_DECK_SIZE,
+		11,
+		UiStyle.COLOR_MUTED
+	)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
+	UiStyle.attach_viewport_fit(_panel, 14.0)
 
 
 func show_offers(
@@ -57,11 +68,19 @@ func show_offers(
 	deck_ids: Array[StringName] = []
 ) -> void:
 	_title_label.text = title
-	_subtitle_label.text = _deck_subtitle(deck_ids)
+	_slots_label.text = "КОЛОДА: %d / %d" % [deck_ids.size(), RunState.MAX_DECK_SIZE]
+	_slots_label.add_theme_color_override(
+		"font_color",
+		UiStyle.COLOR_PINK if deck_ids.size() >= RunState.MAX_DECK_SIZE else UiStyle.COLOR_CYAN
+	)
+	ColorText.set_plain_text(_subtitle_label, _deck_subtitle(deck_ids))
 	UiStyle.clear_children(_options_row)
 	for index in offers.size():
 		_options_row.add_child(_build_offer_card(offers[index], index, deck_ids))
+	if offers.is_empty():
+		_options_row.add_child(UiStyle.make_label("НАГРАД НЕТ", 20, UiStyle.COLOR_MUTED))
 	visible = true
+	UiStyle.apply_viewport_fit(_panel)
 	UiStyle.play_panel_intro(_panel)
 
 
@@ -100,61 +119,61 @@ func _build_offer_card(
 	offer: RewardOffer,
 	index: int,
 	deck_ids: Array[StringName]
-) -> PanelContainer:
+) -> CardView:
 	var accent := _offer_accent(offer)
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(0.0, 300.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 14))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	panel.add_child(box)
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
-	box.add_child(top_row)
 	var icon_color := _offer_icon_color(offer)
-	top_row.add_child(CardIcon.new().setup(icon_color, 44.0))
-	var title_box := VBoxContainer.new()
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", 0)
-	top_row.add_child(title_box)
-	title_box.add_child(UiStyle.make_label(_type_label(offer.type), 13, accent))
-	var name_label := UiStyle.make_label(
-		offer.display_name.to_upper(),
-		23,
-		_offer_name_color(offer)
-	)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_box.add_child(name_label)
-	var badges := _offer_badges(offer)
-	if not badges.is_empty():
-		box.add_child(UiStyle.make_label(badges, 16, UiStyle.COLOR_CYAN))
-	var description := UiStyle.make_label(offer.description, 14, UiStyle.COLOR_MUTED)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(description)
+	var card: CardResource = null
+	if offer.type == RewardOffer.Type.CARD:
+		card = CardCatalog.get_card(offer.id)
+	var tier := 0
+	var effect_type: StringName = &"spawn_gold_cells"
+	if card != null:
+		tier = card.tier
+		effect_type = card.effect_type
+	if offer.type == RewardOffer.Type.UPGRADE:
+		tier = 1
+		effect_type = &"spawn_rainbow_cells"
+	elif offer.type == RewardOffer.Type.RELIC:
+		effect_type = &"spawn_gold_cells"
+	var deck_full := deck_ids.size() >= RunState.MAX_DECK_SIZE
+	var blocked := offer.type == RewardOffer.Type.CARD and deck_full
 	var synergy := offer_synergy_text(offer, deck_ids)
-	if not synergy.is_empty():
-		var synergy_color := UiStyle.COLOR_YELLOW \
-			if offer_strengthens_main_color(offer, deck_ids) else UiStyle.COLOR_CYAN
-		var synergy_label := UiStyle.make_label(synergy, 12, synergy_color)
-		synergy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(synergy_label)
-	var impact := impact_text(offer, deck_ids)
-	if not impact.is_empty():
-		var impact_label := UiStyle.make_label(impact, 13, UiStyle.COLOR_GREEN)
-		impact_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(impact_label)
-	var button := Button.new()
-	button.name = "ClaimButton"
-	button.text = "ВЗЯТЬ"
-	UiStyle.style_button(button, 21)
-	button.pressed.connect(_on_offer_pressed.bind(index))
-	box.add_child(button)
-	var fx := CardHoverFx.new()
-	panel.add_child(fx)
-	fx.setup(panel, accent, offer.rarity == RewardOffer.Rarity.RARE, float(index) * 0.06)
-	return panel
+	var synergy_color := UiStyle.COLOR_CYAN
+	if offer_strengthens_main_color(offer, deck_ids):
+		synergy_color = UiStyle.COLOR_YELLOW
+	var button_text := "ВЗЯТЬ"
+	if blocked:
+		button_text = "НЕТ МЕСТА"
+	var actions: Array = [
+		{
+			"text": button_text,
+			"accent": UiStyle.COLOR_YELLOW,
+			"font_size": 19,
+			"disabled": blocked,
+			"callback": Callable(self, "_on_offer_pressed").bind(index),
+		},
+	]
+	var view := CardView.new()
+	view.custom_minimum_size = Vector2(0.0, 330.0)
+	view.setup({
+		"kind": _type_label(offer.type),
+		"title": offer.display_name,
+		"card_id": offer.id,
+		"icon_color": icon_color,
+		"tier": tier,
+		"effect_type": String(effect_type),
+		"accent": accent,
+		"name_color": _offer_name_color(offer),
+		"badges": _offer_badges(offer),
+		"description": offer.description,
+		"synergy": synergy,
+		"synergy_color": synergy_color,
+		"impact": impact_text(offer, deck_ids),
+		"foil": offer.rarity == RewardOffer.Rarity.RARE,
+		"intro_delay": float(index) * 0.06,
+		"actions": actions,
+	})
+	return view
 
 
 func _on_offer_pressed(index: int) -> void:
@@ -285,6 +304,13 @@ static func impact_text(offer: RewardOffer, deck_ids: Array[StringName]) -> Stri
 			if not replaced and after_state.deck[card_index] == from_id:
 				after_state.deck[card_index] = to_id
 				replaced = true
+		var remove_text := str(offer.payload.get("remove_card", ""))
+		if not remove_text.is_empty() and after_state.deck.size() > 1:
+			var remove_id := StringName(remove_text)
+			for card_index in after_state.deck.size():
+				if after_state.deck[card_index] == remove_id:
+					after_state.deck.remove_at(card_index)
+					break
 	if target_color < 0:
 		var any_card := CardCatalog.get_card(offer.id)
 		if offer.type == RewardOffer.Type.CARD and any_card != null \
@@ -313,19 +339,29 @@ func _deck_subtitle(deck_ids: Array[StringName]) -> String:
 		return "СОБИРАЙ КОЛОДУ ПОД СВОЙ ЦВЕТ: КАРТЫ ДОБАВЛЯЮТ СИЛУ И МНОЖИТЕЛЬ"
 	var full_prefix := ""
 	if deck_ids.size() >= RunState.MAX_DECK_SIZE:
-		full_prefix = "КОЛОДА ПОЛНА (%d): НОВЫЕ КАРТЫ НЕДОСТУПНЫ / " % RunState.MAX_DECK_SIZE
+		full_prefix = "КОЛОДА ПОЛНА (%d / %d): ПРОДАЙ ИЛИ УЛУЧШИ КАРТУ В МАГАЗИНЕ / " % [
+			deck_ids.size(),
+			RunState.MAX_DECK_SIZE,
+		]
 	var summary := deck_color_summary(deck_ids)
 	var counts: Dictionary = summary.get("counts", {})
 	var names: Array[String] = []
 	for piece_type in GridManager.PIECE_TYPES:
 		var count := int(counts.get(piece_type, 0))
 		if count > 0:
-			names.append("%s: %d" % [_color_name(piece_type), count])
+			names.append("%s%s: %d" % [
+				ColorText.color_symbol(piece_type),
+				_color_name(piece_type),
+				count,
+			])
 	var main_color := int(summary.get("color", -1))
-	var main_text := "ОСНОВНОЙ ЦВЕТ: %s (%d)" % [
-		str(summary.get("name", "")),
-		int(summary.get("count", 0)),
-	] if main_color >= 0 else "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
+	var main_text := "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
+	if main_color >= 0:
+		main_text = "ОСНОВНОЙ ЦВЕТ: %s %s (%d)" % [
+			ColorText.color_symbol(main_color),
+			str(summary.get("name", "")),
+			int(summary.get("count", 0)),
+		]
 	var result_text := "%s%s" % [full_prefix, main_text]
 	if not names.is_empty():
 		result_text += " / КОЛОДА: %s" % ", ".join(names)
@@ -357,6 +393,8 @@ func _offer_accent(offer: RewardOffer) -> Color:
 		var card := CardCatalog.get_card(offer.id)
 		if card != null and card.color >= 0:
 			return PieceVisual.color_for(card.color).lightened(0.18)
+		if card != null and card.color == CardResource.ANY_COLOR:
+			return Color(0.72, 0.58, 1.0, 1.0)
 	return _rarity_color(offer.rarity)
 
 
@@ -364,6 +402,8 @@ func _offer_name_color(offer: RewardOffer) -> Color:
 	var piece_type := _offer_card_color(offer)
 	if piece_type >= 0:
 		return PieceVisual.color_for(piece_type).lightened(0.28)
+	if piece_type == CardResource.ANY_COLOR:
+		return Color(0.94, 0.88, 1.0, 1.0)
 	return UiStyle.COLOR_WHITE
 
 

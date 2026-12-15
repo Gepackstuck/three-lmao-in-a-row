@@ -71,7 +71,10 @@ static func _resolve_cascades(
 		var group_count := matches.size()
 		var color_count := distinct_colors.size()
 		if group_count >= 2 or color_count >= 2:
-			total += 15 * maxi(group_count - 1, 0) + 25 * maxi(color_count - 1, 0)
+			var combo_bonus := 15 * maxi(group_count - 1, 0) + 25 * maxi(color_count - 1, 0)
+			if cascade_depth > 1:
+				combo_bonus = maxi(floori(float(combo_bonus) / float(cascade_depth)), 1)
+			total += combo_bonus
 		if frozen_cleared > 0:
 			var ice_multiplier := 20 + sim_state.ice_break_bonus_extra
 			total += frozen_cleared * ice_multiplier
@@ -104,22 +107,25 @@ static func _find_best_move(
 				if grid.get_piece(first) == grid.get_piece(second):
 					continue
 				grid.swap(first, second)
+				if not MatchThreeLogic.has_match_at(grid, first) \
+						and not MatchThreeLogic.has_match_at(grid, second):
+					grid.swap(first, second)
+					continue
 				var matches := MatchThreeLogic.find_matches(grid)
-				if not matches.is_empty():
-					var move_score := 0
-					var move_mult := 0
-					var frozen_bonus := 0
-					for match_group in matches:
-						var preview := deck_manager.preview_match_group(match_group)
-						move_score += int(preview.get("score", 0))
-						move_mult += int(preview.get("mult", 1))
-						for cell in match_group.cells:
-							if grid.is_frozen(cell):
-								frozen_bonus += 20 + sim_state.ice_break_bonus_extra
-					move_score += frozen_bonus
-					if move_score > best_score or (move_score == best_score and move_mult > best_score_with_mult):
-						best_score = move_score
-						best_score_with_mult = move_mult
-						best_move = [first, second]
+				var move_score := 0
+				var move_mult := 0
+				var frozen_bonus := 0
+				for match_group in matches:
+					var preview := deck_manager.preview_match_group(match_group)
+					move_score += int(preview.get("score", 0))
+					move_mult += int(preview.get("mult", 1))
+					for cell in match_group.cells:
+						if grid.is_frozen(cell):
+							frozen_bonus += 20 + sim_state.ice_break_bonus_extra
+				move_score += frozen_bonus
 				grid.swap(first, second)
+				if move_score > best_score or (move_score == best_score and move_mult > best_score_with_mult):
+					best_score = move_score
+					best_score_with_mult = move_mult
+					best_move = [first, second]
 	return best_move

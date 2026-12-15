@@ -19,6 +19,8 @@ const TEST_SUITES: Array[GDScript] = [
 	preload("res://tests/test_deck_mutation_manager.gd"),
 	preload("res://tests/test_cards_deck.gd"),
 	preload("res://tests/test_sfx_director.gd"),
+	preload("res://tests/test_music_director.gd"),
+	preload("res://tests/test_dilemmas.gd"),
 ]
 
 

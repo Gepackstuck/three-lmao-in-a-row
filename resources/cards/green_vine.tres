@@ -6,12 +6,12 @@
 script = ExtResource("1_card")
 id = &"green_vine"
 display_name = "Зелёная лоза"
-description = "Группа 4+ зелёных: +15 силы и добавляет 2 новые фишки. На каскаде со 2-го шага: ещё +2 к множителю."
+description = "Группа 4+ зелёных: +25 силы. На каскаде со 2-го шага: ещё +2 к множителю."
 color = 2
 tier = 1
-effect_type = &"spawn_pieces"
-effect_value = 2
-chips_bonus = 15
+effect_type = &"none"
+effect_value = 0
+chips_bonus = 25
 mult_bonus = 0
 scale_chips = 0
 scale_mult = 0

@@ -1,0 +1,59 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 50 runs per deck/stake, policy=normal agent=greedy seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   50   46  92.0%     11.64         12     62493
+BASE             A7    |   50   27  54.0%      9.22         12     59834
+
+DEATHS BY FLOOR: { 10: 2, 8: 5, 5: 3, 11: 3, 4: 2, 6: 4, 9: 4, 2: 3, 12: 1 }
+TOP SCORES: [110875, 107852, 107784, 105835, 95592, 95498, 94101, 93807]
+DILEMMAS: { "НАЛОГОВЫЙ ИНСПЕКТОР": 55, "ТЁМНАЯ СДЕЛКА": 37, "МАСТЕР РЫЧАГА": 54, "ЦВЕТОВОЙ КОНТРАКТ": 62, "ПОЛЕВАЯ МАСТЕРСКАЯ": 54 }
+BOSS DEATHS: { "color_buyer/ban_color": 3, "ice_director/freeze_row": 1, "stone_judge/min_group_four": 2, "carnival_king/gravity_shift": 1, "ash_mage/charge_drain": 1 }
+GOLD: avg_final=82.6 avg_spent=102.1 avg_shop_purchases=4.41 avg_dilemma_spent=16.1
+
+TOP PICKS
+  echo_cascade             36
+  overtime                 36
+  blast_core               35
+  iron_ingot               35
+  orange_spark             35
+  free_lever               33
+  prism_cell               31
+  yellow_glow              30
+  green_garden             29
+  red_pulse                29
+  gold_magnet              28
+  glass_cutter             28
+  RELIC cell_alchemist     14
+  RELIC iron_ingot         13
+  RELIC green_garden       12
+  RELIC gold_rush          11
+  RELIC blast_core         11
+  RELIC orange_spark       10
+  RELIC prism_cell         10
+  RELIC haggler            10
+
+CARD WIN RATES (owned at end)
+  rainbow_bridge           100  73.0%
+  glass_edge               100  73.0%
+  glass_cannon             100  73.0%
+  molten_core              100  73.0%
+  rainbow_weave            100  73.0%
+  fragile_genius           100  73.0%
+RELIC WIN RATES (owned at end)
+  purple_lens                9 100.0%
+  second_wind               12 100.0%
+  red_lens                  19  78.9%
+  gold_rush                 20  90.0%
+  cell_alchemist            22  81.8%
+  gilded_pocket             25  72.0%
+  lucky_coin                25  92.0%
+  stone_heart               27  92.6%
+  blue_heart                27  88.9%
+  glass_cutter              28  85.7%
+  haggler                   28  75.0%
+  charge_core               28  78.6%
+  green_garden              30  73.3%
+  red_pulse                 30  83.3%
+  gold_magnet               30  83.3%
+  prism_cell                31  90.3%

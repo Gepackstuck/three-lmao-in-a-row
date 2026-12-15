@@ -17,7 +17,7 @@ static func all_bosses() -> Array[Dictionary]:
 			"id": &"color_buyer",
 			"name": "СКУПЩИК ЦВЕТА",
 			"mechanic": MECHANIC_BAN_COLOR,
-			"description": "Запрещает цвет: матчи этого цвета не приносят очков.",
+			"description": "Запрещает цвет: матчи этого цвета приносят 50% очков.",
 			"param": 0,
 		},
 		{
@@ -52,7 +52,7 @@ static func all_bosses() -> Array[Dictionary]:
 			"id": &"stone_judge",
 			"name": "КАМЕННЫЙ СУДЬЯ",
 			"mechanic": MECHANIC_MIN_GROUP_FOUR,
-			"description": "Очки приносят только группы из 4+ фишек.",
+			"description": "Группы из 3 фишек дают только 50% очков.",
 			"param": 0,
 		},
 		{
@@ -91,15 +91,33 @@ static func pick_for_floor(
 	match mechanic:
 		MECHANIC_BAN_COLOR:
 			var colors: Array[int] = []
+			var color_counts: Dictionary = {}
 			if run_state != null:
 				for card_id in run_state.deck:
 					var card := CardCatalog.get_card(card_id)
-					if card != null and card.color >= 0 and not colors.has(card.color):
-						colors.append(card.color)
+					if card != null and card.color >= 0:
+						if not colors.has(card.color):
+							colors.append(card.color)
+						color_counts[card.color] = int(color_counts.get(card.color, 0)) + 1
 			if colors.is_empty():
 				for piece_type in GridManager.PIECE_TYPES:
 					colors.append(piece_type)
-			boss["color"] = colors[boss_rng.randi_range(0, colors.size() - 1)]
+			var ban_candidates: Array[int] = []
+			if colors.size() > 1:
+				var dominant := colors[0]
+				for color in colors:
+					if int(color_counts.get(color, 0)) > int(color_counts.get(dominant, 0)):
+						dominant = color
+				for color in colors:
+					if color != dominant:
+						ban_candidates.append(color)
+			if ban_candidates.is_empty():
+				for piece_type in GridManager.PIECE_TYPES:
+					if not colors.has(piece_type):
+						ban_candidates.append(piece_type)
+			if ban_candidates.is_empty():
+				ban_candidates = colors
+			boss["color"] = ban_candidates[boss_rng.randi_range(0, ban_candidates.size() - 1)]
 		MECHANIC_FREEZE_ROW:
 			boss["param"] = boss_rng.randi_range(1, maxi(half_board, 1))
 		_:

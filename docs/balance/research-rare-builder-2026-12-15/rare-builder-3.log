@@ -1,0 +1,91 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 20 runs per deck/stake, policy=normal agent=greedy seed_offset=10000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |    5    4  80.0%     11.80         12     17992
+BASE             A7    |    5    1  20.0%      6.00         12     11367
+RED              A0    |    5    4  80.0%     11.00         12     16305
+RED              A7    |    5    0   0.0%      4.40         11      7463
+ICE              A0    |    5    2  40.0%      9.60         12     14193
+ICE              A7    |    5    1  20.0%      5.40         12      7647
+GROWTH           A0    |    5    3  60.0%      9.80         12     13581
+GROWTH           A7    |    5    0   0.0%      5.00          8      7373
+YELLOW           A0    |    5    4  80.0%     11.80         12     17570
+YELLOW           A7    |    5    0   0.0%      3.00          7      3459
+PURPLE           A0    |    5    4  80.0%     11.60         12     18789
+PURPLE           A7    |    5    2  40.0%      6.60         12     11318
+ORANGE           A0    |    5    4  80.0%     11.60         12     18617
+ORANGE           A7    |    5    1  20.0%      4.80         12     10236
+GAMBLER          A0    |    5    4  80.0%     11.00         12     17271
+GAMBLER          A7    |    5    2  40.0%      8.60         12     18970
+MECHANIC         A0    |    5    3  60.0%     11.00         12     18173
+MECHANIC         A7    |    5    1  20.0%      7.00         12     11332
+COLLECTOR        A0    |    5    4  80.0%     11.80         12     17271
+COLLECTOR        A7    |    5    0   0.0%      5.00          9      8682
+
+DEATHS BY FLOOR: { 12: 7, 4: 6, 5: 6, 1: 6, 8: 8, 9: 4, 6: 5, 2: 4, 7: 3, 11: 3, 10: 2, 3: 2 }
+TOP SCORES: [33436, 29917, 28032, 27349, 26899, 26588, 26056, 24147]
+DILEMMAS: { "ЦВЕТОВОЙ КОНТРАКТ": 39, "НАЛОГОВЫЙ ИНСПЕКТОР": 51, "ПОЛЕВАЯ МАСТЕРСКАЯ": 36, "МАСТЕР РЫЧАГА": 43, "ТЁМНАЯ СДЕЛКА": 26, "КОНТРАБАНДИСТ": 20 }
+BOSS DEATHS: { "carnival_king/gravity_shift": 5, "stone_judge/min_group_four": 4, "color_buyer/ban_color": 6, "snow_queen/freeze_cells": 4, "clockmaker/turn_tax": 1, "ice_director/freeze_row": 1 }
+GOLD: avg_final=61.0 avg_spent=66.1 avg_shop_purchases=1.93 avg_dilemma_spent=29.2
+
+TOP PICKS
+  upgrade_card             19
+  stone_heart              15
+  glass_cannon             12
+  blast_core               11
+  lucky_coin               11
+  haggler                  11
+  gilded_pocket            10
+  blue_heart               10
+  red_frenzy               9
+  overtime                 9
+  orange_spark             9
+  iron_ingot               8
+  RELIC stone_heart        8
+  RELIC lucky_coin         5
+  RELIC blast_core         5
+  RELIC gilded_pocket      5
+  RELIC blue_heart         4
+  RELIC orange_spark       3
+  RELIC gold_magnet        3
+  RELIC iron_ingot         3
+
+CARD WIN RATES (owned at end)
+  red_orb                   64  32.8%
+  blue_ice                  42  31.0%
+  red_laser                 40  77.5%
+  green_growth              40  27.5%
+  blue_glacier              35  57.1%
+  green_forest              25  64.0%
+  yellow_coin               20  50.0%
+  purple_vortex             16  50.0%
+  purple_battery            13  53.8%
+  glass_cannon              13  46.2%
+  orange_barrel             12  58.3%
+  purple_maelstrom          11  54.5%
+  yellow_spark              10  40.0%
+  green_vine                10  40.0%
+  red_frenzy                10  50.0%
+  red_mirror                 9  44.4%
+  red_ember                  9  77.8%
+  cursed_jackpot             8  50.0%
+  blue_tide                  8  50.0%
+  orange_ram                 8  37.5%
+RELIC WIN RATES (owned at end)
+  glass_cutter               5  80.0%
+  echo_cascade               5  40.0%
+  green_garden               5  40.0%
+  red_pulse                  5   0.0%
+  prism_cell                 6  66.7%
+  free_lever                 7  71.4%
+  gold_magnet                8  62.5%
+  iron_ingot                 9  55.6%
+  orange_spark               9  66.7%
+  overtime                  10  70.0%
+  blue_heart                10  70.0%
+  haggler                   11  63.6%
+  gilded_pocket             11  54.5%
+  blast_core                12  66.7%
+  lucky_coin                12  66.7%
+  stone_heart               15 100.0%

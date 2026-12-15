@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"fragile_genius"
 display_name = "Хрупкий гений"
-description = "Группа 3+ фиолетовых: +3 к множителю, но 2 случайные клетки замерзают на 2 хода."
+description = "Группа 3+ фиолетовых: +1 к множителю, но 2 случайные клетки замерзают на 2 хода."
 color = 4
 tier = 0
 effect_type = &"freeze_random"
 effect_value = 2
 chips_bonus = 0
-mult_bonus = 3
+mult_bonus = 1
 icon = ""

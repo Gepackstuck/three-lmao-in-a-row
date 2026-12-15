@@ -821,7 +821,7 @@ func animate_swap(first: Vector2i, second: Vector2i) -> void:
 	await tween.finished
 
 
-func animate_clear(cells: Array[Vector2i]) -> void:
+func animate_clear(cells: Array[Vector2i], speed: float = 1.0) -> void:
 	set_hover_cell(INVALID_CELL)
 	var doomed: Array[PieceVisual] = []
 	for cell in cells:
@@ -833,8 +833,9 @@ func animate_clear(cells: Array[Vector2i]) -> void:
 	if doomed.is_empty():
 		return
 	var last_tween: Tween = null
+	var safe_speed := maxf(speed, 0.2)
 	for piece in doomed:
-		last_tween = piece.play_clear()
+		last_tween = piece.play_clear(1.0 / safe_speed)
 	if last_tween != null:
 		await last_tween.finished
 	for piece in doomed:
@@ -843,7 +844,7 @@ func animate_clear(cells: Array[Vector2i]) -> void:
 		piece.queue_free()
 
 
-func animate_gravity(moves: Array[GravityController.Move]) -> void:
+func animate_gravity(moves: Array[GravityController.Move], speed: float = 1.0) -> void:
 	var pending_moves: Array[GravityController.Move] = []
 	var pending_pieces: Array[PieceVisual] = []
 	for move in moves:
@@ -858,6 +859,7 @@ func animate_gravity(moves: Array[GravityController.Move]) -> void:
 	for move in pending_moves:
 		_piece_nodes.erase(move.from)
 	var last_tween: Tween = null
+	var duration := maxf(FALL_DURATION / maxf(speed, 0.2), 0.07)
 	for index in pending_moves.size():
 		var move := pending_moves[index]
 		var piece := pending_pieces[index]
@@ -866,13 +868,14 @@ func animate_gravity(moves: Array[GravityController.Move]) -> void:
 		var horizontal_shift := float(move.from.x - move.to.x)
 		var vertical_shift := float(move.from.y - move.to.y)
 		var tilt := clampf((horizontal_shift + vertical_shift) * 0.12, -0.2, 0.2)
-		last_tween = piece.fall_to(cell_to_world(move.to, _grid_size), FALL_DURATION, tilt)
+		last_tween = piece.fall_to(cell_to_world(move.to, _grid_size), duration, tilt)
 	if last_tween != null:
 		await last_tween.finished
 
 
-func animate_spawn(cells: Array[Vector2i], grid: GridManager) -> void:
+func animate_spawn(cells: Array[Vector2i], grid: GridManager, speed: float = 1.0) -> void:
 	var last_tween: Tween = null
+	var duration := maxf(SPAWN_DURATION / maxf(speed, 0.2), 0.07)
 	for cell in cells:
 		if not grid.is_valid_position(cell):
 			continue
@@ -888,7 +891,7 @@ func animate_spawn(cells: Array[Vector2i], grid: GridManager) -> void:
 		var target := cell_to_world(cell, _grid_size)
 		var piece := _create_piece(piece_type, cell, target)
 		_piece_nodes[cell] = piece
-		last_tween = piece.drop_to(target, SPAWN_HEIGHT, SPAWN_DURATION)
+		last_tween = piece.drop_to(target, SPAWN_HEIGHT, duration)
 	if last_tween != null:
 		await last_tween.finished
 
@@ -1044,7 +1047,7 @@ func _build_tiles(size: Vector2i) -> void:
 	var skin_colors := CosmeticCatalog.board_colors(String(_board_skin_id))
 	var underlay_material := StandardMaterial3D.new()
 	var underlay_color: Color = skin_colors.get("underlay", Color(0.3, 0.11, 0.58, 1.0))
-	underlay_material.albedo_color = underlay_color
+	underlay_material.albedo_color = underlay_color.darkened(.8)
 	underlay_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var underlay := MeshInstance3D.new()
 	underlay.name = "GlowUnderlay"
@@ -1052,8 +1055,7 @@ func _build_tiles(size: Vector2i) -> void:
 	underlay.material_override = underlay_material
 	underlay.position = Vector3(0.0, TILE_TOP_Y - 0.018, 0.0)
 	_tiles_root.add_child(underlay)
-	var tile_mesh := BoxMesh.new()
-	tile_mesh.size = Vector3(0.9, 0.05, 0.9)
+	var tile_mesh := ModelGeometry.rounded_box(Vector3(.94, .06, .94), .025, 3)
 	var tile_a_color: Color = skin_colors.get("tile_a", Color(0.055, 0.045, 0.13))
 	var tile_b_color: Color = skin_colors.get("tile_b", Color(0.088, 0.068, 0.195))
 	var material_a := _make_tile_material(tile_a_color)
@@ -1071,14 +1073,14 @@ func _build_tiles(size: Vector2i) -> void:
 func _make_tile_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.5
+	material.roughness = 0.52
 	material.metallic = 0.16
 	material.normal_enabled = true
 	material.normal_texture = SurfaceTextures.normal_map_texture()
-	material.normal_scale = 0.09
+	material.normal_scale = 0.0
 	material.emission_enabled = true
 	material.emission = Color(color.r * 0.5, color.g * 0.32, color.b * 0.85)
-	material.emission_energy_multiplier = 0.15
+	material.emission_energy_multiplier = 0.0
 	return material
 
 
@@ -1120,29 +1122,11 @@ func _build_frame(size: Vector2i) -> void:
 	_frame_root = Node3D.new()
 	_frame_root.name = "NeonFrame"
 	add_child(_frame_root)
-	var rail_material := StandardMaterial3D.new()
-	rail_material.albedo_color = Color(1.0, 0.78, 0.34)
-	rail_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var corner_material := StandardMaterial3D.new()
-	corner_material.albedo_color = Color(0.95, 0.22, 0.58)
-	corner_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var half_x := float(size.x) * CELL_SIZE * 0.5 + 0.08
-	var half_z := float(size.y) * CELL_SIZE * 0.5 + 0.08
-	var thickness := 0.1
-	var height := 0.11
-	var horizontal_mesh := BoxMesh.new()
-	horizontal_mesh.size = Vector3(float(size.x) * CELL_SIZE + 0.28, height, thickness)
-	var vertical_mesh := BoxMesh.new()
-	vertical_mesh.size = Vector3(thickness, height, float(size.y) * CELL_SIZE + 0.28)
-	_add_frame_part(horizontal_mesh, Vector3(0.0, 0.1, half_z), rail_material)
-	_add_frame_part(horizontal_mesh, Vector3(0.0, 0.1, -half_z), rail_material)
-	_add_frame_part(vertical_mesh, Vector3(half_x, 0.1, 0.0), rail_material)
-	_add_frame_part(vertical_mesh, Vector3(-half_x, 0.1, 0.0), rail_material)
-	var corner_mesh := BoxMesh.new()
-	corner_mesh.size = Vector3(0.24, 0.2, 0.24)
-	for corner_x in [-half_x, half_x]:
-		for corner_z in [-half_z, half_z]:
-			_add_frame_part(corner_mesh, Vector3(corner_x, 0.11, corner_z), corner_material)
+	var metal := ModelGeometry.material(Color("a6b5b7"),.75,.28)
+	var gasket := ModelGeometry.material(Color("1c3038"),.2,.55)
+	var dimensions := Vector2(float(size.x)+.22,float(size.y)+.22)
+	_add_frame_part(ModelGeometry.rect_frame(dimensions,.18,.085,.065),Vector3(0,.045,0),metal)
+	_add_frame_part(ModelGeometry.rect_frame(dimensions+Vector2.ONE*.17,.22,.07,.07),Vector3(0,-.005,0),gasket)
 
 
 func _add_frame_part(mesh: Mesh, local_position: Vector3, material: Material) -> void:

@@ -72,7 +72,7 @@ func test_start_run_initializes_state_and_emits_signals() -> void:
 	assert_equal(state.floors_cleared, 0)
 	assert_equal(state.max_hp, RunState.DEFAULT_MAX_HP)
 	assert_equal(state.hp, state.max_hp)
-	assert_equal(state.gold, 0)
+	assert_equal(state.gold, 15)
 	assert_equal(state.gravity_charges, RunState.DEFAULT_GRAVITY_CHARGES)
 	assert_equal(state.max_gravity_charges, RunState.DEFAULT_GRAVITY_CHARGES)
 	assert_equal(state.deck, [&"red_orb", &"blue_ice", &"green_growth"])
@@ -155,7 +155,7 @@ func test_apply_reward_handles_all_offer_types() -> void:
 		hp_events.append(Vector2i(current, maximum))
 	)
 	assert_true(manager.apply_reward(_offer(RewardOffer.Type.GOLD, RewardOffer.GOLD_ID, 12)))
-	assert_equal(state.gold, 12)
+	assert_equal(state.gold, 27)
 	assert_true(manager.apply_reward(_offer(RewardOffer.Type.CARD, &"yellow_bolt")))
 	assert_equal(state.deck.back(), &"yellow_bolt")
 	assert_true(manager.apply_reward(_offer(RewardOffer.Type.RELIC, &"free_lever")))
@@ -220,10 +220,10 @@ func test_damage_and_death_emit_result_and_clear_run_state() -> void:
 	assert_false(result.victory)
 	assert_equal(result.run_seed, 123)
 	assert_equal(result.floors_cleared, 0)
-	assert_equal(result.final_gold, 20)
-	assert_equal(result.meta_currency_gained, 20)
+	assert_equal(result.final_gold, 35)
+	assert_equal(result.meta_currency_gained, 35)
 	assert_equal(result.final_state["hp"], 0)
-	assert_equal(result.final_state["gold"], 20)
+	assert_equal(result.final_state["gold"], 35)
 	assert_equal(manager.get_last_result(), result)
 	manager.apply_damage(5)
 	manager.end_run(true)
@@ -280,7 +280,7 @@ func test_start_run_after_death_resets_run_state() -> void:
 	assert_equal(state.run_seed, 654)
 	assert_equal(state.floor_number, 1)
 	assert_equal(state.floors_cleared, 0)
-	assert_equal(state.gold, 0)
+	assert_equal(state.gold, 15)
 	assert_equal(state.hp, state.max_hp)
 	assert_equal(state.hp, RunState.DEFAULT_MAX_HP)
 	assert_equal(state.relic_ids.size(), 0)
@@ -393,7 +393,7 @@ func test_loadout_applies_and_snapshot_restore() -> void:
 	var state: RunState = manager.get_run_state()
 	assert_equal(state.max_hp, 40)
 	assert_equal(state.hp, 40)
-	assert_equal(state.gold, 7)
+	assert_equal(state.gold, 22)
 	assert_equal(state.deck, [&"red_orb"])
 	assert_equal(state.relic_ids, [&"charge_core"])
 	assert_equal(state.max_gravity_charges, 6)
@@ -410,7 +410,7 @@ func test_loadout_applies_and_snapshot_restore() -> void:
 	assert_true(manager.restore_snapshot(snapshot))
 	assert_equal(manager.get_floor_score(), score_before)
 	assert_equal(manager.get_turns_used(), turns_before)
-	assert_equal(manager.get_run_state().gold, 7)
+	assert_equal(manager.get_run_state().gold, 22)
 	assert_equal(manager.get_run_state().hp, 40)
 	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
 	manager.free()
@@ -429,7 +429,7 @@ func test_ascension_scales_target_and_turns() -> void:
 	assert_equal(hard.ascension_level, 4)
 	assert_true(hard_floor.target_score > normal_target)
 	assert_equal(hard.get_target_score(), int(round(float(normal_target) * (1.0 + 0.08 * 4.0) / 10.0)) * 10)
-	assert_equal(hard.get_turn_limit(), maxi(normal_limit - 1, 3))
+	assert_equal(hard.get_turn_limit(), normal_limit)
 	hard.free()
 	var extreme = _new_manager()
 	extreme.start_run(4242, {
@@ -440,7 +440,7 @@ func test_ascension_scales_target_and_turns() -> void:
 	var extreme_state: RunState = extreme.get_run_state()
 	assert_equal(extreme_state.deck_id, &"purple")
 	assert_equal(extreme_state.max_gravity_charges, 2)
-	assert_equal(extreme.get_turn_limit(), maxi(normal_limit - 2, 3))
+	assert_equal(extreme.get_turn_limit(), maxi(normal_limit - 1, 3))
 	var extreme_result: RunResult = extreme.end_run(false)
 	assert_equal(extreme_result.deck_id, &"purple")
 	extreme.free()
@@ -454,14 +454,16 @@ func test_deck_passives_and_stake_rules_depend_on_deck() -> void:
 	assert_equal(int(red_effects["target_bonus_percent"]), 9)
 	assert_equal(int(purple_effects["target_bonus_percent"]), 7)
 	assert_equal(int(RunSetupCatalog.stake_effects_for(&"base", 2)["turn_penalty"]), 0)
-	assert_equal(int(RunSetupCatalog.stake_effects_for(&"ice", 2)["turn_penalty"]), 1)
+	assert_equal(int(RunSetupCatalog.stake_effects_for(&"ice", 2)["turn_penalty"]), 0)
+	assert_equal(int(RunSetupCatalog.stake_effects_for(&"base", 6)["turn_penalty"]), 0)
+	assert_equal(int(RunSetupCatalog.stake_effects_for(&"base", 7)["turn_penalty"]), 1)
 	assert_equal(int(RunSetupCatalog.stake_effects_for(&"purple", 3)["charge_penalty"]), 1)
 	assert_equal(int(RunSetupCatalog.stake_effects_for(&"red", 3)["charge_penalty"]), 0)
 	var yellow = _new_manager()
 	yellow.start_run(101, {"deck_id": &"yellow", "ascension": 4})
 	var yellow_state: RunState = yellow.get_run_state()
 	assert_equal(yellow_state.free_shop_rerolls_per_shop, 0)
-	assert_equal(yellow_state.gold, 15)
+	assert_equal(yellow_state.gold, 10)
 	yellow.free()
 	var red = _new_manager()
 	red.start_run(102, {"deck_id": &"red"})
@@ -476,6 +478,7 @@ func test_deck_passives_and_stake_rules_depend_on_deck() -> void:
 	base.start_run(104, {"deck_id": &"base"})
 	var base_state: RunState = base.get_run_state()
 	assert_equal(base_state.free_shop_rerolls_per_shop, 1)
+	assert_equal(base_state.gold, 15)
 	assert_equal(base_state.cascade_score_bonus, 0)
 	base.free()
 	var growth = _new_manager()
@@ -488,7 +491,7 @@ func test_deck_passives_and_stake_rules_depend_on_deck() -> void:
 	purple.free()
 	var ice = _new_manager()
 	ice.start_run(107, {"deck_id": &"ice"})
-	assert_equal(ice.get_run_state().ice_break_bonus_extra, 10)
+	assert_equal(ice.get_run_state().ice_break_bonus_extra, 30)
 	ice.free()
 
 
@@ -523,15 +526,20 @@ func test_route_options_offer_normal_elite_skip_and_boss() -> void:
 	assert_equal(early_options[1].kind, RouteOption.Kind.SKIP)
 	assert_equal(early_options[1].target_floor, 3)
 	var options := RouteOption.generate_options(12345, 3, 12)
-	assert_equal(options.size(), 3)
+	assert_equal(options.size(), 2)
 	assert_equal(options[0].kind, RouteOption.Kind.NORMAL)
 	assert_equal(options[0].target_floor, 3)
 	assert_equal(options[1].kind, RouteOption.Kind.ELITE)
-	assert_equal(options[2].kind, RouteOption.Kind.SKIP)
-	assert_equal(options[2].target_floor, 4)
-	assert_false(options[2].tag_id == &"")
-	assert_false(options[2].tag_title.is_empty())
-	assert_false(options[2].tag_description.is_empty())
+	assert_false(options.any(func(option: RouteOption) -> bool:
+		return option.kind == RouteOption.Kind.SKIP
+	))
+	var mid_options := RouteOption.generate_options(12345, 5, 12)
+	assert_equal(mid_options.size(), 3)
+	assert_equal(mid_options[2].kind, RouteOption.Kind.SKIP)
+	assert_equal(mid_options[2].target_floor, 6)
+	assert_false(mid_options[2].tag_id == &"")
+	assert_false(mid_options[2].tag_title.is_empty())
+	assert_false(mid_options[2].tag_description.is_empty())
 	var boss_options := RouteOption.generate_options(12345, 4, 12)
 	assert_equal(boss_options.size(), 1)
 	assert_equal(boss_options[0].kind, RouteOption.Kind.BOSS)
@@ -615,8 +623,8 @@ func test_preview_match_group_exposes_card_contributions() -> void:
 	group.tier = MatchThreeLogic.Tier.BASE
 	var preview := manager.preview_match_group(group)
 	assert_equal(int(preview.get("chips", 0)), 30)
-	assert_equal(int(preview.get("mult", 0)), 3)
-	assert_equal(int(preview.get("score", 0)), 90)
+	assert_equal(int(preview.get("mult", 0)), 2)
+	assert_equal(int(preview.get("score", 0)), 60)
 	var cards_value: Variant = preview.get("cards", [])
 	assert_true(cards_value is Array)
 	if cards_value is Array:
@@ -625,7 +633,7 @@ func test_preview_match_group_exposes_card_contributions() -> void:
 		if cards.size() == 1 and cards[0] is Dictionary:
 			var card: Dictionary = cards[0]
 			assert_equal(StringName(str(card.get("card_id", ""))), &"red_orb")
-			assert_equal(int(card.get("mult", 0)), 2)
+			assert_equal(int(card.get("mult", 0)), 1)
 
 
 func test_saved_run_roundtrip_restores_floor_and_state() -> void:
@@ -654,7 +662,7 @@ func test_boss_floors_have_names_and_signature_rules() -> void:
 		var data := generator.generate(12345, floor_number, _fresh_state())
 		assert_equal(data.floor_type, FloorData.FloorType.BOSS)
 		assert_false(data.boss_name.is_empty())
-		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)
+		assert_equal(data.modifiers.size(), FloorGenerator.MIN_MODIFIERS)
 	var rebuilt := FloorData.from_dict(generator.generate(12345, 8, _fresh_state()).to_dict())
 	assert_false(rebuilt.boss_name.is_empty())
 	assert_false(rebuilt.boss_id == &"")
@@ -689,7 +697,7 @@ func test_endless_mode_continues_past_final_floor() -> void:
 
 func test_route_options_scale_tags_and_report_tradeoffs() -> void:
 	var seen_tags: Array[StringName] = []
-	for floor_number in [2, 3, 5, 7, 9, 11]:
+	for floor_number in [2, 5, 6, 9, 10]:
 		var found_skip := false
 		for seed_value in range(0, 120):
 			var options := RouteOption.generate_options(seed_value, floor_number, 12, 1.5)
@@ -717,19 +725,24 @@ func test_route_options_scale_tags_and_report_tradeoffs() -> void:
 				seen_tags.append(skip_option.tag_id)
 			match skip_option.tag_id:
 				RouteOption.TAG_GOLD:
-					assert_equal(skip_option.value, 30 + 5 * floor_number)
+					assert_equal(skip_option.value, 20 + 3 * floor_number)
 				RouteOption.TAG_TURN:
-					assert_equal(skip_option.value, 2 + floor_number / 8)
-					assert_true(skip_option.tag_description.contains("+%d" % skip_option.value))
+					assert_equal(skip_option.value, 1)
+					assert_true(skip_option.tag_description.contains("+1"))
 				RouteOption.TAG_UPGRADE:
-					assert_equal(skip_option.value, 1 + floor_number / 6)
+					assert_equal(skip_option.value, 1)
 					assert_true(skip_option.tag_description.contains("выбери"))
 				RouteOption.TAG_CASCADE:
-					assert_equal(skip_option.value, 1 + floor_number / 4)
+					assert_equal(skip_option.value, 1)
 					assert_true(skip_option.tag_description.contains("бесплатн"))
 			assert_false(skip_option.tag_title.is_empty())
 		assert_true(found_skip)
 	assert_equal(seen_tags.size(), 4)
+	for skipped_floor in [3, 7, 11]:
+		var pre_boss_options := RouteOption.generate_options(12345, skipped_floor, 12)
+		assert_false(pre_boss_options.any(func(option: RouteOption) -> bool:
+			return option.kind == RouteOption.Kind.SKIP
+		))
 	var elite_options := RouteOption.generate_options(12345, 5, 12)
 	var elite_option: RouteOption = null
 	for option in elite_options:
@@ -738,7 +751,15 @@ func test_route_options_scale_tags_and_report_tradeoffs() -> void:
 	assert_true(elite_option != null)
 	if elite_option != null:
 		assert_equal(elite_option.elite_gold_bonus, FloorGenerator.elite_clear_gold_bonus(5))
-		assert_equal(elite_option.target_growth_percent, 12)
+		var normal_option_for_elite: RouteOption = null
+		for option in elite_options:
+			if option.kind == RouteOption.Kind.NORMAL:
+				normal_option_for_elite = option
+		if normal_option_for_elite != null:
+			var expected_elite_growth := roundi(
+				(float(elite_option.preview_target) / float(normal_option_for_elite.preview_target) - 1.0) * 100.0
+			)
+			assert_equal(elite_option.target_growth_percent, expected_elite_growth)
 		assert_true(elite_option.description.contains("+%d" % elite_option.elite_gold_bonus))
 		assert_true(FloorGenerator.clear_gold_base(5, FloorData.FloorType.ELITE)
 			> FloorGenerator.clear_gold_base(5, FloorData.FloorType.NORMAL))
@@ -765,6 +786,12 @@ func test_skip_tags_apply_through_run_manager_and_serialize() -> void:
 	gold_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_GOLD, 45))
 	assert_equal(gold_manager.get_run_state().gold, gold_before + 45)
 	assert_equal(gold_manager.get_run_state().floor_number, 3)
+	var skipped_floor: FloorData = gold_manager.get_current_floor()
+	assert_true(skipped_floor.get_modifier_ids().has(&"curse_turn"))
+	assert_equal(
+		skipped_floor.turn_limit,
+		FloorGenerator.turn_limit_for_floor(3) - 1
+	)
 	gold_manager.free()
 	var turn_manager = _new_manager()
 	turn_manager.start_run(78)
@@ -815,9 +842,9 @@ func test_new_starter_deck_passives() -> void:
 	var collector = _new_manager()
 	collector.start_run(305, {"deck_id": &"collector"})
 	var collector_state: RunState = collector.get_run_state()
-	assert_equal(collector_state.target_bonus_percent, 15)
+	assert_equal(collector_state.target_bonus_percent, 5)
 	assert_equal(collector_state.deck.size(), 5)
-	assert_equal(collector.get_target_score(), 150)
+	assert_equal(collector.get_target_score(), 210)
 	var collector_again = _new_manager()
 	collector_again.start_run(305, {"deck_id": &"collector"})
 	assert_equal(collector_again.get_run_state().deck, collector_state.deck)
@@ -859,7 +886,7 @@ func test_daily_weekly_modifiers_and_puzzle_mode() -> void:
 	assert_true(daily_state.is_daily)
 	assert_equal(daily_state.daily_modifier_id, &"test_gold")
 	assert_equal(daily_state.daily_modifier_title, "ТЕСТ")
-	assert_equal(daily_state.gold, 50)
+	assert_equal(daily_state.gold, 65)
 	daily_manager.free()
 	var weekly_manager = _new_manager()
 	weekly_manager.start_run(43, {
@@ -875,9 +902,9 @@ func test_daily_weekly_modifiers_and_puzzle_mode() -> void:
 	var weekly_state: RunState = weekly_manager.get_run_state()
 	assert_true(weekly_state.is_weekly)
 	assert_equal(weekly_state.weekly_key, "W100")
-	assert_equal(weekly_state.gold, 40)
-	assert_equal(weekly_manager.get_target_score(), 160)
-	assert_equal(weekly_manager.get_turn_limit(), 3)
+	assert_equal(weekly_state.gold, 55)
+	assert_equal(weekly_manager.get_target_score(), 240)
+	assert_equal(weekly_manager.get_turn_limit(), 4)
 	weekly_manager.free()
 	var puzzle_manager = _new_manager()
 	var puzzle_state: RunState = puzzle_manager.start_puzzle(&"first_steps")
@@ -959,4 +986,21 @@ func test_apply_reward_tracks_picked_cards_and_relics() -> void:
 	var restored := RunState.from_dict(state.to_dict())
 	assert_equal(int(restored.picked_cards.get("yellow_bolt", 0)), 2)
 	assert_equal(int(restored.picked_relics.get("gold_magnet", 0)), 1)
+	manager.free()
+
+
+func test_full_deck_stale_rewards_become_claimable_gold() -> void:
+	var manager = _new_manager()
+	var state: RunState = manager.start_run(1717)
+	while not state.is_deck_full():
+		state.add_card(&"red_orb")
+	manager.get_current_floor().reward_options = [_offer(RewardOffer.Type.CARD, &"blue_ice")]
+	assert_true(manager.complete_floor())
+	manager.refresh_reward_availability()
+	var reward: RewardOffer = manager.get_current_floor().reward_options[0]
+	assert_equal(reward.type, RewardOffer.Type.GOLD)
+	var gold := state.gold
+	assert_true(manager.choose_reward(0) != null)
+	assert_true(state.gold > gold)
+	assert_equal(state.deck.size(), RunState.MAX_DECK_SIZE)
 	manager.free()

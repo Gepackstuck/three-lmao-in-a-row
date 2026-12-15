@@ -6,21 +6,29 @@ signal reroll_requested
 signal continue_requested
 signal card_remove_requested(card_id: StringName)
 signal card_merge_requested(card_id: StringName)
+signal card_sell_requested(card_index: int)
+signal card_move_requested(from_index: int, to_index: int)
+signal offer_pin_requested(offer_index: int)
 
 const REROLL_COST := 5
 
 var _panel: PanelContainer
 var _title_label: Label
 var _gold_label: Label
-var _deck_summary_label: Label
+var _slots_label: Label
+var _deck_summary_label: RichTextLabel
 var _offers_row: HBoxContainer
+var _deck_row: HBoxContainer
+var _deck_scroll: ScrollContainer
+var _deck_header_label: Label
 var _cleanup_scroll: ScrollContainer
 var _cleanup_box: VBoxContainer
-var _cleanup_button: Button
-var _cleanup_mode := false
 var _cleanup_entries: Array[Dictionary] = []
+var _deck_entries: Array[Dictionary] = []
+var _deck_limit := RunState.MAX_DECK_SIZE
 var _reroll_button: Button
 var _continue_button: Button
+var _offers_header_label: Label
 
 
 func _ready() -> void:
@@ -33,66 +41,133 @@ func _ready() -> void:
 	root.add_child(UiStyle.make_dim_rect())
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 50)
-	margin.add_theme_constant_override("margin_right", 50)
-	margin.add_theme_constant_override("margin_top", 24)
-	margin.add_theme_constant_override("margin_bottom", 24)
+	margin.add_theme_constant_override("margin_left", 24)
+	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
 	root.add_child(margin)
 	var center := CenterContainer.new()
 	margin.add_child(center)
 	_panel = PanelContainer.new()
-	_panel.custom_minimum_size = Vector2(980.0, 0.0)
-	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 20, 20))
+	_panel.custom_minimum_size = Vector2(1160.0, 0.0)
+	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 18, 14))
 	center.add_child(_panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	_panel.add_child(box)
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 12)
-	box.add_child(top_row)
-	_title_label = UiStyle.make_label("МАГАЗИН", 30, UiStyle.COLOR_CYAN)
-	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_child(_title_label)
-	_gold_label = UiStyle.make_label("ЗОЛОТО: 0", 24, UiStyle.COLOR_YELLOW)
-	_gold_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top_row.add_child(_gold_label)
-	_deck_summary_label = UiStyle.make_label("", 13, UiStyle.COLOR_MUTED)
-	_deck_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(_deck_summary_label)
-	_offers_row = HBoxContainer.new()
-	_offers_row.add_theme_constant_override("separation", 14)
-	box.add_child(_offers_row)
-	_cleanup_scroll = ScrollContainer.new()
-	_cleanup_scroll.custom_minimum_size = Vector2(0.0, 290.0)
-	_cleanup_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cleanup_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_cleanup_scroll.visible = false
-	box.add_child(_cleanup_scroll)
-	_cleanup_box = VBoxContainer.new()
-	_cleanup_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_cleanup_box.add_theme_constant_override("separation", 6)
-	_cleanup_scroll.add_child(_cleanup_box)
-	var buttons_row := HBoxContainer.new()
-	buttons_row.add_theme_constant_override("separation", 10)
-	box.add_child(buttons_row)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 12)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 14)
+	_panel.add_child(layout)
+	layout.add_child(columns)
+	var sidebar := VBoxContainer.new()
+	sidebar.custom_minimum_size = Vector2(226.0, 0.0)
+	sidebar.add_theme_constant_override("separation", 7)
+	columns.add_child(sidebar)
+	var sign_panel := PanelContainer.new()
+	sign_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 8))
+	sidebar.add_child(sign_panel)
+	var sign_box := VBoxContainer.new()
+	sign_box.add_theme_constant_override("separation", 0)
+	sign_panel.add_child(sign_box)
+	_title_label = UiStyle.make_label("МАГАЗИН", 30, UiStyle.COLOR_YELLOW)
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_box.add_child(_title_label)
+	var sign_sub := UiStyle.make_label("УЛУЧШИ КОЛОДУ!", 11, UiStyle.COLOR_MUTED)
+	sign_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_box.add_child(sign_sub)
+	var gold_panel := PanelContainer.new()
+	gold_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 8))
+	sidebar.add_child(gold_panel)
+	_gold_label = UiStyle.make_label("ЗОЛОТО: 0", 22, UiStyle.COLOR_YELLOW)
+	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gold_panel.add_child(_gold_label)
+	var deck_panel := PanelContainer.new()
+	deck_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_CYAN, 8))
+	sidebar.add_child(deck_panel)
+	var deck_box := VBoxContainer.new()
+	deck_box.add_theme_constant_override("separation", 3)
+	deck_panel.add_child(deck_box)
+	_slots_label = UiStyle.make_label("КОЛОДА: 0 / %d" % _deck_limit, 15, UiStyle.COLOR_CYAN)
+	_slots_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	deck_box.add_child(_slots_label)
+	_deck_summary_label = ColorText.make_label("", 11, UiStyle.COLOR_MUTED)
+	deck_box.add_child(_deck_summary_label)
+	var hint_panel := PanelContainer.new()
+	hint_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 8))
+	sidebar.add_child(hint_panel)
+	var hint_label := ColorText.make_label(
+		"СЛОТЫ КОЛОДЫ ОГРАНИЧЕНЫ.\nПОКУПАЙ, ПРОДАВАЙ И МЕНЯЙ ПОРЯДОК КАРТ, ЧТОБЫ СОБРАТЬ БИЛД.",
+		11,
+		UiStyle.COLOR_MUTED
+	)
+	hint_panel.add_child(hint_label)
+	var sidebar_spacer := Control.new()
+	sidebar_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sidebar.add_child(sidebar_spacer)
 	_reroll_button = Button.new()
-	_reroll_button.text = "ОБНОВИТЬ ТОВАРЫ (%d)" % REROLL_COST
-	UiStyle.style_secondary_button(_reroll_button, 18)
+	_reroll_button.text = "ПЕРЕКРУТИТЬ (%d)" % REROLL_COST
+	_reroll_button.custom_minimum_size = Vector2(0.0, 44.0)
+	UiStyle.style_secondary_button(_reroll_button, 15)
 	_reroll_button.pressed.connect(_on_reroll_pressed)
-	buttons_row.add_child(_reroll_button)
-	_cleanup_button = Button.new()
-	_cleanup_button.text = "ОЧИСТКА КОЛОДЫ"
-	_cleanup_button.tooltip_text = "Убрать ненужную карту или слить две одинаковые в усиленную"
-	UiStyle.style_secondary_button(_cleanup_button, 16)
-	_cleanup_button.pressed.connect(_on_cleanup_pressed)
-	buttons_row.add_child(_cleanup_button)
+
 	_continue_button = Button.new()
-	_continue_button.text = "ВЫБРАТЬ ДВЕРЬ"
-	_continue_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_continue_button.custom_minimum_size = Vector2(0.0, 46.0)
-	UiStyle.style_button(_continue_button, 22)
+	_continue_button.text = "СЛЕДУЮЩИЙ ЭТАЖ"
+	_continue_button.custom_minimum_size = Vector2(0.0, 50.0)
+	UiStyle.style_button(_continue_button, 20, UiStyle.COLOR_YELLOW)
 	_continue_button.pressed.connect(_on_continue_pressed)
-	buttons_row.add_child(_continue_button)
+
+	var main := VBoxContainer.new()
+	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_theme_constant_override("separation", 6)
+	columns.add_child(main)
+	_offers_header_label = UiStyle.make_label("ТОВАРЫ", 15, UiStyle.COLOR_CYAN)
+	main.add_child(_offers_header_label)
+	_offers_row = HBoxContainer.new()
+	_offers_row.custom_minimum_size.y = 330.0
+	_offers_row.add_theme_constant_override("separation", 10)
+	_offers_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main.add_child(_offers_row)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(0.0, 1.0)
+	divider.color = Color(0.58, 0.86, 1.0, 0.22)
+	main.add_child(divider)
+	var deck_header_row := HBoxContainer.new()
+	deck_header_row.add_theme_constant_override("separation", 8)
+	main.add_child(deck_header_row)
+	_deck_header_label = UiStyle.make_label("ТВОЯ КОЛОДА", 15, UiStyle.COLOR_YELLOW)
+	deck_header_row.add_child(_deck_header_label)
+	var deck_hint := UiStyle.make_label("Наведи: эффект · Перетащи: порядок", 11, UiStyle.COLOR_MUTED)
+	deck_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	deck_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	deck_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	deck_header_row.add_child(deck_hint)
+	_deck_scroll = ScrollContainer.new()
+	_deck_scroll.custom_minimum_size = Vector2(0.0, 316.0)
+	_deck_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_deck_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_deck_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main.add_child(_deck_scroll)
+	_deck_row = HBoxContainer.new()
+	_deck_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_deck_row.add_theme_constant_override("separation", 4)
+	_deck_scroll.add_child(_deck_row)
+	_cleanup_scroll = ScrollContainer.new()
+	_cleanup_scroll.visible = false
+	_cleanup_scroll.custom_minimum_size = Vector2(0.0, 0.0)
+	_cleanup_box = VBoxContainer.new()
+	_cleanup_scroll.add_child(_cleanup_box)
+	main.add_child(_cleanup_scroll)
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 16)
+	layout.add_child(footer)
+	_reroll_button.custom_minimum_size = Vector2(304, 48)
+	footer.add_child(_reroll_button)
+	var footer_spacer := Control.new()
+	footer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(footer_spacer)
+	_continue_button.custom_minimum_size = Vector2(304, 48)
+	UiStyle.style_button(_continue_button, 18, UiStyle.COLOR_YELLOW)
+	footer.add_child(_continue_button)
+	UiStyle.attach_viewport_fit(_panel, 12.0)
 
 
 func show_shop(
@@ -101,145 +176,176 @@ func show_shop(
 	can_reroll: bool,
 	deck_summary_text: String,
 	reroll_cost: int = REROLL_COST,
-	cleanup_entries: Array[Dictionary] = []
+	cleanup_entries: Array[Dictionary] = [],
+	deck_entries: Array[Dictionary] = [],
+	deck_limit: int = RunState.MAX_DECK_SIZE
 ) -> void:
+	var first_open := not visible
+	_deck_limit = deck_limit
 	_gold_label.text = "ЗОЛОТО: %d" % gold
-	_deck_summary_label.text = deck_summary_text
+	_slots_label.text = "КОЛОДА: %d / %d" % [deck_entries.size(), _deck_limit]
+	_slots_label.add_theme_color_override(
+		"font_color",
+		UiStyle.COLOR_PINK if deck_entries.size() >= _deck_limit else UiStyle.COLOR_CYAN
+	)
+	_deck_header_label.text = "ТВОЯ КОЛОДА (%d / %d)" % [deck_entries.size(), _deck_limit]
+	ColorText.set_plain_text(_deck_summary_label, deck_summary_text)
 	_cleanup_entries = cleanup_entries
+	_deck_entries = deck_entries
 	if reroll_cost <= 0:
-		_reroll_button.text = "ОБНОВИТЬ ТОВАРЫ БЕСПЛАТНО"
+		_reroll_button.text = "ПЕРЕКРУТИТЬ БЕСПЛАТНО"
 	else:
-		_reroll_button.text = "ОБНОВИТЬ ТОВАРЫ (%d)" % reroll_cost
+		_reroll_button.text = "ПЕРЕКРУТИТЬ (%d)" % reroll_cost
 	_reroll_button.disabled = not can_reroll
-	_cleanup_button.disabled = _cleanup_entries.is_empty()
-	if _cleanup_entries.is_empty():
-		_cleanup_mode = false
 	UiStyle.clear_children(_offers_row)
 	for index in offers.size():
 		_offers_row.add_child(_build_offer_card(offers[index], index))
 	if offers.is_empty():
-		_offers_row.add_child(UiStyle.make_label("ТОВАРЫ ЗАКОНЧИЛИСЬ", 20, UiStyle.COLOR_MUTED))
-	_render_cleanup()
-	_apply_cleanup_mode()
+		_offers_row.add_child(UiStyle.make_label("ТОВАРЫ РАСКУПЛЕНЫ", 19, UiStyle.COLOR_MUTED))
+	_render_deck_cards()
 	visible = true
-	UiStyle.play_panel_intro(_panel)
+	UiStyle.apply_viewport_fit(_panel)
+	if first_open:
+		UiStyle.play_panel_intro(_panel)
 
 
-func _render_cleanup() -> void:
-	UiStyle.clear_children(_cleanup_box)
-	if _cleanup_entries.is_empty():
-		_cleanup_box.add_child(UiStyle.make_label("ОЧИЩАТЬ НЕЧЕГО", 18, UiStyle.COLOR_MUTED))
+func _render_deck_cards() -> void:
+	UiStyle.clear_children(_deck_row)
+	if _deck_entries.is_empty():
+		var empty := UiStyle.make_label("КАРТ В КОЛОДЕ ПОКА НЕТ", 14, UiStyle.COLOR_MUTED)
+		empty.custom_minimum_size = Vector2(0.0, 120.0)
+		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_deck_row.add_child(empty)
 		return
-	for entry in _cleanup_entries:
-		_cleanup_box.add_child(_build_cleanup_row(entry))
+	for entry in _deck_entries:
+		_deck_row.add_child(_build_deck_card(entry))
 
 
-func _build_cleanup_row(entry: Dictionary) -> PanelContainer:
-	var card_id := StringName(str(entry.get("card_id", "")))
+func _build_deck_card(entry: Dictionary) -> CardView:
+	var index := int(entry.get("index", 0))
+	var card_id := StringName(str(entry.get("card_id", &"")))
+	var card := CardCatalog.get_card(card_id)
 	var piece_color := int(entry.get("color", -1))
-	var accent := Color(0.66, 0.62, 0.86, 1.0)
-	if piece_color >= 0:
-		accent = PieceVisual.color_for(piece_color).lightened(0.24)
-	var row_panel := PanelContainer.new()
-	row_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 8))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row_panel.add_child(row)
-	row.add_child(CardIcon.new().setup(piece_color, 24.0))
-	var name_label := UiStyle.make_label(
-		"%s x%d" % [str(entry.get("name", "")).to_upper(), int(entry.get("count", 1))],
-		15,
-		accent
-	)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(name_label)
-	var remove_button := Button.new()
-	remove_button.text = "УБРАТЬ %d" % int(entry.get("remove_price", 0))
-	UiStyle.style_secondary_button(remove_button, 13)
-	remove_button.disabled = not bool(entry.get("can_remove", false))
-	remove_button.pressed.connect(func() -> void: card_remove_requested.emit(card_id))
-	row.add_child(remove_button)
-	if bool(entry.get("can_merge", false)):
-		var merge_button := Button.new()
-		merge_button.text = "СЛИТЬ %d" % int(entry.get("merge_price", 0))
-		UiStyle.style_button(merge_button, 13, UiStyle.COLOR_CYAN)
-		merge_button.pressed.connect(func() -> void: card_merge_requested.emit(card_id))
-		row.add_child(merge_button)
-	return row_panel
+	var accent: Color = entry.get("accent", UiStyle.COLOR_CYAN)
+	var tier := 0
+	var effect_type: StringName = &""
+	if card != null:
+		tier = card.tier
+		effect_type = card.effect_type
+	var actions: Array = []
+	var sell_price := int(entry.get("sell_price", 1))
+	actions.append({
+		"text": "ПРОДАТЬ +%d" % sell_price,
+		"accent": UiStyle.COLOR_YELLOW,
+		"font_size": 10,
+		"padding_x": 5.0,
+		"padding_y": 4.0,
+		"disabled": not bool(entry.get("can_sell", true)),
+		"callback": Callable(self, "_on_sell_pressed").bind(index),
+	})
+	var merge_entry := _cleanup_entry_for(card_id)
+	if not merge_entry.is_empty() and bool(merge_entry.get("can_merge", false)):
+		actions.append({
+			"text": "СЛИТЬ %d" % int(merge_entry.get("merge_price", 0)),
+			"accent": UiStyle.COLOR_CYAN,
+			"font_size": 10,
+			"padding_x": 5.0,
+			"padding_y": 4.0,
+			"callback": Callable(self, "_on_merge_pressed").bind(card_id),
+		})
+	var view := CardView.new()
+	view.setup({
+		"compact": true,
+		"width": 132.0,
+		"height": 204.0,
+		"drag_index": index,
+		"drag_group": "shop_deck",
+		"kind": "КАРТА",
+		"title": str(entry.get("name", "")),
+		"card_id": card_id,
+		"icon_color": piece_color,
+		"tier": tier,
+		"effect_type": String(effect_type),
+		"accent": accent,
+		"name_color": entry.get("name_color", accent.lightened(0.25)),
+		"badges": str(entry.get("badges", "")),
+		"description": str(entry.get("description", "")),
+		"art_height": 100.0,
+		"actions": actions,
+	})
+	view.reorder_requested.connect(_on_move_pressed)
+	return view
 
 
-func _apply_cleanup_mode() -> void:
-	if _offers_row != null:
-		_offers_row.visible = not _cleanup_mode
-	if _cleanup_scroll != null:
-		_cleanup_scroll.visible = _cleanup_mode
-	if _cleanup_button != null:
-		_cleanup_button.text = "К ТОВАРАМ" if _cleanup_mode else "ОЧИСТКА КОЛОДЫ"
+func _cleanup_entry_for(card_id: StringName) -> Dictionary:
+	for entry in _cleanup_entries:
+		if StringName(str(entry.get("card_id", ""))) == card_id:
+			return entry
+	return {}
 
 
-func _on_cleanup_pressed() -> void:
-	if _cleanup_entries.is_empty():
-		return
-	_cleanup_mode = not _cleanup_mode
-	_apply_cleanup_mode()
-
-
-func _build_offer_card(entry: Dictionary, index: int) -> PanelContainer:
+func _build_offer_card(entry: Dictionary, index: int) -> CardView:
 	var accent: Color = entry.get("accent", UiStyle.COLOR_YELLOW)
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size = Vector2(0.0, 290.0)
-	panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 14))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	panel.add_child(box)
-	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 10)
-	box.add_child(top_row)
 	var icon_color := int(entry.get("icon_color", -1))
-	top_row.add_child(CardIcon.new().setup(icon_color, 44.0))
-	var title_box := VBoxContainer.new()
-	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_theme_constant_override("separation", 0)
-	top_row.add_child(title_box)
-	title_box.add_child(UiStyle.make_label(str(entry.get("kind", "")), 13, accent.lightened(0.2)))
-	var name_color := accent.lightened(0.2)
-	if icon_color >= 0:
-		name_color = PieceVisual.color_for(icon_color).lightened(0.28)
-	var name_label := UiStyle.make_label(str(entry.get("name", "")).to_upper(), 21, name_color)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_box.add_child(name_label)
-	box.add_child(UiStyle.make_label("ЦЕНА: %d" % int(entry.get("price", 0)), 13, UiStyle.COLOR_YELLOW))
-	var badges := str(entry.get("badges", ""))
-	if not badges.is_empty():
-		box.add_child(UiStyle.make_label(badges, 15, UiStyle.COLOR_CYAN))
-	var synergy := str(entry.get("synergy", ""))
-	if not synergy.is_empty():
-		var synergy_color := UiStyle.COLOR_YELLOW if synergy.contains("ОСНОВНОЙ ЦВЕТ") \
-			or synergy.contains("УСИЛИВАЕТ") else UiStyle.COLOR_CYAN
-		var synergy_label := UiStyle.make_label(synergy, 11, synergy_color)
-		synergy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(synergy_label)
-	var description := UiStyle.make_label(str(entry.get("description", "")), 13, UiStyle.COLOR_MUTED)
-	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(description)
-	var impact := str(entry.get("impact", ""))
-	if not impact.is_empty():
-		var impact_label := UiStyle.make_label(impact, 12, UiStyle.COLOR_GREEN)
-		impact_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(impact_label)
+	var card_id := StringName(str(entry.get("card_id", "")))
+	var tier := int(entry.get("tier", 0))
+	var effect_type := StringName(str(entry.get("effect_type", "")))
 	var price := int(entry.get("price", 0))
-	var buy_button := Button.new()
-	buy_button.text = "КУПИТЬ %d" % price
-	UiStyle.style_button(buy_button, 19)
-	buy_button.disabled = not bool(entry.get("can_buy", false))
-	buy_button.pressed.connect(func() -> void: buy_requested.emit(index))
-	box.add_child(buy_button)
-	var fx := CardHoverFx.new()
-	panel.add_child(fx)
-	fx.setup(panel, accent, bool(entry.get("foil", false)), float(index) * 0.06)
-	return panel
+	var can_buy := bool(entry.get("can_buy", false))
+	var button_text := str(entry.get("buy_text", ""))
+	if button_text.is_empty():
+		button_text = "КУПИТЬ %d" % price
+	var actions: Array = [
+		{
+			"text": button_text,
+			"accent": UiStyle.COLOR_YELLOW,
+			"font_size": 17,
+			"disabled": not can_buy,
+			"callback": Callable(self, "_on_buy_pressed").bind(index),
+		},
+	]
+	var pinned := bool(entry.get("pinned", false))
+	var can_pin := bool(entry.get("can_pin", true))
+	var pin_text := str(entry.get("pin_text", "ОТКРЕПИТЬ" if pinned else "ЗАКРЕПИТЬ"))
+	var top_actions: Array = [
+		{
+			"text": pin_text,
+			"secondary": true,
+			"font_size": 10,
+			"padding_x": 6.0,
+			"padding_y": 4.0,
+			"disabled": not can_pin,
+			"tooltip": "Закреплённый товар останется в магазине на следующий этаж" if pinned else "Оставить товар в магазине на следующий этаж",
+			"callback": Callable(self, "_on_pin_pressed").bind(index),
+		},
+	]
+	var synergy := str(entry.get("synergy", ""))
+	var synergy_color := UiStyle.COLOR_CYAN
+	if synergy.contains("ОСНОВНОЙ ЦВЕТ") or synergy.contains("УСИЛИВАЕТ"):
+		synergy_color = UiStyle.COLOR_YELLOW
+	var view := CardView.new()
+	view.custom_minimum_size = Vector2(208.0, 330.0)
+	view.setup({
+		"kind": str(entry.get("kind", "ТОВАР")),
+		"title": str(entry.get("name", "")),
+		"card_id": entry.get("art_id", card_id if card_id != &"" else StringName(str(entry.get("name", "")))),
+		"icon_color": icon_color,
+		"tier": tier,
+		"effect_type": String(effect_type),
+		"accent": accent,
+		"name_color": entry.get("name_color", accent.lightened(0.24)),
+		"badges": str(entry.get("badges", "")),
+		"description": str(entry.get("description", "")),
+		"synergy": synergy,
+		"synergy_color": synergy_color,
+		"impact": str(entry.get("impact", "")),
+		"price": price,
+		"hide_price": true,
+		"foil": bool(entry.get("foil", false)),
+		"intro_delay": float(index) * 0.06,
+		"actions": actions,
+	})
+	return view
 
 
 func hide_screen() -> void:
@@ -252,3 +358,23 @@ func _on_reroll_pressed() -> void:
 
 func _on_continue_pressed() -> void:
 	continue_requested.emit()
+
+
+func _on_buy_pressed(index: int) -> void:
+	buy_requested.emit(index)
+
+
+func _on_pin_pressed(index: int) -> void:
+	offer_pin_requested.emit(index)
+
+
+func _on_sell_pressed(index: int) -> void:
+	card_sell_requested.emit(index)
+
+
+func _on_merge_pressed(card_id: StringName) -> void:
+	card_merge_requested.emit(card_id)
+
+
+func _on_move_pressed(from_index: int, to_index: int) -> void:
+	card_move_requested.emit(from_index, to_index)

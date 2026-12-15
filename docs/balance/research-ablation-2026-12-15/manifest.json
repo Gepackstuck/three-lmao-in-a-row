@@ -1,0 +1,55 @@
+{
+  "source_sha256": "aef65a928535395f00915595e52925f316737c7f55752e2503a03a9e07a54787",
+  "seed_offset": 10000,
+  "suite": "ablation",
+  "jobs": [
+    {
+      "name": "double_bridge",
+      "group": "forced/double_bridge",
+      "options": [
+        "--runs=100",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,red_frenzy,glass_edge,yellow_bolt,rainbow_bridge,red_frenzy",
+        "--extra-relics=rainbow_prism"
+      ],
+      "expected": 200
+    },
+    {
+      "name": "single_bridge",
+      "group": "forced/single_bridge",
+      "options": [
+        "--runs=100",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,red_frenzy,glass_edge,yellow_bolt,red_ember,red_frenzy",
+        "--extra-relics=rainbow_prism"
+      ],
+      "expected": 200
+    },
+    {
+      "name": "no_prism",
+      "group": "forced/no_prism",
+      "options": [
+        "--runs=100",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,red_frenzy,glass_edge,yellow_bolt,rainbow_bridge,red_frenzy"
+      ],
+      "expected": 200
+    },
+    {
+      "name": "no_glass",
+      "group": "forced/no_glass",
+      "options": [
+        "--runs=100",
+        "--decks=base",
+        "--stakes=0,7",
+        "--set-cards=rainbow_bridge,red_frenzy,blue_ice,yellow_bolt,rainbow_bridge,red_frenzy",
+        "--extra-relics=rainbow_prism"
+      ],
+      "expected": 200
+    }
+  ],
+  "note": "Forced builds are injected at start; their success does not estimate natural build availability."
+}

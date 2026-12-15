@@ -1,0 +1,511 @@
+{
+  "total_runs": 2000,
+  "by_stake": {
+    "0": {
+      "runs": 500,
+      "wins": 347,
+      "win_percent": 69.4,
+      "wilson_95_percent": [
+        65.23,
+        73.28
+      ],
+      "avg_floor": 10.83,
+      "avg_score": 16189
+    },
+    "2": {
+      "runs": 500,
+      "wins": 234,
+      "win_percent": 46.8,
+      "wilson_95_percent": [
+        42.47,
+        51.18
+      ],
+      "avg_floor": 9.88,
+      "avg_score": 15922
+    },
+    "4": {
+      "runs": 500,
+      "wins": 180,
+      "win_percent": 36.0,
+      "wilson_95_percent": [
+        31.91,
+        40.3
+      ],
+      "avg_floor": 8.98,
+      "avg_score": 15494
+    },
+    "7": {
+      "runs": 500,
+      "wins": 60,
+      "win_percent": 12.0,
+      "wilson_95_percent": [
+        9.44,
+        15.14
+      ],
+      "avg_floor": 5.99,
+      "avg_score": 10177
+    }
+  },
+  "by_deck": {
+    "base": {
+      "0": {
+        "runs": 50,
+        "wins": 36,
+        "win_percent": 72.0,
+        "wilson_95_percent": [
+          58.33,
+          82.53
+        ],
+        "avg_floor": 10.64,
+        "avg_score": 15564
+      },
+      "2": {
+        "runs": 50,
+        "wins": 25,
+        "win_percent": 50.0,
+        "wilson_95_percent": [
+          36.64,
+          63.36
+        ],
+        "avg_floor": 9.56,
+        "avg_score": 15330
+      },
+      "4": {
+        "runs": 50,
+        "wins": 13,
+        "win_percent": 26.0,
+        "wilson_95_percent": [
+          15.87,
+          39.55
+        ],
+        "avg_floor": 8.52,
+        "avg_score": 13717
+      },
+      "7": {
+        "runs": 50,
+        "wins": 2,
+        "win_percent": 4.0,
+        "wilson_95_percent": [
+          1.1,
+          13.46
+        ],
+        "avg_floor": 6.3,
+        "avg_score": 10376
+      }
+    },
+    "collector": {
+      "0": {
+        "runs": 50,
+        "wins": 33,
+        "win_percent": 66.0,
+        "wilson_95_percent": [
+          52.15,
+          77.56
+        ],
+        "avg_floor": 10.96,
+        "avg_score": 17365
+      },
+      "2": {
+        "runs": 50,
+        "wins": 21,
+        "win_percent": 42.0,
+        "wilson_95_percent": [
+          29.37,
+          55.77
+        ],
+        "avg_floor": 10.02,
+        "avg_score": 16576
+      },
+      "4": {
+        "runs": 50,
+        "wins": 18,
+        "win_percent": 36.0,
+        "wilson_95_percent": [
+          24.14,
+          49.86
+        ],
+        "avg_floor": 9.4,
+        "avg_score": 17675
+      },
+      "7": {
+        "runs": 50,
+        "wins": 6,
+        "win_percent": 12.0,
+        "wilson_95_percent": [
+          5.62,
+          23.81
+        ],
+        "avg_floor": 6.94,
+        "avg_score": 12685
+      }
+    },
+    "gambler": {
+      "0": {
+        "runs": 50,
+        "wins": 29,
+        "win_percent": 58.0,
+        "wilson_95_percent": [
+          44.23,
+          70.63
+        ],
+        "avg_floor": 9.86,
+        "avg_score": 14573
+      },
+      "2": {
+        "runs": 50,
+        "wins": 23,
+        "win_percent": 46.0,
+        "wilson_95_percent": [
+          32.97,
+          59.6
+        ],
+        "avg_floor": 9.7,
+        "avg_score": 16186
+      },
+      "4": {
+        "runs": 50,
+        "wins": 21,
+        "win_percent": 42.0,
+        "wilson_95_percent": [
+          29.37,
+          55.77
+        ],
+        "avg_floor": 9.16,
+        "avg_score": 16484
+      },
+      "7": {
+        "runs": 50,
+        "wins": 3,
+        "win_percent": 6.0,
+        "wilson_95_percent": [
+          2.06,
+          16.22
+        ],
+        "avg_floor": 3.86,
+        "avg_score": 6412
+      }
+    },
+    "growth": {
+      "0": {
+        "runs": 50,
+        "wins": 39,
+        "win_percent": 78.0,
+        "wilson_95_percent": [
+          64.76,
+          87.25
+        ],
+        "avg_floor": 11.3,
+        "avg_score": 16992
+      },
+      "2": {
+        "runs": 50,
+        "wins": 30,
+        "win_percent": 60.0,
+        "wilson_95_percent": [
+          46.18,
+          72.39
+        ],
+        "avg_floor": 10.36,
+        "avg_score": 16249
+      },
+      "4": {
+        "runs": 50,
+        "wins": 16,
+        "win_percent": 32.0,
+        "wilson_95_percent": [
+          20.76,
+          45.81
+        ],
+        "avg_floor": 9.06,
+        "avg_score": 15434
+      },
+      "7": {
+        "runs": 50,
+        "wins": 8,
+        "win_percent": 16.0,
+        "wilson_95_percent": [
+          8.34,
+          28.51
+        ],
+        "avg_floor": 6.18,
+        "avg_score": 10820
+      }
+    },
+    "ice": {
+      "0": {
+        "runs": 50,
+        "wins": 32,
+        "win_percent": 64.0,
+        "wilson_95_percent": [
+          50.14,
+          75.86
+        ],
+        "avg_floor": 10.9,
+        "avg_score": 15291
+      },
+      "2": {
+        "runs": 50,
+        "wins": 20,
+        "win_percent": 40.0,
+        "wilson_95_percent": [
+          27.61,
+          53.82
+        ],
+        "avg_floor": 9.46,
+        "avg_score": 14022
+      },
+      "4": {
+        "runs": 50,
+        "wins": 13,
+        "win_percent": 26.0,
+        "wilson_95_percent": [
+          15.87,
+          39.55
+        ],
+        "avg_floor": 8.64,
+        "avg_score": 13564
+      },
+      "7": {
+        "runs": 50,
+        "wins": 4,
+        "win_percent": 8.0,
+        "wilson_95_percent": [
+          3.15,
+          18.84
+        ],
+        "avg_floor": 6.26,
+        "avg_score": 9571
+      }
+    },
+    "mechanic": {
+      "0": {
+        "runs": 50,
+        "wins": 30,
+        "win_percent": 60.0,
+        "wilson_95_percent": [
+          46.18,
+          72.39
+        ],
+        "avg_floor": 10.46,
+        "avg_score": 14716
+      },
+      "2": {
+        "runs": 50,
+        "wins": 14,
+        "win_percent": 28.0,
+        "wilson_95_percent": [
+          17.47,
+          41.67
+        ],
+        "avg_floor": 9.52,
+        "avg_score": 14416
+      },
+      "4": {
+        "runs": 50,
+        "wins": 16,
+        "win_percent": 32.0,
+        "wilson_95_percent": [
+          20.76,
+          45.81
+        ],
+        "avg_floor": 8.8,
+        "avg_score": 14417
+      },
+      "7": {
+        "runs": 50,
+        "wins": 5,
+        "win_percent": 10.0,
+        "wilson_95_percent": [
+          4.35,
+          21.36
+        ],
+        "avg_floor": 6.42,
+        "avg_score": 10445
+      }
+    },
+    "orange": {
+      "0": {
+        "runs": 50,
+        "wins": 44,
+        "win_percent": 88.0,
+        "wilson_95_percent": [
+          76.19,
+          94.38
+        ],
+        "avg_floor": 11.52,
+        "avg_score": 19719
+      },
+      "2": {
+        "runs": 50,
+        "wins": 33,
+        "win_percent": 66.0,
+        "wilson_95_percent": [
+          52.15,
+          77.56
+        ],
+        "avg_floor": 11.04,
+        "avg_score": 21110
+      },
+      "4": {
+        "runs": 50,
+        "wins": 29,
+        "win_percent": 58.0,
+        "wilson_95_percent": [
+          44.23,
+          70.63
+        ],
+        "avg_floor": 9.56,
+        "avg_score": 18594
+      },
+      "7": {
+        "runs": 50,
+        "wins": 18,
+        "win_percent": 36.0,
+        "wilson_95_percent": [
+          24.14,
+          49.86
+        ],
+        "avg_floor": 7.6,
+        "avg_score": 15784
+      }
+    },
+    "purple": {
+      "0": {
+        "runs": 50,
+        "wins": 29,
+        "win_percent": 58.0,
+        "wilson_95_percent": [
+          44.23,
+          70.63
+        ],
+        "avg_floor": 10.14,
+        "avg_score": 14566
+      },
+      "2": {
+        "runs": 50,
+        "wins": 20,
+        "win_percent": 40.0,
+        "wilson_95_percent": [
+          27.61,
+          53.82
+        ],
+        "avg_floor": 9.52,
+        "avg_score": 14144
+      },
+      "4": {
+        "runs": 50,
+        "wins": 16,
+        "win_percent": 32.0,
+        "wilson_95_percent": [
+          20.76,
+          45.81
+        ],
+        "avg_floor": 9.2,
+        "avg_score": 14902
+      },
+      "7": {
+        "runs": 50,
+        "wins": 6,
+        "win_percent": 12.0,
+        "wilson_95_percent": [
+          5.62,
+          23.81
+        ],
+        "avg_floor": 5.18,
+        "avg_score": 7687
+      }
+    },
+    "red": {
+      "0": {
+        "runs": 50,
+        "wins": 37,
+        "win_percent": 74.0,
+        "wilson_95_percent": [
+          60.45,
+          84.13
+        ],
+        "avg_floor": 11.22,
+        "avg_score": 16610
+      },
+      "2": {
+        "runs": 50,
+        "wins": 22,
+        "win_percent": 44.0,
+        "wilson_95_percent": [
+          31.16,
+          57.69
+        ],
+        "avg_floor": 9.6,
+        "avg_score": 15416
+      },
+      "4": {
+        "runs": 50,
+        "wins": 21,
+        "win_percent": 42.0,
+        "wilson_95_percent": [
+          29.37,
+          55.77
+        ],
+        "avg_floor": 9.0,
+        "avg_score": 16375
+      },
+      "7": {
+        "runs": 50,
+        "wins": 2,
+        "win_percent": 4.0,
+        "wilson_95_percent": [
+          1.1,
+          13.46
+        ],
+        "avg_floor": 5.14,
+        "avg_score": 8438
+      }
+    },
+    "yellow": {
+      "0": {
+        "runs": 50,
+        "wins": 38,
+        "win_percent": 76.0,
+        "wilson_95_percent": [
+          62.59,
+          85.7
+        ],
+        "avg_floor": 11.3,
+        "avg_score": 16493
+      },
+      "2": {
+        "runs": 50,
+        "wins": 26,
+        "win_percent": 52.0,
+        "wilson_95_percent": [
+          38.51,
+          65.2
+        ],
+        "avg_floor": 10.04,
+        "avg_score": 15773
+      },
+      "4": {
+        "runs": 50,
+        "wins": 17,
+        "win_percent": 34.0,
+        "wilson_95_percent": [
+          22.44,
+          47.85
+        ],
+        "avg_floor": 8.44,
+        "avg_score": 13776
+      },
+      "7": {
+        "runs": 50,
+        "wins": 6,
+        "win_percent": 12.0,
+        "wilson_95_percent": [
+          5.62,
+          23.81
+        ],
+        "avg_floor": 5.98,
+        "avg_score": 9550
+      }
+    }
+  }
+}

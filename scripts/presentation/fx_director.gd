@@ -3,10 +3,18 @@ extends CanvasLayer
 
 const PARTICLE_LIFETIME := 0.5
 const SPARKLE_LIFETIME := 0.34
-const MAX_PARTICLES_PER_BURST := 34
-const PARTICLE_POOL_START := 24
-const RING_POOL_START := 8
-const LABEL_POOL_START := 8
+const MAX_PARTICLES_PER_BURST := 64
+const PARTICLE_POOL_START := 48
+const RING_POOL_START := 24
+const LABEL_POOL_START := 16
+const CASCADE_PALETTE: Array[Color] = [
+	Color(1.0, 0.45, 0.9, 1.0),
+	Color(0.45, 0.86, 1.0, 1.0),
+	Color(1.0, 0.88, 0.35, 1.0),
+	Color(0.62, 1.0, 0.66, 1.0),
+	Color(1.0, 0.56, 0.24, 1.0),
+	Color(0.96, 0.96, 1.0, 1.0),
+]
 
 var _camera: Camera3D
 var _square_texture: ImageTexture
@@ -138,6 +146,49 @@ func _warmup_particles() -> void:
 
 func bind(camera: Camera3D) -> void:
 	_camera = camera
+
+
+func spawn_cascade_wave(world_position: Vector3, depth: int, primary_color: Color) -> void:
+	if _camera == null:
+		return
+	var level := clampi(depth - 1, 1, 8)
+	var ring_count := mini(2 + level, 7)
+	var center := Vector3(world_position.x, 0.55, world_position.z)
+	for ring_index in ring_count:
+		var color := CASCADE_PALETTE[ring_index % CASCADE_PALETTE.size()]
+		if ring_index == 0:
+			color = primary_color
+		var ring_scale := 1.7 + 0.38 * float(level) + 0.25 * float(ring_index)
+		spawn_ring(center + Vector3.UP * (0.12 * float(ring_index)), color, ring_scale, 0.38 + 0.06 * float(ring_index))
+	var burst_count := mini(2 + level, 8)
+	for burst_index in burst_count:
+		var angle := TAU * float(burst_index) / float(burst_count) + randf_range(-0.25, 0.25)
+		var radius := 1.1 + 0.3 * float(level)
+		var burst_position := world_position + Vector3(
+			cos(angle) * radius,
+			0.25 + randf_range(0.0, 0.55),
+			sin(angle) * radius
+		)
+		var burst_color := CASCADE_PALETTE[burst_index % CASCADE_PALETTE.size()]
+		spawn_burst(burst_position, burst_color, 0.9 + 0.16 * float(level))
+		spawn_sparkle(burst_position, Color(1.0, 1.0, 1.0, 1.0), 3 + level, 1.05 + 0.08 * float(level))
+	spawn_burst(world_position + Vector3.UP * 0.45, Color(1.0, 0.94, 0.58, 1.0), 1.35 + 0.22 * float(level))
+	spawn_sparkle(world_position + Vector3.UP * 0.55, primary_color, 5 + level, 1.25)
+
+
+func spawn_ring_burst(world_position: Vector3, color: Color, count: int = 3, base_scale: float = 1.4) -> void:
+	if _camera == null:
+		return
+	for ring_index in maxi(count, 1):
+		var ring_color := color
+		if ring_index > 0:
+			ring_color = CASCADE_PALETTE[(ring_index + 1) % CASCADE_PALETTE.size()]
+		spawn_ring(
+			world_position + Vector3.UP * (0.08 * float(ring_index)),
+			ring_color,
+			base_scale + 0.32 * float(ring_index),
+			0.28 + 0.08 * float(ring_index)
+		)
 
 
 func spawn_burst(world_position: Vector3, color: Color, strength: float = 1.0) -> void:

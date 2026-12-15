@@ -6,11 +6,11 @@
 script = ExtResource("1_card")
 id = &"cursed_jackpot"
 display_name = "Проклятый джекпот"
-description = "Группа 3+ красных: +5 к множителю, но 4 случайные клетки замерзают на 2 хода."
+description = "Группа 3+ красных: +1 к множителю, но 3 случайные клетки замерзают на 2 хода."
 color = 0
 tier = 0
 effect_type = &"freeze_random"
-effect_value = 4
+effect_value = 3
 chips_bonus = 0
-mult_bonus = 5
+mult_bonus = 1
 icon = ""

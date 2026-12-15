@@ -2,6 +2,7 @@ class_name DeckManager
 extends RefCounted
 
 const FREEZE_TURNS := 2
+const MAX_RAINBOW_CELLS := 4
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -11,6 +12,7 @@ var _score_callback: Callable
 var _mutation_manager: DeckMutationManager
 var banned_color: int = -1
 var min_group_size: int = MatchThreeLogic.MIN_MATCH_LENGTH
+var weak_group_score_scale: float = 0.0
 
 
 func _init(
@@ -44,12 +46,9 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
 			"cards": [], "banned": false, "blocked": false,
 		}
-	if banned_color >= 0 and match_group.piece_type == banned_color:
-		return {
-			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
-			"cards": [], "banned": true, "blocked": false,
-		}
-	if match_group.cells.size() < min_group_size:
+	var banned := banned_color >= 0 and match_group.piece_type == banned_color
+	var weak_group := match_group.cells.size() < min_group_size
+	if weak_group and weak_group_score_scale <= 0.0:
 		return {
 			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
 			"cards": [], "banned": false, "blocked": true,
@@ -82,9 +81,19 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 			"chips": card_chips,
 			"mult": card_mult,
 		})
+	var color_bonus := _color_set_bonus(match_group.piece_type, deck_cards)
+	total_chips += int(color_bonus.get("chips", 0))
+	total_mult += int(color_bonus.get("mult", 0))
+	var alternation_bonus := _alternation_bonus(activations)
+	total_chips += int(alternation_bonus.get("chips", 0))
+	total_mult += int(alternation_bonus.get("mult", 0))
 	var total_score := total_chips * total_mult
 	if glass_count > 0:
 		total_score *= 2
+	if banned:
+		total_score = floori(float(total_score) * 0.5)
+	if weak_group and weak_group_score_scale > 0.0:
+		total_score = floori(float(total_score) * weak_group_score_scale)
 	return {
 		"chips": total_chips,
 		"mult": total_mult,
@@ -92,7 +101,9 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 		"card_ids": card_ids,
 		"card_count": activations.size(),
 		"cards": cards,
-		"banned": false,
+		"color_set_count": int(color_bonus.get("count", 0)),
+		"alternations": int(alternation_bonus.get("alternations", 0)),
+		"banned": banned,
 		"blocked": false,
 	}
 
@@ -107,8 +118,9 @@ func resolve_match_group(
 	if match_group == null:
 		return log
 	var banned := banned_color >= 0 and match_group.piece_type == banned_color
-	var blocked := match_group.cells.size() < min_group_size
-	if banned or blocked:
+	var weak_group := match_group.cells.size() < min_group_size
+	var blocked := weak_group and weak_group_score_scale <= 0.0
+	if blocked:
 		log.append({
 			"event": "score_calculated",
 			"base_chips": 0,
@@ -116,8 +128,8 @@ func resolve_match_group(
 			"chips": 0,
 			"mult": 0,
 			"score": 0,
-			"banned": banned,
-			"blocked": blocked,
+			"banned": false,
+			"blocked": true,
 			"card_count": 0,
 			"cascade_step": cascade_step,
 		})
@@ -137,6 +149,7 @@ func resolve_match_group(
 	base_mult += rainbow_count * (1 + RelicEffects.rainbow_cell_bonus(_run_state))
 	var total_chips := base_chips
 	var total_mult := base_mult
+	var triggered_effects: Dictionary = {}
 	for card in activations:
 		var contribution := _card_contribution(card, match_group, cascade_step, deck_cards)
 		var chips := int(contribution["chips"])
@@ -152,11 +165,44 @@ func resolve_match_group(
 			"chips": chips,
 			"mult": mult,
 		})
-		if card.effect_type != &"none" and card.effect_type != &"score_bonus":
+		if card.effect_type != &"none" and card.effect_type != &"score_bonus" \
+				and not triggered_effects.has(card.id):
+			triggered_effects[card.id] = true
 			_apply_non_score_effect(card, match_group, log)
+	var color_bonus := _color_set_bonus(match_group.piece_type, deck_cards)
+	var color_bonus_chips := int(color_bonus.get("chips", 0))
+	var color_bonus_mult := int(color_bonus.get("mult", 0))
+	total_chips += color_bonus_chips
+	total_mult += color_bonus_mult
+	if color_bonus_chips > 0 or color_bonus_mult > 0:
+		log.append({
+			"event": "color_set_bonus",
+			"color": match_group.piece_type,
+			"count": int(color_bonus.get("count", 0)),
+			"chips": color_bonus_chips,
+			"mult": color_bonus_mult,
+		})
+	var alternation_bonus := _alternation_bonus(activations)
+	var alternation_chips := int(alternation_bonus.get("chips", 0))
+	var alternation_mult := int(alternation_bonus.get("mult", 0))
+	total_chips += alternation_chips
+	total_mult += alternation_mult
+	if alternation_chips > 0 or alternation_mult > 0:
+		log.append({
+			"event": "alternation_bonus",
+			"alternations": int(alternation_bonus.get("alternations", 0)),
+			"chips": alternation_chips,
+			"mult": alternation_mult,
+		})
 	var total_score := total_chips * total_mult
 	if glass_count > 0:
 		total_score *= 2
+	if banned:
+		total_score = floori(float(total_score) * 0.5)
+	if weak_group and weak_group_score_scale > 0.0:
+		total_score = floori(float(total_score) * weak_group_score_scale)
+	var cascade_scale := cascade_score_scale(cascade_step)
+	total_score = floori(float(total_score) * cascade_scale)
 	if glass_count > 0 and _grid != null:
 		for cell in match_group.cells:
 			if _grid.is_glass_cell(cell):
@@ -170,10 +216,14 @@ func resolve_match_group(
 		"chips": total_chips,
 		"mult": total_mult,
 		"score": total_score,
-		"banned": false,
+		"banned": banned,
 		"blocked": false,
 		"card_count": activations.size(),
 		"cascade_step": cascade_step,
+		"cascade_scale": cascade_scale,
+		"weak_group": weak_group,
+		"group_scale": weak_group_score_scale if weak_group else 1.0,
+		"glass_scale": 2 if glass_count > 0 else 1,
 	})
 	if not activations.is_empty():
 		log.append({
@@ -216,6 +266,54 @@ func _card_contribution(
 	return {"chips": chips, "mult": mult}
 
 
+static func _color_set_bonus(color: int, deck_cards: Array[CardResource]) -> Dictionary:
+	if color < 0:
+		return {"chips": 0, "mult": 0, "count": 0}
+	var count := 0
+	for deck_card in deck_cards:
+		if deck_card.color == color:
+			count += 1
+	var chips := 0
+	var mult := 0
+	if count >= 3:
+		if color == GridManager.PieceType.RED or color == GridManager.PieceType.PURPLE:
+			mult += 1
+		else:
+			chips += 20
+	if count >= 5:
+		chips += 40
+		mult += 2
+	return {"chips": chips, "mult": mult, "count": count}
+
+
+static func _alternation_bonus(activations: Array[CardResource]) -> Dictionary:
+	if activations.size() < 2:
+		return {"chips": 0, "mult": 0, "alternations": 0}
+	var alternations := 0
+	var previous_role := ""
+	for card in activations:
+		var role := ""
+		if card.color == GridManager.PieceType.RED or card.color == GridManager.PieceType.PURPLE:
+			role = "mult"
+		elif card.color == GridManager.PieceType.YELLOW \
+				or card.color == GridManager.PieceType.GREEN \
+				or card.color == GridManager.PieceType.BLUE \
+				or card.color == GridManager.PieceType.ORANGE:
+			role = "chips"
+		if role.is_empty():
+			continue
+		if not previous_role.is_empty() and role != previous_role:
+			alternations += 1
+		previous_role = role
+	if alternations < 2:
+		return {"chips": 0, "mult": 0, "alternations": alternations}
+	return {
+		"chips": 15 * alternations,
+		"mult": int((alternations + 1) / 2),
+		"alternations": alternations,
+	}
+
+
 func _current_deck_cards() -> Array[CardResource]:
 	if _run_state == null:
 		return []
@@ -235,6 +333,7 @@ func _collect_activations(
 	match_group: MatchThreeLogic.MatchGroup
 ) -> Array[CardResource]:
 	var activations: Array[CardResource] = []
+	var doubled_colors: Dictionary = {}
 	for card in deck_before:
 		if not _card_matches(card, match_group):
 			continue
@@ -249,8 +348,10 @@ func _collect_activations(
 					activations.append(other)
 		else:
 			var repeats := 1
-			if RelicEffects.is_color_doubled(_run_state, card.color):
+			if RelicEffects.is_color_doubled(_run_state, card.color) \
+					and not doubled_colors.has(card.color):
 				repeats = 2
+				doubled_colors[card.color] = true
 			for repeat_index in repeats:
 				activations.append(card)
 	return activations
@@ -280,6 +381,11 @@ func _mark_special_cells(kind: StringName, count: int) -> Array[Vector2i]:
 	var marked: Array[Vector2i] = []
 	if _grid == null or count <= 0:
 		return marked
+	if kind == &"rainbow":
+		var existing := _grid.get_special_cells_of_kind(&"rainbow").size()
+		count = mini(count, maxi(MAX_RAINBOW_CELLS - existing, 0))
+		if count <= 0:
+			return marked
 	var candidates: Array[Vector2i] = []
 	for y in _grid.height:
 		for x in _grid.width:
@@ -468,10 +574,40 @@ func _spawn_in_empty_cells(count: int) -> Array[Vector2i]:
 		var pick := _event_rng.pick_index(empty_cells.size())
 		var cell := empty_cells[pick]
 		empty_cells.remove_at(pick)
-		var type_index := _event_rng.randi_range(0, GridManager.PIECE_TYPES.size() - 1)
-		_grid.set_piece(cell, GridManager.PIECE_TYPES[type_index])
+		var allowed: Array[int] = []
+		for piece_type in GridManager.PIECE_TYPES:
+			if not _spawn_forms_match(cell, piece_type):
+				allowed.append(piece_type)
+		var chosen_type: int
+		if allowed.is_empty():
+			chosen_type = GridManager.PIECE_TYPES[
+				_event_rng.randi_range(0, GridManager.PIECE_TYPES.size() - 1)
+			]
+		else:
+			chosen_type = allowed[_event_rng.randi_range(0, allowed.size() - 1)]
+		_grid.set_piece(cell, chosen_type)
 		spawned.append(cell)
 	return spawned
+
+
+func _spawn_forms_match(start: Vector2i, piece_type: int) -> bool:
+	var visited: Dictionary = {start: true}
+	var stack: Array[Vector2i] = [start]
+	var count := 0
+	while not stack.is_empty():
+		var cell: Vector2i = stack.pop_back()
+		count += 1
+		if count >= MatchThreeLogic.MIN_MATCH_LENGTH:
+			return true
+		for offset in MatchThreeLogic.NEIGHBOR_OFFSETS:
+			var neighbor := cell + offset
+			if not _grid.is_valid_position(neighbor) or visited.has(neighbor):
+				continue
+			if _grid.get_piece(neighbor) != piece_type:
+				continue
+			visited[neighbor] = true
+			stack.append(neighbor)
+	return false
 
 
 func _grant_charges(amount: int) -> int:
@@ -488,3 +624,8 @@ func _add_score(points: int) -> void:
 	if points == 0 or not _score_callback.is_valid():
 		return
 	_score_callback.call(points)
+
+
+static func cascade_score_scale(depth: int) -> float:
+	# Reward chains without an unbounded exponential score loop.
+	return 1.0 + 0.1 * float(clampi(depth - 1, 0, 10))

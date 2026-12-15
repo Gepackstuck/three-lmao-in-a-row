@@ -6,15 +6,15 @@ const FloorSolvabilityValidator := preload("res://scripts/run/floor_solvability_
 const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
 const ELITE_TARGET_MULTIPLIER := 1.12
-const BOSS_TARGET_MULTIPLIER := 1.2
-const BASE_TARGET := 130
-const TARGET_PER_FLOOR := 70
-const TARGET_QUADRATIC := 15
-const BASE_CLEAR_GOLD := 10
-const CLEAR_GOLD_PER_FLOOR := 2
-const ELITE_CLEAR_GOLD_BONUS := 50
-const ELITE_CLEAR_GOLD_PER_FLOOR := 4
-const BASE_TURNS := 4
+const BOSS_TARGET_MULTIPLIER := 1.15
+const BASE_TARGET := 200
+const TARGET_PER_FLOOR := 54
+const TARGET_QUADRATIC := 14
+const BASE_CLEAR_GOLD := 6
+const CLEAR_GOLD_PER_FLOOR := 1
+const ELITE_CLEAR_GOLD_BONUS := 20
+const ELITE_CLEAR_GOLD_PER_FLOOR := 2
+const BASE_TURNS := 5
 const TURN_STEP_FLOORS := 2
 const MODIFIER_POOL_LATE := 4
 const MAX_LAYOUT_ATTEMPTS := 256
@@ -81,7 +81,10 @@ func generate(
 		data.floor_type = _floor_type_from_int(forced_floor_type)
 	else:
 		data.floor_type = generated_type
-	data.modifiers = _pick_modifiers(rng, floor_number, run_state, data.floor_type)
+	data.modifiers = _prepare_modifiers(
+		_pick_modifiers(rng, floor_number, run_state, data.floor_type),
+		floor_number
+	)
 	data.board_size = _board_size_from_modifiers(data.modifiers)
 	if data.floor_type == FloorData.FloorType.BOSS:
 		var boss := BossCatalog.pick_for_floor(seed_value, floor_number, run_state)
@@ -105,6 +108,18 @@ func generate(
 	data.target_score = int(round(base_target * target_multiplier / 10.0)) * 10
 	if data.board_size.x < GridManager.DEFAULT_SIZE.x or data.board_size.y < GridManager.DEFAULT_SIZE.y:
 		data.target_score = int(round(float(data.target_score) * 0.9 / 10.0)) * 10
+	if data.has_modifier(FloorModifier.EffectType.MIN_GROUP_FOUR):
+		data.target_score = int(round(float(data.target_score) * 0.9 / 10.0)) * 10
+	if data.boss_mechanic == BossCatalog.MECHANIC_MIN_GROUP_FOUR:
+		data.target_score = int(round(float(data.target_score) * 0.8 / 10.0)) * 10
+	if data.has_modifier(FloorModifier.EffectType.BANE_COLOR) \
+			or data.boss_mechanic == BossCatalog.MECHANIC_BAN_COLOR:
+		data.target_score = int(round(float(data.target_score) * 0.9 / 10.0)) * 10
+	if data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
+		data.target_score = int(round(float(data.target_score) * 0.85 / 10.0)) * 10
+	if data.boss_mechanic == BossCatalog.MECHANIC_FREEZE_ROW \
+			or data.boss_mechanic == BossCatalog.MECHANIC_FREEZE_CELLS:
+		data.target_score = int(round(float(data.target_score) * 0.95 / 10.0)) * 10
 	data.turn_limit = turn_limit_for_floor(floor_number)
 	if data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX and data.boss_param > 0:
 		data.turn_limit = maxi(data.turn_limit - data.boss_param, 2)
@@ -192,7 +207,54 @@ static func base_target_for_floor(floor_number: int) -> float:
 
 
 static func turn_limit_for_floor(floor_number: int) -> int:
-	return BASE_TURNS + maxi(floor_number - 1, 0) / TURN_STEP_FLOORS
+	var turns := BASE_TURNS + maxi(floor_number - 1, 0) / TURN_STEP_FLOORS
+	if floor_number >= 8:
+		turns += 1
+	return turns
+
+
+static func color_goal_bonus(floor_number: int) -> int:
+	return 40 + 20 * maxi(floor_number, 1)
+
+
+static func _prepare_modifiers(
+	modifiers: Array[FloorModifier],
+	floor_number: int
+) -> Array[FloorModifier]:
+	var prepared: Array[FloorModifier] = []
+	for modifier in modifiers:
+		if modifier.effect_type != FloorModifier.EffectType.COLOR_COLLECTION_GOAL:
+			prepared.append(modifier)
+			continue
+		var copy: Resource = modifier.duplicate(true)
+		if copy is FloorModifier:
+			var goal: FloorModifier = copy
+			goal.description = "Соберите %d %s фишек за этаж: +%d очков." % [
+				goal.effect_value,
+				_color_plural_name(goal.color),
+				color_goal_bonus(floor_number),
+			]
+			prepared.append(goal)
+		else:
+			prepared.append(modifier)
+	return prepared
+
+
+static func _color_plural_name(color: int) -> String:
+	match color:
+		GridManager.PieceType.RED:
+			return "красных"
+		GridManager.PieceType.BLUE:
+			return "синих"
+		GridManager.PieceType.GREEN:
+			return "зелёных"
+		GridManager.PieceType.YELLOW:
+			return "жёлтых"
+		GridManager.PieceType.PURPLE:
+			return "фиолетовых"
+		GridManager.PieceType.ORANGE:
+			return "оранжевых"
+	return "цветных"
 
 
 static func _floor_type_from_int(value: int) -> FloorData.FloorType:
@@ -240,7 +302,7 @@ func _pick_modifiers(
 	for modifier in _modifier_pool:
 		if modifier.min_floor > floor_number or modifier.weight <= 0.0:
 			continue
-		if act == 1 and _is_rule_breaker(modifier):
+		if act <= 2 and _is_rule_breaker(modifier):
 			continue
 		if not _modifier_matches_deck(modifier, deck_colors):
 			continue
@@ -249,13 +311,15 @@ func _pick_modifiers(
 	if candidates.is_empty():
 		return selected
 	var target_count := MIN_MODIFIERS
-	if floor_type == FloorData.FloorType.ELITE and floor_number >= 3:
+	if floor_type == FloorData.FloorType.BOSS:
+		target_count = MIN_MODIFIERS
+	elif floor_type == FloorData.FloorType.ELITE and floor_number >= 3:
 		target_count = MAX_MODIFIERS
 	elif floor_number >= MODIFIER_POOL_LATE:
 		target_count = MAX_MODIFIERS
 	elif floor_number > 1:
 		target_count = rng.randi_range(MIN_MODIFIERS, MAX_MODIFIERS)
-	if floor_type == FloorData.FloorType.BOSS and act >= 2:
+	if floor_type == FloorData.FloorType.BOSS and act >= 3:
 		var signatures: Array[FloorModifier] = []
 		for modifier in candidates:
 			if (_is_curse_modifier(modifier) or _is_rule_breaker(modifier)) \
@@ -329,16 +393,30 @@ func _deck_colors(run_state: RunState) -> Dictionary:
 	for card_id in run_state.deck:
 		var card := CardCatalog.get_card(card_id)
 		if card != null and card.color != CardResource.ANY_COLOR:
-			colors[card.color] = true
+			colors[card.color] = int(colors.get(card.color, 0)) + 1
 	return colors
 
 
 func _modifier_matches_deck(modifier: FloorModifier, deck_colors: Dictionary) -> bool:
+	if modifier.effect_type == FloorModifier.EffectType.BANE_COLOR:
+		if deck_colors.size() <= 1:
+			return false
+		return deck_colors.has(modifier.color) and _dominant_color(deck_colors) != modifier.color
 	if modifier.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL \
-			or modifier.effect_type == FloorModifier.EffectType.BANE_COLOR \
 			or modifier.effect_type == FloorModifier.EffectType.IMMOVABLE_COLOR:
 		return deck_colors.has(modifier.color)
 	return true
+
+
+static func _dominant_color(deck_colors: Dictionary) -> int:
+	var best_color := -1
+	var best_count := -1
+	for color_key in deck_colors.keys():
+		var count := int(deck_colors[color_key])
+		if count > best_count:
+			best_count = count
+			best_color = int(color_key)
+	return best_color
 
 
 func _is_rule_breaker(modifier: FloorModifier) -> bool:

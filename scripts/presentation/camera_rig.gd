@@ -3,11 +3,11 @@ extends Node3D
 
 const CAMERA_POSITION := Vector3(0.0, 8.0, -8.0)
 const CAMERA_LOOK_TARGET := Vector3.ZERO
-const ORTHOGRAPHIC_SIZE := 10.2
-const AIM_ORTHOGRAPHIC_SIZE := 11.3
+const ORTHOGRAPHIC_SIZE := 11.5
+const AIM_ORTHOGRAPHIC_SIZE := 12.7
 const FOCUS_TRANSITION_DURATION := 0.3
 const GRAVITY_ZOOM_OUT := 0.55
-const CAMERA_LOCAL_POSITION := Vector3(0.0, 0.36, 0.0)
+const CAMERA_LOCAL_POSITION := Vector3(0.0, -0.15, 0.0)
 const POINTER_PARALLAX := Vector2(0.2, 0.12)
 const ORBIT_YAW := 0.055
 const ORBIT_PITCH := 0.028
@@ -27,6 +27,7 @@ var _pointer_offset := Vector2.ZERO
 var _tilt_roll := 0.0
 var _shake_offset := Vector3.ZERO
 var _shake_scale := 1.0
+var _layout_viewport := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -40,7 +41,14 @@ func _process(delta: float) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
+	if viewport_size != _layout_viewport:
+		_layout_viewport = viewport_size
+		if _focus_tween != null and _focus_tween.is_valid(): _focus_tween.kill()
+		if _zoom_tween != null and _zoom_tween.is_valid(): _zoom_tween.kill()
+		camera.size = _base_orthographic_size()
 	var mouse_position := get_viewport().get_mouse_position()
+	var board_area := HudLayout.board_rect(viewport_size, _aim_mode)
+	var screen_shift := board_area.get_center() - viewport_size * 0.5
 	var target := Vector2(
 		(mouse_position.x / viewport_size.x) * 2.0 - 1.0,
 		(mouse_position.y / viewport_size.y) * 2.0 - 1.0
@@ -48,8 +56,8 @@ func _process(delta: float) -> void:
 	target = Vector2(clampf(target.x, -1.0, 1.0), clampf(target.y, -1.0, 1.0))
 	_pointer_offset = _pointer_offset.lerp(target, clampf(delta * 6.0, 0.0, 1.0))
 	camera.position = CAMERA_LOCAL_POSITION + Vector3(
-		-_pointer_offset.x * POINTER_PARALLAX.x,
-		_pointer_offset.y * POINTER_PARALLAX.y,
+		-_pointer_offset.x * POINTER_PARALLAX.x - screen_shift.x * camera.size / maxf(viewport_size.y, 1.0),
+		_pointer_offset.y * POINTER_PARALLAX.y + screen_shift.y * camera.size / maxf(viewport_size.y, 1.0),
 		0.0
 	)
 	_apply_rig_transform()
@@ -107,7 +115,10 @@ func set_aim_mode(active: bool) -> void:
 
 
 func _base_orthographic_size() -> float:
-	return AIM_ORTHOGRAPHIC_SIZE if _aim_mode else ORTHOGRAPHIC_SIZE
+	var viewport_size := get_viewport().get_visible_rect().size
+	var area := HudLayout.board_rect(viewport_size, _aim_mode)
+	var fit := maxf(11.25 * viewport_size.y / area.size.x, 9.2 * viewport_size.y / area.size.y)
+	return maxf(AIM_ORTHOGRAPHIC_SIZE if _aim_mode else ORTHOGRAPHIC_SIZE, fit)
 
 
 func play_zoom_punch(amount: float = 0.24, duration: float = 0.28) -> void:

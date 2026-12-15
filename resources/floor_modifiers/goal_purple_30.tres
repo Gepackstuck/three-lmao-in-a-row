@@ -6,9 +6,9 @@
 script = ExtResource("1_modifier")
 id = &"goal_purple_30"
 display_name = "Фиолетовая цель"
-description = "Соберите 30 фиолетовых фишек за этаж: +60 очков."
+description = "Соберите 12 фиолетовых фишек за этаж: бонус к очкам."
 effect_type = 4
-effect_value = 30
+effect_value = 12
 color = 4
 weight = 1.0
 min_floor = 1
