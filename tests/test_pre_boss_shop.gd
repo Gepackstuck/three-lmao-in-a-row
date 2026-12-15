@@ -51,6 +51,13 @@ func _run() -> void:
 	check(int(saved.get("floor", {}).get("floor_number", 0)) == 11, "autosave stays on floor 11 during pre-boss shop")
 	check(main._is_pre_boss_shop_floor(), "pre-boss floor helper recognizes the stop")
 	check(not main._shop_offers.is_empty(), "pre-boss shop has offers")
+	check(main._shop_reroll_cost() == 0, "base deck first reroll is free")
+	main._on_shop_reroll_requested()
+	check(main._shop_reroll_cost() == 7, "paid rerolls rise in price")
+	var gold_before_reroll: int = state.gold
+	main._on_shop_reroll_requested()
+	check(state.gold == gold_before_reroll - 7, "second paid reroll charges the raised price")
+	check(main._shop_reroll_cost() == 9, "reroll price keeps growing within the shop")
 	main._on_shop_continue_requested()
 	await process_frame
 	await process_frame

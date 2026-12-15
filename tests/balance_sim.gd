@@ -999,7 +999,7 @@ func _offer_value(state: RunState, offer: RewardOffer) -> float:
 	match offer.type:
 		RewardOffer.Type.CARD:
 			var card := CardCatalog.get_card(offer.id)
-			if card == null:
+			if card == null or state.is_deck_full():
 				return 0.0
 			var before := _deck_strength(state)
 			var probe := RunState.from_dict(state.to_dict())
@@ -1012,6 +1012,8 @@ func _offer_value(state: RunState, offer: RewardOffer) -> float:
 					same_color += 1
 			return (after - before) + float(same_color) * 1.5
 		RewardOffer.Type.RELIC:
+			if state.is_relic_full():
+				return 0.0
 			var relic_value := 28.0 + float(offer.rarity) * 6.0
 			var curse_text := str(offer.payload.get("curse", ""))
 			if not curse_text.is_empty():
@@ -1071,7 +1073,11 @@ func _shop_phase(manager, reward_table: RewardTable, state: RunState, data: Floo
 		var best_value := 0.0
 		for index in offers.size():
 			var offer := offers[index]
-			var price := maxi(floori(float(RewardTable.offer_price(offer, data.floor_number)) * RelicEffects.shop_discount_multiplier(state)), 1)
+			if offer.type == RewardOffer.Type.CARD and state.is_deck_full():
+				continue
+			if offer.type == RewardOffer.Type.RELIC and state.is_relic_full():
+				continue
+			var price := maxi(floori(float(RewardTable.offer_price(offer, data.floor_number, state)) * RelicEffects.shop_discount_multiplier(state)), 1)
 			if state.gold < price:
 				continue
 			var value := _offer_value(state, offer) / float(price)
@@ -1081,7 +1087,7 @@ func _shop_phase(manager, reward_table: RewardTable, state: RunState, data: Floo
 		if best_index < 0 or best_value < 0.35:
 			break
 		var chosen_offer := offers[best_index]
-		var cost := maxi(floori(float(RewardTable.offer_price(chosen_offer, data.floor_number)) * RelicEffects.shop_discount_multiplier(state)), 1)
+		var cost := maxi(floori(float(RewardTable.offer_price(chosen_offer, data.floor_number, state)) * RelicEffects.shop_discount_multiplier(state)), 1)
 		if state.spend_gold(cost) and manager.apply_reward(chosen_offer):
 			offers.remove_at(best_index)
 			_pick_counts[str(chosen_offer.id)] = int(_pick_counts.get(str(chosen_offer.id), 0)) + 1

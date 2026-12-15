@@ -729,6 +729,8 @@ func test_route_options_scale_tags_and_report_tradeoffs() -> void:
 				RouteOption.TAG_TURN:
 					assert_equal(skip_option.value, 1)
 					assert_true(skip_option.tag_description.contains("+1"))
+					assert_true(skip_option.skip_penalty_text.is_empty())
+					assert_false(skip_option.description.contains("-1"))
 				RouteOption.TAG_UPGRADE:
 					assert_equal(skip_option.value, 1)
 					assert_true(skip_option.tag_description.contains("выбери"))
@@ -797,6 +799,11 @@ func test_skip_tags_apply_through_run_manager_and_serialize() -> void:
 	turn_manager.start_run(78)
 	turn_manager.complete_floor()
 	turn_manager.choose_reward(0)
+	var turn_state: RunState = turn_manager.get_run_state()
+	turn_manager._apply_skip_tag(_manual_skip_option(RouteOption.TAG_TURN, 2))
+	assert_equal(turn_state.pending_route_turns, 2)
+	assert_equal(turn_state.pending_floor_curse_id, &"", "Turn skip replaces the speed penalty instead of cancelling it out")
+	turn_state.pending_route_turns = 0
 	turn_manager.advance_through_route(_manual_skip_option(RouteOption.TAG_TURN, 2))
 	assert_equal(turn_manager.get_run_state().pending_route_turns, 2)
 	var snapshot: Dictionary = turn_manager.capture_snapshot()

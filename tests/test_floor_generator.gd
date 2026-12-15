@@ -199,9 +199,9 @@ func test_hard_difficulty_curve_values() -> void:
 	var generator := FloorGenerator.new()
 	var guaranteed_targets := {
 		1: 220,
-		4: 620,
-		8: 1830,
-		12: 3920,
+		4: 660,
+		8: 1970,
+		12: 4240,
 	}
 	for floor_number in guaranteed_targets.keys():
 		var data := generator.generate(12345, floor_number, _fresh_state())

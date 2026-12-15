@@ -363,6 +363,7 @@ func _build_offer_card(entry: Dictionary, index: int) -> CardView:
 		"hide_price": true,
 		"foil": bool(entry.get("foil", false)),
 		"intro_delay": float(index) * 0.06,
+		"top_actions": top_actions,
 		"actions": actions,
 	})
 	return view

@@ -561,7 +561,7 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> v
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		slot.add_child(label)
 		hand.add_child(slot)
-	_relics_header_label.text = "РЕЛИКВИИ: %d" % relic_ids.size()
+	_relics_header_label.text = "РЕЛИКВИИ (%d / %d)" % [relic_ids.size(), RunState.MAX_RELIC_COUNT]
 	UiStyle.clear_children(_relics_flow)
 	if relic_ids.is_empty():
 		_relics_flow.add_child(_make_label("ПОКА НЕТ РЕЛИКВИЙ", 10, COLOR_MUTED))

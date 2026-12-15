@@ -5,8 +5,8 @@ const FloorSolvabilityValidator := preload("res://scripts/run/floor_solvability_
 
 const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
-const ELITE_TARGET_MULTIPLIER := 1.15
-const BOSS_TARGET_MULTIPLIER := 1.25
+const ELITE_TARGET_MULTIPLIER := 1.35
+const BOSS_TARGET_MULTIPLIER := 1.35
 const BASE_TARGET := 220
 const TARGET_PER_FLOOR := 60
 const TARGET_QUADRATIC := 20

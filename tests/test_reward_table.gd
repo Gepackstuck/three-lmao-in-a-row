@@ -148,11 +148,19 @@ func test_full_deck_disables_new_cards_in_rewards_and_shop() -> void:
 				if offer.type == RewardOffer.Type.UPGRADE or offer.type == RewardOffer.Type.RELIC:
 					has_upgrade_or_relic = true
 			assert_true(has_upgrade_or_relic)
+		var found_shop_card := false
 		for seed_value in range(0, 20):
 			var shop_offers := table.generate_shop_options(_make_rng(seed_value), 5, state)
 			assert_equal(shop_offers.size(), RewardTable.REWARD_OPTION_COUNT)
 			for offer in shop_offers:
-				assert_false(offer.type == RewardOffer.Type.CARD)
+				if offer.type == RewardOffer.Type.CARD:
+					found_shop_card = true
+				assert_true(
+					offer.type == RewardOffer.Type.CARD
+					or offer.type == RewardOffer.Type.RELIC
+					or offer.type == RewardOffer.Type.UPGRADE
+				)
+		assert_true(found_shop_card, "Full deck still shows cards in the shop so the player can sell and replace")
 	var normal_state := _fresh_state()
 	var relic_offers := 0
 	for seed_value in range(0, 120):
@@ -202,6 +210,14 @@ func test_shop_options_are_purchasable_and_prices_scale() -> void:
 	rare_card.rarity = RewardOffer.Rarity.RARE
 	assert_true(RewardTable.offer_price(rare_card, 1) > RewardTable.offer_price(cheap_card, 1))
 	assert_true(RewardTable.offer_price(cheap_card, 6) > RewardTable.offer_price(cheap_card, 1))
+	var relic_offer := RewardOffer.new()
+	relic_offer.type = RewardOffer.Type.RELIC
+	relic_offer.rarity = RewardOffer.Rarity.COMMON
+	var relic_state := _fresh_state()
+	var first_relic_price := RewardTable.offer_price(relic_offer, 6, relic_state)
+	relic_state.add_relic(&"stone_heart")
+	relic_state.add_relic(&"gold_magnet")
+	assert_true(RewardTable.offer_price(relic_offer, 6, relic_state) > first_relic_price, "Relic prices rise with owned relics")
 
 
 func test_compound_boss_offers_have_second_effect() -> void:

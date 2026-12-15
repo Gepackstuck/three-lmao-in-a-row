@@ -292,7 +292,7 @@ func advance_through_route(option: RouteOption) -> FloorData:
 func _apply_skip_tag(option: RouteOption) -> void:
 	if _run_state == null or option == null:
 		return
-	if _run_state.pending_floor_curse_id == &"":
+	if _run_state.pending_floor_curse_id == &"" and option.tag_id != RouteOption.TAG_TURN:
 		_run_state.pending_floor_curse_id = &"curse_turn"
 	match option.tag_id:
 		RouteOption.TAG_GOLD:
@@ -736,7 +736,8 @@ func refresh_reward_availability() -> void:
 	for index in _current_floor.reward_options.size():
 		var offer := _current_floor.reward_options[index]
 		var unavailable := offer.type == RewardOffer.Type.CARD and _run_state.is_deck_full()
-		unavailable = unavailable or (offer.type == RewardOffer.Type.RELIC and _run_state.relic_ids.has(offer.id))
+		unavailable = unavailable or (offer.type == RewardOffer.Type.RELIC \
+			and (_run_state.relic_ids.has(offer.id) or _run_state.is_relic_full()))
 		if unavailable:
 			var compensation := RewardOffer.new()
 			compensation.type = RewardOffer.Type.GOLD

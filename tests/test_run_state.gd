@@ -106,6 +106,32 @@ func test_deck_soft_limit_blocks_new_cards_but_keeps_upgrades() -> void:
 	assert_true(state.add_card(&"blue_ice"))
 
 
+func test_relic_slots_are_capped() -> void:
+	var state := RunState.new()
+	var relics := RelicEffects.all_relics()
+	assert_true(relics.size() >= RunState.MAX_RELIC_COUNT + 1)
+	for index in RunState.MAX_RELIC_COUNT:
+		assert_true(state.add_relic(relics[index].id))
+	assert_true(state.is_relic_full())
+	assert_false(state.add_relic(relics[RunState.MAX_RELIC_COUNT].id))
+	assert_equal(state.relic_ids.size(), RunState.MAX_RELIC_COUNT)
+	assert_false(state.add_relic(relics[0].id))
+	var manager = load("res://scripts/run/run_manager.gd").new()
+	manager.start_run(4242)
+	var run_state: RunState = manager.get_run_state()
+	run_state.relic_ids = state.relic_ids.duplicate()
+	var reward := RewardOffer.new()
+	reward.type = RewardOffer.Type.RELIC
+	reward.id = relics[RunState.MAX_RELIC_COUNT].id
+	assert_false(manager.apply_reward(reward))
+	var table := RewardTable.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for offer in table.generate_shop_options(rng, 5, run_state):
+		assert_false(offer.type == RewardOffer.Type.RELIC)
+	manager.free()
+
+
 func test_dict_roundtrip_preserves_state_and_is_independent() -> void:
 	var state := RunState.new()
 	state.run_seed = 987654

@@ -279,8 +279,9 @@ func _run() -> void:
 	var route_screen: RouteScreen = main.get_node("RouteScreen")
 	_check(route_screen.visible, "route screen opens after normal floor")
 	_check(
-		_contains_label_text(route_screen._options_row, "-1 ХОД"),
-		"skip door exposes its speed penalty"
+		_contains_label_text(route_screen._options_row, "-1 ХОД")
+			or _contains_label_text(route_screen._options_row, "+1 ХОД"),
+		"skip door explains its turn tradeoff"
 	)
 	var viewport_size := main.get_viewport().get_visible_rect().size
 	_check(
@@ -348,6 +349,13 @@ func _run() -> void:
 	_check(shop_screen._offers_row.get_child_count() == 3, "shop renders three offers")
 	var shop_card: Control = shop_screen._offers_row.get_child(0)
 	_check(shop_card.has_node("Sheen"), "shop cards have mouse-reactive sheen overlay")
+	var pin_button := _find_button_with_text(shop_screen._offers_row, "ЗАКРЕПИТЬ")
+	_check(pin_button != null, "shop offer shows pin button")
+	if pin_button != null:
+		pin_button.pressed.emit()
+		await process_frame
+		_check(main._pinned_shop_offers.size() == 1, "pin button stores the pinned offer")
+		_check(_find_button_with_text(shop_screen._offers_row, "ОТКРЕПИТЬ") != null, "pinned offer switches to unpin label")
 	var gold_before_buy: int = run_manager.get_run_state().gold
 	shop_screen.buy_requested.emit(0)
 	await process_frame
@@ -564,6 +572,17 @@ func _check_board_stable(grid: GridManager, board_visual: BoardVisual, context: 
 	_check(MatchThreeLogic.find_matches(grid).is_empty(), context + ": no matches remain")
 	_check(not PuzzleStateValidator.is_soft_locked(grid), context + ": board has a move")
 
+
+func _find_button_with_text(node: Node, text: String) -> Button:
+	if node is Button:
+		var button: Button = node
+		if button.text == text:
+			return button
+	for child in node.get_children():
+		var found := _find_button_with_text(child, text)
+		if found != null:
+			return found
+	return null
 
 func _contains_label_text(node: Node, needle: String) -> bool:
 	if node is Label:

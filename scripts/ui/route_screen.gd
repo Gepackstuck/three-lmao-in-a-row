@@ -266,7 +266,7 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		deal_panel.add_child(deal_box)
 		deal_box.add_child(UiStyle.make_label("СДЕЛКА:", 11, UiStyle.COLOR_YELLOW))
 		var deal_text := ColorText.make_label(
-			"РИСК: +%d%% ЦЕЛИ И СЛУЧАЙНОЕ ПРОКЛЯТИЕ / ВЫГОДА: +%d ЗОЛОТА" % [
+			"РИСК: +%d%% ЦЕЛИ, СЛУЧАЙНОЕ ПРОКЛЯТИЕ И 2 ПРАВИЛА / ВЫГОДА: +%d ЗОЛОТА И РЕЛИКВИЯ" % [
 				option.target_growth_percent,
 				option.elite_gold_bonus,
 			],
@@ -315,7 +315,7 @@ static func _icon_type(kind: RouteOption.Kind) -> int:
 static func _kind_label(kind: RouteOption.Kind) -> String:
 	match kind:
 		RouteOption.Kind.ELITE:
-			return "МИНИ-БОСС: ЦЕЛЬ +12% И ПРОКЛЯТИЕ"
+			return "МИНИ-БОСС: ВЫСОКАЯ ЦЕЛЬ, ПРОКЛЯТИЕ И РЕЛИКВИЯ"
 		RouteOption.Kind.BOSS:
 			return "БОСС АКТА"
 		RouteOption.Kind.SKIP:

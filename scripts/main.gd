@@ -1189,10 +1189,17 @@ func _on_intermission_buy_requested(offer_index: int) -> void:
 	_sfx.play_cash()
 
 
+func _shop_reroll_cost() -> int:
+	if _shop_free_rerolls_left > 0:
+		return 0
+	return ShopScreen.REROLL_COST + _shop_reroll_count * 2
+
+
 func _on_intermission_reroll_requested() -> void:
 	if _run_state == null or _floor_data == null:
 		return
-	if not _run_state.spend_gold(ShopScreen.REROLL_COST):
+	var reroll_cost := _shop_reroll_cost()
+	if not _run_state.spend_gold(reroll_cost):
 		_refresh_intermission_shop()
 		return
 	_shop_reroll_count += 1
@@ -1206,12 +1213,13 @@ func _on_intermission_reroll_requested() -> void:
 func _refresh_intermission_shop() -> void:
 	if _run_state == null:
 		return
+	var reroll_cost := _shop_reroll_cost()
 	_reward_screen.update_shop(
 		_build_shop_entries(),
 		_run_state.gold,
-		_run_state.gold >= ShopScreen.REROLL_COST,
+		_run_state.gold >= reroll_cost,
 		_build_deck_summary_text(),
-		ShopScreen.REROLL_COST
+		reroll_cost
 	)
 
 
@@ -3599,7 +3607,7 @@ func _prune_pinned_shop_offers() -> void:
 	for offer in _pinned_shop_offers:
 		match offer.type:
 			RewardOffer.Type.RELIC:
-				if _run_state.relic_ids.has(offer.id):
+				if _run_state.relic_ids.has(offer.id) or _run_state.is_relic_full():
 					continue
 			RewardOffer.Type.UPGRADE:
 				var from_id := StringName(str(offer.payload.get("from", "")))
@@ -3618,7 +3626,7 @@ func _refresh_shop_screen() -> void:
 	for offer in _shop_offers:
 		var price := _discounted_shop_price(offer)
 		entries.append(_build_shop_offer_entry(offer, price, _is_offer_pinned(offer)))
-	var reroll_cost := 0 if _shop_free_rerolls_left > 0 else ShopScreen.REROLL_COST
+	var reroll_cost := _shop_reroll_cost()
 	var header_title := "МАГАЗИН ПЕРЕД БОССОМ" if _is_pre_boss_shop_floor() else "МАГАЗИН"
 	var continue_text := "К БОССУ" if _is_pre_boss_shop_floor() else "СЛЕДУЮЩИЙ ЭТАЖ"
 	_shop_screen.show_shop(
@@ -3776,7 +3784,7 @@ func _after_cleanup_change() -> void:
 func _discounted_shop_price(offer: RewardOffer) -> int:
 	if _run_state == null or _floor_data == null:
 		return RewardTable.offer_price(offer, 1)
-	var base_price := RewardTable.offer_price(offer, _floor_data.floor_number)
+	var base_price := RewardTable.offer_price(offer, _floor_data.floor_number, _run_state)
 	var discounted := floori(float(base_price) * RelicEffects.shop_discount_multiplier(_run_state))
 	return maxi(discounted, 1)
 
@@ -3827,9 +3835,13 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int, pinned: bool = fals
 	synergy = RewardScreen.offer_synergy_text(offer, deck_ids)
 	var deck_full := _run_state.is_deck_full()
 	var blocked_by_deck := offer.type == RewardOffer.Type.CARD and deck_full
+	var blocked_by_relics := offer.type == RewardOffer.Type.RELIC and _run_state.is_relic_full()
+	var blocked := blocked_by_deck or blocked_by_relics
 	var buy_text := "КУПИТЬ %d" % price
 	if blocked_by_deck:
 		buy_text = "НЕТ МЕСТА"
+	elif blocked_by_relics:
+		buy_text = "ЛИМИТ РЕЛИКВИЙ"
 	elif _run_state.gold < price and offer.type == RewardOffer.Type.CARD:
 		buy_text = "КУПИТЬ %d" % price
 	var pin_text := "ОТКРЕПИТЬ" if pinned else "ЗАКРЕПИТЬ"
@@ -3851,7 +3863,7 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int, pinned: bool = fals
 		"icon_color": icon_color,
 		"price": price,
 		"foil": offer.rarity == RewardOffer.Rarity.RARE,
-		"can_buy": _run_state.gold >= price and not blocked_by_deck,
+		"can_buy": _run_state.gold >= price and not blocked,
 		"buy_text": buy_text,
 		"pinned": pinned,
 		"pin_text": pin_text,
@@ -3911,9 +3923,10 @@ func _on_shop_buy_requested(offer_index: int) -> void:
 func _on_shop_reroll_requested() -> void:
 	if _run_state == null or _floor_data == null:
 		return
+	var reroll_cost := _shop_reroll_cost()
 	if _shop_free_rerolls_left > 0:
 		_shop_free_rerolls_left -= 1
-	elif not _run_state.spend_gold(ShopScreen.REROLL_COST):
+	elif not _run_state.spend_gold(reroll_cost):
 		_refresh_shop_screen()
 		return
 	_shop_reroll_count += 1

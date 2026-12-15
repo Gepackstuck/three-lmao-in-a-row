@@ -54,7 +54,10 @@ static func generate_options(
 		boss.boss_color = int(picked.get("color", -1))
 		boss.boss_param = int(picked.get("param", 0))
 		boss.boss_description = _boss_threat_text(picked)
-		boss.description = "Цель x1.15. Пропустить босса нельзя. Угроза: %s" % boss.boss_description
+		boss.description = "Цель x%.2f. Пропустить босса нельзя. Угроза: %s" % [
+			FloorGenerator.BOSS_TARGET_MULTIPLIER,
+			boss.boss_description,
+		]
 		boss.preview_target = _target_for(next_floor, FloorGenerator.BOSS_TARGET_MULTIPLIER, target_multiplier)
 		boss.target_growth_percent = _growth_percent(boss.preview_target, normal_target)
 		options.append(boss)
@@ -75,9 +78,9 @@ static func generate_options(
 		elite.skipped_floor = next_floor
 		elite.elite_gold_bonus = FloorGenerator.elite_clear_gold_bonus(next_floor)
 		elite.title = "МИНИ-БОСС"
-		elite.description = "Мини-босс: цель выше на 12%%, на этаж добавится случайное проклятие. За прохождение ты получишь +%d золота." % elite.elite_gold_bonus
 		elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
 		elite.target_growth_percent = _growth_percent(elite.preview_target, normal_target)
+		elite.description = "Мини-босс: цель выше на %d%%, на этаж добавится случайное проклятие и второе правило. За прохождение ты получишь +%d золота и гарантированную реликвию." % [elite.target_growth_percent, elite.elite_gold_bonus]
 		options.append(elite)
 	if next_floor + 1 <= max_floors and not _is_boss_floor(next_floor + 1):
 		var skip := RouteOption.new()
@@ -92,6 +95,9 @@ static func generate_options(
 		skip.preview_target = _target_for(skip.target_floor, skip_multiplier, target_multiplier)
 		skip.target_growth_percent = _growth_percent(skip.preview_target, normal_target)
 		_assign_tag(skip, seed_value, next_floor)
+		if skip.tag_id == TAG_TURN:
+			skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж. Сразу переходишь на этаж %d." % [next_floor, skip.target_floor]
+			skip.skip_penalty_text = ""
 		options.append(skip)
 	return options
 
@@ -167,7 +173,7 @@ static func _assign_tag(option: RouteOption, seed_value: int, floor_number: int)
 		1:
 			option.tag_id = TAG_TURN
 			option.tag_title = "+1 ХОД"
-			option.tag_description = "Следующий этаж начнётся с +1 ходом."
+			option.tag_description = "Спешка не действует: следующий этаж начнётся с +1 ходом."
 			option.value = 1
 		2:
 			option.tag_id = TAG_UPGRADE

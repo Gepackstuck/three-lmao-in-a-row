@@ -4,6 +4,7 @@ extends RefCounted
 const DEFAULT_MAX_HP := 30
 const DEFAULT_GRAVITY_CHARGES := 3
 const MAX_DECK_SIZE := 6
+const MAX_RELIC_COUNT := 8
 
 var run_seed: int = 0
 var floor_number: int = 1
@@ -208,10 +209,14 @@ func remove_shard(shard_id: StringName) -> bool:
 
 
 func add_relic(relic_id: StringName) -> bool:
-	if relic_id == &"" or relic_ids.has(relic_id):
+	if relic_id == &"" or relic_ids.has(relic_id) or relic_ids.size() >= MAX_RELIC_COUNT:
 		return false
 	relic_ids.append(relic_id)
 	return true
+
+
+func is_relic_full() -> bool:
+	return relic_ids.size() >= MAX_RELIC_COUNT
 
 
 func add_gravity_charges(amount: int) -> int:

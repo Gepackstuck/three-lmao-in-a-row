@@ -17,6 +17,17 @@ func _check(value: bool, message: String) -> void:
 	if not value:
 		_failures.append(message)
 
+func _find_button(node: Node, text: String) -> Button:
+	if node is Button:
+		var button: Button = node
+		if button.text == text:
+			return button
+	for child in node.get_children():
+		var found := _find_button(child, text)
+		if found != null:
+			return found
+	return null
+
 func _panel_fits(panel: Control, context: String) -> void:
 	var rect := panel.get_global_rect()
 	_check(rect.position.x >= -1 and rect.position.y >= -1 and rect.end.x <= _view.size.x + 1 and rect.end.y <= _view.size.y + 1, context + " bounds " + str(rect))
@@ -72,7 +83,8 @@ func _run() -> void:
 	var offers: Array[Dictionary] = []
 	for id in [&"red_orb", &"green_forest", &"blue_glacier"]:
 		var card := CardCatalog.get_card(id)
-		offers.append({"card_id": id, "name": card.display_name, "description": card.description, "icon_color": card.color, "accent": UiStyle.COLOR_CYAN, "price": 12, "can_buy": false, "buy_text": "НЕТ МЕСТА"})
+		offers.append({"card_id": id, "kind": "КАРТА", "name": card.display_name, "description": card.description, "icon_color": card.color, "accent": UiStyle.COLOR_CYAN, "price": 12, "can_buy": false, "buy_text": "НЕТ МЕСТА"})
+	offers.append({"card_id": &"stone_heart", "kind": "РЕЛИКВИЯ", "name": "Каменное сердце", "description": "Каждый матч на каскаде 2+ даёт +1 к множителю.", "accent": UiStyle.COLOR_CYAN, "price": 18, "can_buy": true, "buy_text": "КУПИТЬ 18"})
 	var deck_entries: Array[Dictionary] = []
 	for index in run_state.deck.size():
 		var card := CardCatalog.get_card(run_state.deck[index])
@@ -82,6 +94,12 @@ func _run() -> void:
 	await _settle()
 	_check(shop._hint_label.text.contains("СЛОТЫ КАРТ ЗАНЯТЫ"), "full shop explains cards cannot be bought")
 	_check(shop._hint_label.text.contains("РЕЛИКВИИ"), "full shop explains relics remain available")
+	var card_offer_view: CardView = shop._offers_row.get_child(0)
+	var relic_offer_view: CardView = shop._offers_row.get_child(3)
+	_check(_find_button(card_offer_view, "НЕТ МЕСТА") != null, "full deck keeps card offers visible with no-space label")
+	_check(_find_button(card_offer_view, "НЕТ МЕСТА").disabled, "full deck blocks card purchase")
+	_check(_find_button(relic_offer_view, "КУПИТЬ 18") != null and not _find_button(relic_offer_view, "КУПИТЬ 18").disabled, "full deck still allows buying a relic")
+	_check(_find_button(card_offer_view, "ЗАКРЕПИТЬ") != null, "shop offers expose the pin button again")
 	var card: CardView = shop._deck_row.get_child(0)
 	var card_size := card.get_combined_minimum_size()
 	card.flip()

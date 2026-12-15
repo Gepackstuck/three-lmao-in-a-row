@@ -101,8 +101,15 @@ func generate_options(
 			if not used_ids.has(template.id):
 				filtered.append(template)
 		rest = filtered
-	if offers.size() < REWARD_OPTION_COUNT:
-		push_error("Reward table produced only %d offers." % offers.size())
+	for fallback_index in range(offers.size(), REWARD_OPTION_COUNT):
+		var reserve := RewardOffer.new()
+		reserve.type = RewardOffer.Type.GOLD
+		reserve.id = RewardOffer.GOLD_ID
+		reserve.value = 12 + floor_number * 2 + fallback_index * 4
+		reserve.display_name = "Золотой резерв"
+		reserve.description = "+%d золота. Колода и реликвии заполнены — награда остаётся полезной." % reserve.value
+		reserve.rarity = RewardOffer.Rarity.COMMON
+		offers.append(reserve)
 	if floor_type == FloorData.FloorType.BOSS or floor_type == FloorData.FloorType.ELITE:
 		_apply_compound_variants(rng, offers, run_state)
 	return offers
@@ -231,7 +238,7 @@ func generate_shop_options(
 	floor_number: int,
 	run_state: RunState
 ) -> Array[RewardOffer]:
-	var candidates := _card_templates_for_state(run_state)
+	var candidates := _card_templates_for_shop(run_state)
 	candidates.append_array(_relic_templates(run_state))
 	var upgrade_template := _build_card_upgrade_template(run_state)
 	if upgrade_template != null:
@@ -273,7 +280,11 @@ static func card_sell_price(card_id: StringName, floor_number: int) -> int:
 	return maxi(1, int(floor(float(base_price) * 0.5)))
 
 
-static func offer_price(offer: RewardOffer, floor_number: int) -> int:
+static func offer_price(
+	offer: RewardOffer,
+	floor_number: int,
+	run_state: RunState = null
+) -> int:
 	if offer == null:
 		return 0
 	var base := 8 + floor_number
@@ -289,6 +300,8 @@ static func offer_price(offer: RewardOffer, floor_number: int) -> int:
 				base += 5
 			elif offer.rarity == RewardOffer.Rarity.RARE:
 				base += 12
+			if run_state != null:
+				base += run_state.relic_ids.size() * 3
 		RewardOffer.Type.UPGRADE:
 			base += 3
 		_:
@@ -409,6 +422,20 @@ func _card_templates_for_state(run_state: RunState) -> Array[OfferTemplate]:
 		return templates
 	if run_state.is_deck_full():
 		return []
+	return _filter_card_templates(templates, run_state)
+
+
+func _card_templates_for_shop(run_state: RunState) -> Array[OfferTemplate]:
+	var templates := _card_templates()
+	if run_state == null:
+		return templates
+	return _filter_card_templates(templates, run_state)
+
+
+func _filter_card_templates(
+	templates: Array[OfferTemplate],
+	run_state: RunState
+) -> Array[OfferTemplate]:
 	var filtered: Array[OfferTemplate] = []
 	for template in templates:
 		if template.rarity != RewardOffer.Rarity.COMMON and run_state.deck.has(template.id):
@@ -419,6 +446,8 @@ func _card_templates_for_state(run_state: RunState) -> Array[OfferTemplate]:
 
 func _relic_templates(run_state: RunState) -> Array[OfferTemplate]:
 	var templates: Array[OfferTemplate] = []
+	if run_state != null and run_state.is_relic_full():
+		return templates
 	for relic in RelicEffects.all_relics():
 		if run_state != null and run_state.relic_ids.has(relic.id):
 			continue
