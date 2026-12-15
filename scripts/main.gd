@@ -2617,8 +2617,9 @@ func _combo_banner_text(combo_level: int, distinct_colors: int, cascade_depth: i
 func _combo_score_bonus(step_groups: int, distinct_colors: int) -> int:
 	if step_groups < 2 and distinct_colors < 2:
 		return 0
+	if _run_state != null:
+		return _run_state.combo_score_bonus(step_groups, distinct_colors)
 	return 15 * maxi(step_groups - 1, 0) + 25 * maxi(distinct_colors - 1, 0)
-
 
 func _observe_mutation_event(event_type: String, color: int, explicit: bool) -> void:
 	if _mutations == null:

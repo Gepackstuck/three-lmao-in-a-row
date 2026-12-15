@@ -118,6 +118,10 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	_run_state.cascade_score_bonus = maxi(int(deck_bonuses.get("cascade_score", 0)), 0)
 	_run_state.cascade_charge_perk = maxi(int(deck_bonuses.get("cascade_charge", 0)), 0)
 	_run_state.free_shop_rerolls_per_shop = maxi(int(deck_bonuses.get("free_rerolls", 0)), 0)
+	_run_state.combo_bonus_multiplier = maxi(int(deck_bonuses.get("combo_multiplier", 1)), 1)
+	_run_state.turn_limit_modifier = clampi(int(deck_bonuses.get("turn_modifier", 0)), -2, 2)
+	_run_state.free_lever_interval = maxi(int(deck_bonuses.get("free_lever_interval", 0)), 0)
+	_run_state.target_bonus_percent = maxi(int(deck_bonuses.get("target_percent", 0)), 0)
 	_run_state.is_daily = bool(loadout.get("is_daily", false))
 	_run_state.daily_date = str(loadout.get("daily_date", ""))
 	_run_state.endless = bool(loadout.get("endless", false))
@@ -150,6 +154,17 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	else:
 		for card_id in loadout_deck:
 			_run_state.add_card(card_id)
+	var starting_random_cards := maxi(int(deck_bonuses.get("starting_random_cards", 0)), 0)
+	if starting_random_cards > 0:
+		var extra_rng := RandomNumberGenerator.new()
+		extra_rng.seed = hash([chosen_seed, "starting_random_cards"])
+		var pool: Array[StringName] = CardCatalog.get_card_ids()
+		for extra_index in starting_random_cards:
+			if pool.is_empty():
+				break
+			var pick := extra_rng.randi_range(0, pool.size() - 1)
+			_run_state.add_card(pool[pick])
+			pool.remove_at(pick)
 	for relic_id in _ids_from_variant(loadout.get("relics", [])):
 		if _run_state.add_relic(relic_id):
 			RelicEffects.apply_acquire(relic_id, _run_state)
@@ -262,16 +277,26 @@ func _advance_floor_internal(step: int, forced_floor_type: int) -> FloorData:
 		if modifier.effect_type == FloorModifier.EffectType.TURN_MODIFIER:
 			data.turn_limit = maxi(data.turn_limit + modifier.effect_value, 2)
 	var stake_effects := RunSetupCatalog.stake_effects_for(_run_state.deck_id, ascension_level)
+	var target_multiplier := 1.0
 	if ascension_level > 0:
-		data.target_score = int(round(
-			float(data.target_score) * float(stake_effects.get("target_multiplier", 1.0)) / 10.0
-		)) * 10
+		target_multiplier *= float(stake_effects.get("target_multiplier", 1.0))
 		data.turn_limit = maxi(
 			data.turn_limit - int(stake_effects.get("turn_penalty", 0)),
 			3
 		)
+	if _run_state.target_bonus_percent > 0:
+		target_multiplier *= 1.0 + float(_run_state.target_bonus_percent) / 100.0
+	if not is_equal_approx(target_multiplier, 1.0):
+		data.target_score = int(round(
+			float(data.target_score) * target_multiplier / 10.0
+		)) * 10
+	if _run_state.turn_limit_modifier != 0:
+		data.turn_limit = maxi(data.turn_limit + _run_state.turn_limit_modifier, 2)
 	if _run_state.bonus_turns_per_floor > 0 and (_run_state.floor_number - 1) % 4 == 0:
 		data.turn_limit = maxi(data.turn_limit + _run_state.bonus_turns_per_floor, 2)
+	if _run_state.free_lever_interval > 0 \
+			and _run_state.floor_number % _run_state.free_lever_interval == 0:
+		_run_state.pending_route_free_levers += 1
 	_get_floor_generator().ensure_solvable_floor(data, _run_state)
 	_current_floor = data
 	_reward_chosen = false

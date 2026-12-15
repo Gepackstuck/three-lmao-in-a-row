@@ -432,7 +432,7 @@ func _resolve_cascades(
 			break
 		for match_group in matches:
 			deck.resolve_match_group(match_group, cascade_depth, true)
-		var combo_bonus := 15 * (matches.size() - 1) + 25 * (step_colors.size() - 1)
+		var combo_bonus := state.combo_score_bonus(matches.size(), step_colors.size())
 		if combo_bonus > 0:
 			manager.add_score(combo_bonus)
 		if frozen_cleared > 0:

@@ -217,10 +217,18 @@ func test_pending_route_effects_roundtrip() -> void:
 	state.pending_route_turns = 2
 	state.pending_route_free_levers = 3
 	state.pending_route_upgrades = 1
+	state.combo_bonus_multiplier = 2
+	state.turn_limit_modifier = -1
+	state.free_lever_interval = 2
+	state.target_bonus_percent = 15
 	var restored := RunState.from_dict(state.to_dict())
 	assert_equal(restored.pending_route_turns, 2)
 	assert_equal(restored.pending_route_free_levers, 3)
 	assert_equal(restored.pending_route_upgrades, 1)
+	assert_equal(restored.combo_bonus_multiplier, 2)
+	assert_equal(restored.turn_limit_modifier, -1)
+	assert_equal(restored.free_lever_interval, 2)
+	assert_equal(restored.target_bonus_percent, 15)
 	restored.pending_route_upgrades = 0
 	state.restore_from_dict(restored.to_dict())
 	assert_equal(state.pending_route_upgrades, 0)

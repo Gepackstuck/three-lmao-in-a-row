@@ -33,6 +33,17 @@ var endless: bool = false
 var pending_route_turns: int = 0
 var pending_route_free_levers: int = 0
 var pending_route_upgrades: int = 0
+var combo_bonus_multiplier: int = 1
+var turn_limit_modifier: int = 0
+var free_lever_interval: int = 0
+var target_bonus_percent: int = 0
+
+
+func combo_score_bonus(groups: int, colors: int) -> int:
+	var base := 15 * (groups - 1) + 25 * (colors - 1)
+	if base <= 0:
+		return 0
+	return base * maxi(combo_bonus_multiplier, 1)
 
 
 func add_gold(amount: int) -> void:
@@ -195,6 +206,10 @@ func to_dict() -> Dictionary:
 		"pending_route_turns": pending_route_turns,
 		"pending_route_free_levers": pending_route_free_levers,
 		"pending_route_upgrades": pending_route_upgrades,
+		"combo_bonus_multiplier": combo_bonus_multiplier,
+		"turn_limit_modifier": turn_limit_modifier,
+		"free_lever_interval": free_lever_interval,
+		"target_bonus_percent": target_bonus_percent,
 	}
 
 
@@ -228,6 +243,10 @@ func restore_from_dict(data: Dictionary) -> void:
 	pending_route_turns = restored.pending_route_turns
 	pending_route_free_levers = restored.pending_route_free_levers
 	pending_route_upgrades = restored.pending_route_upgrades
+	combo_bonus_multiplier = restored.combo_bonus_multiplier
+	turn_limit_modifier = restored.turn_limit_modifier
+	free_lever_interval = restored.free_lever_interval
+	target_bonus_percent = restored.target_bonus_percent
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -268,6 +287,10 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.pending_route_turns = maxi(int(data.get("pending_route_turns", 0)), 0)
 	state.pending_route_free_levers = maxi(int(data.get("pending_route_free_levers", 0)), 0)
 	state.pending_route_upgrades = maxi(int(data.get("pending_route_upgrades", 0)), 0)
+	state.combo_bonus_multiplier = maxi(int(data.get("combo_bonus_multiplier", 1)), 1)
+	state.turn_limit_modifier = clampi(int(data.get("turn_limit_modifier", 0)), -2, 2)
+	state.free_lever_interval = maxi(int(data.get("free_lever_interval", 0)), 0)
+	state.target_bonus_percent = clampi(int(data.get("target_bonus_percent", 0)), 0, 100)
 	return state
 
 
