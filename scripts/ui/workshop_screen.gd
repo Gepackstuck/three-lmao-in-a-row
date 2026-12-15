@@ -2,6 +2,8 @@ class_name WorkshopScreen
 extends CanvasLayer
 
 signal buy_requested(upgrade_id: String)
+signal cosmetic_buy_requested(category: String, item_id: String)
+signal cosmetic_equip_requested(category: String, item_id: String)
 signal ascension_changed(level: int)
 signal sound_toggled
 signal closed
@@ -30,6 +32,7 @@ const UPGRADE_MAX_LEVELS := {
 
 var _currency_label: Label
 var _upgrades_box: VBoxContainer
+var _cosmetics_box: VBoxContainer
 var _ascension_label: Label
 var _ascension_minus: Button
 var _ascension_plus: Button
@@ -52,7 +55,7 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(700.0, 520.0)
+	panel.custom_minimum_size = Vector2(820.0, 600.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 22))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
@@ -73,6 +76,16 @@ func _ready() -> void:
 	_upgrades_box.add_theme_constant_override("separation", 8)
 	_upgrades_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_upgrades_box)
+	box.add_child(UiStyle.make_label("КОСМЕТИКА И ТИТУЛЫ", 15, UiStyle.COLOR_CYAN))
+	var cosmetics_scroll := ScrollContainer.new()
+	cosmetics_scroll.custom_minimum_size = Vector2(0.0, 190.0)
+	cosmetics_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cosmetics_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(cosmetics_scroll)
+	_cosmetics_box = VBoxContainer.new()
+	_cosmetics_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_cosmetics_box.add_theme_constant_override("separation", 5)
+	cosmetics_scroll.add_child(_cosmetics_box)
 	var ascension_panel := PanelContainer.new()
 	ascension_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 10))
 	box.add_child(ascension_panel)
@@ -126,6 +139,7 @@ func show_workshop(meta, muted: bool = false) -> void:
 		child.queue_free()
 	for upgrade_id in UPGRADE_ORDER:
 		_upgrades_box.add_child(_build_upgrade_row(meta, upgrade_id))
+	_render_cosmetics(meta)
 	_current_ascension = int(meta.ascension_level)
 	_ascension_is_unlocked = bool(meta.ascension_unlocked())
 	_ascension_value.text = "%d / %d" % [_current_ascension, ASCENSION_MAX_LEVEL]
@@ -171,6 +185,62 @@ func _build_upgrade_row(meta, upgrade_id: String) -> PanelContainer:
 	button.pressed.connect(func() -> void: buy_requested.emit(upgrade_id))
 	row.add_child(button)
 	return panel
+
+
+func _render_cosmetics(meta) -> void:
+	for child in _cosmetics_box.get_children():
+		_cosmetics_box.remove_child(child)
+		child.queue_free()
+	for category in CosmeticCatalog.CATEGORIES:
+		var header := UiStyle.make_label(_cosmetic_category_title(category), 12, UiStyle.COLOR_YELLOW)
+		_cosmetics_box.add_child(header)
+		var row := HFlowContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("h_separation", 6)
+		row.add_theme_constant_override("v_separation", 4)
+		_cosmetics_box.add_child(row)
+		for item in CosmeticCatalog.all_items(category):
+			row.add_child(_build_cosmetic_button(meta, category, item))
+		_cosmetics_box.add_child(HSeparator.new())
+
+
+func _build_cosmetic_button(meta, category: String, item: Dictionary) -> Button:
+	var item_id := str(item.get("id", ""))
+	var title := str(item.get("title", item_id))
+	var price := int(item.get("price", 0))
+	var owned := bool(meta.is_cosmetic_owned(category, item_id))
+	var equipped := str(meta.get_equipped_cosmetic(category)) == item_id
+	var button := Button.new()
+	button.tooltip_text = str(item.get("description", ""))
+	if equipped:
+		button.text = "%s (ВЫБРАНО)" % title
+		button.disabled = true
+		UiStyle.style_secondary_button(button, 12)
+	elif owned:
+		button.text = title
+		UiStyle.style_secondary_button(button, 12)
+		button.pressed.connect(func() -> void: cosmetic_equip_requested.emit(category, item_id))
+	else:
+		button.text = "%s - %d" % [title, price]
+		UiStyle.style_button(button, 12, UiStyle.COLOR_CYAN)
+		button.disabled = int(meta.meta_currency) < price
+		button.pressed.connect(func() -> void: cosmetic_buy_requested.emit(category, item_id))
+	return button
+
+
+func _cosmetic_category_title(category: String) -> String:
+	match category:
+		"palette":
+			return "ПАЛИТРЫ ФИШЕК"
+		"board":
+			return "СКИНЫ ДОСКИ"
+		"theme":
+			return "ТЕМЫ ФОНА"
+		"music":
+			return "МУЗЫКА"
+		"title":
+			return "ТИТУЛЫ"
+	return category.to_upper()
 
 
 func hide_screen() -> void:

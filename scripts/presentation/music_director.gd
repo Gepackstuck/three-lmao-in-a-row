@@ -16,6 +16,7 @@ var _master_scale := 1.0
 var _music_scale := 0.65
 var _muted := false
 var _fade_tween: Tween
+var _track_variant: StringName = &"default"
 
 
 func _ready() -> void:
@@ -73,6 +74,22 @@ func set_state(state_name: String) -> void:
 		_stop_all()
 		return
 	_start_state(state_name, false)
+
+
+func set_track_variant(variant_id: StringName) -> void:
+	if variant_id == _track_variant:
+		return
+	_track_variant = variant_id
+	_streams.clear()
+	if _current_state.is_empty():
+		return
+	if DisplayServer.get_name() == "headless" or _players.is_empty():
+		return
+	_start_state(_current_state, true)
+
+
+func get_track_variant() -> StringName:
+	return _track_variant
 
 
 func get_state() -> String:
@@ -168,6 +185,14 @@ func _build_track(state_name: String) -> AudioStreamWAV:
 			melody_amp = 0.12
 			bass_amp = 0.12
 			bell_layers = 2
+	if _track_variant == &"arcade":
+		note_step *= 0.72
+		melody_amp *= 1.2
+	elif _track_variant == &"lofi":
+		note_step *= 1.35
+		pad_amp *= 1.25
+		bass_amp *= 1.2
+		melody_amp *= 0.85
 	var sample_count := int(duration * float(SAMPLE_RATE))
 	var mix := PackedFloat32Array()
 	mix.resize(sample_count)

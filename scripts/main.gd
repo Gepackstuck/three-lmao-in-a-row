@@ -128,6 +128,8 @@ func _ready() -> void:
 	_workshop_screen.name = "WorkshopScreen"
 	add_child(_workshop_screen)
 	_workshop_screen.buy_requested.connect(_on_workshop_buy_requested)
+	_workshop_screen.cosmetic_buy_requested.connect(_on_workshop_cosmetic_buy_requested)
+	_workshop_screen.cosmetic_equip_requested.connect(_on_workshop_cosmetic_equip_requested)
 	_workshop_screen.ascension_changed.connect(_on_workshop_ascension_changed)
 	_workshop_screen.sound_toggled.connect(_on_workshop_sound_toggled)
 	_workshop_screen.closed.connect(_on_workshop_closed)
@@ -192,6 +194,7 @@ func _ready() -> void:
 	_fx.bind(_camera_rig.camera)
 	_connect_signals()
 	_apply_settings()
+	_apply_cosmetics()
 	_update_music_state()
 	_preview_active = true
 	_menu_open = true
@@ -1671,6 +1674,26 @@ func _on_workshop_buy_requested(upgrade_id: String) -> void:
 	_refresh_menu_if_visible()
 
 
+func _on_workshop_cosmetic_buy_requested(category: String, item_id: String) -> void:
+	if _meta == null or _workshop_screen == null:
+		return
+	if _meta.buy_cosmetic(category, item_id):
+		_apply_cosmetics()
+		_sfx.play_cash()
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
+
+
+func _on_workshop_cosmetic_equip_requested(category: String, item_id: String) -> void:
+	if _meta == null or _workshop_screen == null:
+		return
+	if _meta.equip_cosmetic(category, item_id):
+		_apply_cosmetics()
+		_sfx.play(&"swap")
+	_workshop_screen.show_workshop(_meta, _sfx.is_muted())
+	_refresh_menu_if_visible()
+
+
 func _on_workshop_ascension_changed(level: int) -> void:
 	if _meta == null:
 		return
@@ -1703,6 +1726,32 @@ func _apply_settings() -> void:
 		_screen_fx.set_intensity(fx_scale)
 	if _fx != null:
 		_fx.set_intensity(fx_scale)
+
+
+func _apply_cosmetics() -> void:
+	if _meta == null:
+		return
+	var palette_id := str(_meta.get_equipped_cosmetic("palette"))
+	PieceVisual.set_palette(palette_id)
+	if _board_visual != null:
+		_board_visual.set_board_skin(StringName(str(_meta.get_equipped_cosmetic("board"))))
+		_board_visual.refresh_cosmetics()
+	_apply_theme_to_sky(str(_meta.get_equipped_cosmetic("theme")))
+	if _music != null:
+		_music.set_track_variant(StringName(str(_meta.get_equipped_cosmetic("music"))))
+
+
+func _apply_theme_to_sky(theme_id: String) -> void:
+	if _sky_material == null:
+		return
+	var colors := CosmeticCatalog.theme_colors(theme_id)
+	for key in colors.keys():
+		var value: Variant = colors[key]
+		if value is Color:
+			var color_value: Color = value
+			_sky_material.set_shader_parameter(StringName(str(key)), color_value)
+		elif value is float or value is int:
+			_sky_material.set_shader_parameter(StringName(str(key)), float(value))
 
 
 func _open_settings() -> void:

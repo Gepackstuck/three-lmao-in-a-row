@@ -54,6 +54,7 @@ const FACE_HEIGHTS := {
 
 const FACE_TILT_DEGREES := 18.0
 
+static var _palette_colors: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
 static var _material_cache: Dictionary = {}
 static var _outline_material: ShaderMaterial
@@ -702,10 +703,23 @@ func stop_animation() -> void:
 	_kill_highlight_tween()
 
 
+static func set_palette(palette_id: String) -> void:
+	_palette_colors = CosmeticCatalog.palette_colors(palette_id)
+	_material_cache.clear()
+
+
 static func color_for(type_value: int) -> Color:
+	if _palette_colors.has(type_value):
+		return _palette_colors[type_value]
 	if COLORS.has(type_value):
 		return COLORS[type_value]
 	return Color.WHITE
+
+
+func refresh_palette() -> void:
+	if _mesh_instance == null or not COLORS.has(piece_type):
+		return
+	_mesh_instance.material_override = _material_for(piece_type)
 
 
 func _kill_tween() -> void:
@@ -905,9 +919,10 @@ static func _material_for(type_value: int) -> ShaderMaterial:
 		return _material_cache[type_value]
 	var material := ShaderMaterial.new()
 	material.shader = PIECE_SHADER
-	material.set_shader_parameter(&"base_color", COLORS[type_value])
-	material.set_shader_parameter(&"shade_color", SHADES[type_value])
-	material.set_shader_parameter(&"rim_color", RIMS[type_value])
+	var base_color := color_for(type_value)
+	material.set_shader_parameter(&"base_color", base_color)
+	material.set_shader_parameter(&"shade_color", base_color.darkened(0.64))
+	material.set_shader_parameter(&"rim_color", base_color.lightened(0.52))
 	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
 	material.set_shader_parameter(&"normal_tex", SurfaceTextures.normal_map_texture())
 	material.set_shader_parameter(&"normal_strength", 0.3)

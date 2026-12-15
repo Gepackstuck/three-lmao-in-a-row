@@ -52,6 +52,7 @@ var _special_overlay_mesh: BoxMesh
 var _rule_root: Node3D
 var _rule_markers: Array[Node] = []
 var _banned_color := -1
+var _board_skin_id: StringName = &"default"
 var _goal_color := -1
 var _goal_target := 0
 var _goal_progress := 0
@@ -108,6 +109,23 @@ func bind(grid: GridManager) -> void:
 		_grid.grid_reset.connect(_on_grid_reset)
 		_set_grid_size(Vector2i(_grid.width, _grid.height))
 		rebuild()
+
+
+func set_board_skin(skin_id: StringName) -> void:
+	var resolved: StringName = skin_id if CosmeticCatalog.is_valid("board", String(skin_id)) else &"default"
+	if resolved == _board_skin_id:
+		return
+	_board_skin_id = resolved
+	if _tiles_size.x > 0 and _tiles_size.y > 0:
+		_build_tiles(_tiles_size)
+
+
+func refresh_cosmetics() -> void:
+	for cell in _piece_nodes.keys():
+		var piece: PieceVisual = _piece_nodes[cell]
+		if is_instance_valid(piece):
+			piece.refresh_palette()
+	refresh_status_markers()
 
 
 func rebuild() -> void:
@@ -1023,8 +1041,10 @@ func _build_tiles(size: Vector2i) -> void:
 	add_child(_tiles_root)
 	var underlay_mesh := PlaneMesh.new()
 	underlay_mesh.size = Vector2(float(size.x) * CELL_SIZE, float(size.y) * CELL_SIZE)
+	var skin_colors := CosmeticCatalog.board_colors(String(_board_skin_id))
 	var underlay_material := StandardMaterial3D.new()
-	underlay_material.albedo_color = Color(0.3, 0.11, 0.58, 1.0)
+	var underlay_color: Color = skin_colors.get("underlay", Color(0.3, 0.11, 0.58, 1.0))
+	underlay_material.albedo_color = underlay_color
 	underlay_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var underlay := MeshInstance3D.new()
 	underlay.name = "GlowUnderlay"
@@ -1034,8 +1054,10 @@ func _build_tiles(size: Vector2i) -> void:
 	_tiles_root.add_child(underlay)
 	var tile_mesh := BoxMesh.new()
 	tile_mesh.size = Vector3(0.9, 0.05, 0.9)
-	var material_a := _make_tile_material(Color(0.055, 0.045, 0.13))
-	var material_b := _make_tile_material(Color(0.088, 0.068, 0.195))
+	var tile_a_color: Color = skin_colors.get("tile_a", Color(0.055, 0.045, 0.13))
+	var tile_b_color: Color = skin_colors.get("tile_b", Color(0.088, 0.068, 0.195))
+	var material_a := _make_tile_material(tile_a_color)
+	var material_b := _make_tile_material(tile_b_color)
 	for y in size.y:
 		for x in size.x:
 			var cell := Vector2i(x, y)

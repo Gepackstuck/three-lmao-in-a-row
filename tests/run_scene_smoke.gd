@@ -467,6 +467,7 @@ func _run() -> void:
 	var workshop: WorkshopScreen = main.get_node("WorkshopScreen")
 	_check(workshop.visible, "workshop opens from run")
 	_check(workshop._upgrades_box.get_child_count() == 3, "workshop shows three upgrades")
+	_check(workshop._cosmetics_box.get_child_count() > 0, "workshop renders cosmetics categories")
 	main._on_workshop_closed()
 	await process_frame
 	_check(not workshop.visible, "workshop closes")

@@ -1,6 +1,6 @@
 extends Node
 
-const CURRENT_VERSION := 4
+const CURRENT_VERSION := 5
 const DEFAULT_SAVE_PATH := "user://meta.save"
 const MAX_LEADERBOARD_ENTRIES := 100
 const UPGRADE_COSTS := {
@@ -87,6 +87,8 @@ var max_relic_count: int = 0
 var deck_progress: Dictionary = {}
 var unlocked_titles: Array[String] = []
 var equipped_title: String = ""
+var owned_cosmetics: Dictionary = {}
+var equipped_cosmetics: Dictionary = {}
 var saved_run: Dictionary = {}
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate()
 var seen_cards: Array[StringName] = []
@@ -138,6 +140,8 @@ func reset_meta() -> void:
 	deck_progress = {}
 	unlocked_titles = []
 	equipped_title = ""
+	owned_cosmetics = _default_owned_cosmetics()
+	equipped_cosmetics = _default_equipped_cosmetics()
 	saved_run = {}
 	settings = DEFAULT_SETTINGS.duplicate()
 	seen_cards = []
@@ -417,6 +421,93 @@ func _update_daily_streak(date_key: String) -> void:
 	best_daily_streak = maxi(best_daily_streak, daily_streak)
 
 
+func _default_owned_cosmetics() -> Dictionary:
+	var owned: Dictionary = {}
+	for category in CosmeticCatalog.CATEGORIES:
+		var ids: Array[String] = []
+		var default_id := CosmeticCatalog.default_id(category)
+		if not default_id.is_empty():
+			ids.append(default_id)
+		owned[category] = ids
+	return owned
+
+
+func _default_equipped_cosmetics() -> Dictionary:
+	var equipped: Dictionary = {}
+	for category in CosmeticCatalog.CATEGORIES:
+		equipped[category] = CosmeticCatalog.default_id(category)
+	return equipped
+
+
+func is_cosmetic_owned(category: String, item_id: String) -> bool:
+	if not CosmeticCatalog.is_valid(category, item_id):
+		return false
+	var item := CosmeticCatalog.item_by_id(category, item_id)
+	if int(item.get("price", 0)) <= 0:
+		return true
+	var owned_value: Variant = owned_cosmetics.get(category, [])
+	if owned_value is Array:
+		var owned_items: Array = owned_value
+		return owned_items.has(item_id)
+	return false
+
+
+func buy_cosmetic(category: String, item_id: String) -> bool:
+	if not CosmeticCatalog.is_valid(category, item_id):
+		return false
+	if is_cosmetic_owned(category, item_id):
+		return false
+	var item := CosmeticCatalog.item_by_id(category, item_id)
+	var cost := int(item.get("price", 0))
+	if cost <= 0 or meta_currency < cost:
+		return false
+	meta_currency -= cost
+	var owned_value: Variant = owned_cosmetics.get(category, [])
+	var updated: Array = []
+	if owned_value is Array:
+		var existing: Array = owned_value
+		for value in existing:
+			var text := str(value)
+			if not text.is_empty() and not updated.has(text):
+				updated.append(text)
+	if not updated.has(item_id):
+		updated.append(item_id)
+	owned_cosmetics[category] = updated
+	if category == "title":
+		var title_text := str(item.get("title", ""))
+		if not title_text.is_empty() and not unlocked_titles.has(title_text):
+			unlocked_titles.append(title_text)
+	save_meta()
+	return true
+
+
+func equip_cosmetic(category: String, item_id: String) -> bool:
+	if not is_cosmetic_owned(category, item_id):
+		return false
+	equipped_cosmetics[category] = item_id
+	if category == "title":
+		var item := CosmeticCatalog.item_by_id(category, item_id)
+		if item_id == CosmeticCatalog.default_id(category):
+			equipped_title = ""
+		else:
+			equipped_title = str(item.get("title", ""))
+	save_meta()
+	return true
+
+
+func get_equipped_cosmetic(category: String) -> String:
+	var fallback := CosmeticCatalog.default_id(category)
+	var value := str(equipped_cosmetics.get(category, fallback))
+	if not is_cosmetic_owned(category, value):
+		return fallback
+	return value
+
+
+func get_cosmetic_price(category: String, item_id: String) -> int:
+	var item := CosmeticCatalog.item_by_id(category, item_id)
+	return int(item.get("price", 0))
+
+
 func buy_upgrade(upgrade_id: String) -> bool:
 	if not UPGRADE_COSTS.has(upgrade_id):
 		return false
@@ -693,6 +784,12 @@ func _migrate(old_version: int, data: Dictionary) -> Dictionary:
 				if not migrated.has("deck_progress"):
 					migrated["deck_progress"] = {}
 				migrating_version = 4
+			4:
+				if not migrated.has("owned_cosmetics"):
+					migrated["owned_cosmetics"] = _default_owned_cosmetics()
+				if not migrated.has("equipped_cosmetics"):
+					migrated["equipped_cosmetics"] = _default_equipped_cosmetics()
+				migrating_version = 5
 			_:
 				migrating_version = CURRENT_VERSION
 		migrated["version"] = migrating_version
@@ -743,6 +840,8 @@ func _default_dict() -> Dictionary:
 		"deck_progress": {},
 		"unlocked_titles": [],
 		"equipped_title": "",
+		"owned_cosmetics": _default_owned_cosmetics(),
+		"equipped_cosmetics": _default_equipped_cosmetics(),
 		"saved_run": {},
 		"settings": DEFAULT_SETTINGS.duplicate(),
 		"seen_cards": [],
@@ -792,6 +891,8 @@ func _to_dict() -> Dictionary:
 		"deck_progress": deck_progress.duplicate(true),
 		"unlocked_titles": unlocked_titles.duplicate(),
 		"equipped_title": equipped_title,
+		"owned_cosmetics": owned_cosmetics.duplicate(true),
+		"equipped_cosmetics": equipped_cosmetics.duplicate(true),
 		"saved_run": saved_run.duplicate(true),
 		"settings": settings.duplicate(true),
 		"seen_cards": _ids_to_strings(seen_cards),
@@ -882,6 +983,34 @@ func _apply_dict(data: Dictionary) -> void:
 			if not title_text.is_empty() and not unlocked_titles.has(title_text):
 				unlocked_titles.append(title_text)
 	equipped_title = str(data.get("equipped_title", ""))
+	owned_cosmetics = _default_owned_cosmetics()
+	var owned_cosmetics_value: Variant = data.get("owned_cosmetics", {})
+	if owned_cosmetics_value is Dictionary:
+		var owned_data: Dictionary = owned_cosmetics_value
+		for category in CosmeticCatalog.CATEGORIES:
+			if not owned_data.has(category):
+				continue
+			var raw_items: Variant = owned_data[category]
+			if not raw_items is Array:
+				continue
+			var parsed: Array[String] = []
+			var raw_list: Array = raw_items
+			for raw_item in raw_list:
+				var item_id := str(raw_item)
+				if CosmeticCatalog.is_valid(category, item_id) and not parsed.has(item_id):
+					parsed.append(item_id)
+			owned_cosmetics[category] = parsed
+	equipped_cosmetics = _default_equipped_cosmetics()
+	var equipped_cosmetics_value: Variant = data.get("equipped_cosmetics", {})
+	if equipped_cosmetics_value is Dictionary:
+		var equipped_data: Dictionary = equipped_cosmetics_value
+		for category in CosmeticCatalog.CATEGORIES:
+			if not equipped_data.has(category):
+				continue
+			var equipped_id := str(equipped_data[category])
+			if CosmeticCatalog.is_valid(category, equipped_id) \
+					and is_cosmetic_owned(category, equipped_id):
+				equipped_cosmetics[category] = equipped_id
 	saved_run = {}
 	var saved_run_value: Variant = data.get("saved_run", {})
 	if saved_run_value is Dictionary:
