@@ -11,4 +11,4 @@ effect_type = 10
 effect_value = -1
 color = -1
 weight = 0.65
-min_floor = 2
+min_floor = 3

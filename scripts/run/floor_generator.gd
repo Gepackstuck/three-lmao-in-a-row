@@ -197,7 +197,7 @@ func _pick_floor_type(rng: RandomNumberGenerator, floor_number: int) -> FloorDat
 		return FloorData.FloorType.NORMAL
 	if floor_number % BOSS_FLOOR_INTERVAL == 0:
 		return FloorData.FloorType.BOSS
-	if rng.randf() < 0.25:
+	if rng.randf() < 0.25 and floor_number >= 3:
 		return FloorData.FloorType.ELITE
 	return FloorData.FloorType.NORMAL
 
@@ -223,7 +223,7 @@ func _pick_modifiers(
 	if candidates.is_empty():
 		return selected
 	var target_count := MIN_MODIFIERS
-	if floor_type == FloorData.FloorType.ELITE and floor_number >= 2:
+	if floor_type == FloorData.FloorType.ELITE and floor_number >= 3:
 		target_count = MAX_MODIFIERS
 	elif floor_number >= MODIFIER_POOL_LATE:
 		target_count = MAX_MODIFIERS
@@ -237,7 +237,7 @@ func _pick_modifiers(
 				signatures.append(modifier)
 		if not signatures.is_empty():
 			selected.append(_pick_weighted_modifier(rng, signatures))
-	elif floor_type == FloorData.FloorType.ELITE and floor_number >= 2:
+	elif floor_type == FloorData.FloorType.ELITE and floor_number >= 3:
 		var curses: Array[FloorModifier] = []
 		for modifier in candidates:
 			if _is_curse_modifier(modifier) and _is_compatible_with_selected(modifier, selected):

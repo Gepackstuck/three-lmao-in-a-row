@@ -283,3 +283,30 @@ func test_early_floor_modifiers_stay_fair_and_color_goals_match_deck() -> void:
 				modifier.color == GridManager.PieceType.RED
 				or modifier.color == GridManager.PieceType.YELLOW
 			)
+
+
+func test_early_floors_gate_elite_and_curses() -> void:
+	var generator := FloorGenerator.new()
+	var floor_three_has_elite := false
+	var floor_three_has_curse := false
+	for seed_value in range(0, 120):
+		var first := generator.generate(seed_value, 1, _fresh_state())
+		assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
+		var second := generator.generate(seed_value, 2, _fresh_state())
+		assert_equal(second.floor_type, FloorData.FloorType.NORMAL)
+		for modifier in second.modifiers:
+			assert_false(generator._is_curse_modifier(modifier))
+			assert_true(modifier.id != &"curse_turn")
+		var third := generator.generate(seed_value, 3, _fresh_state())
+		if third.floor_type == FloorData.FloorType.ELITE:
+			floor_three_has_elite = true
+			var has_curse := false
+			for modifier in third.modifiers:
+				if generator._is_curse_modifier(modifier):
+					has_curse = true
+			assert_true(has_curse)
+		for modifier in third.modifiers:
+			if generator._is_curse_modifier(modifier):
+				floor_three_has_curse = true
+	assert_true(floor_three_has_elite)
+	assert_true(floor_three_has_curse)

@@ -301,11 +301,11 @@ func _run() -> void:
 		route_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
 		"route panel fits inside the viewport"
 	)
-	_check(route_screen._options_row.get_child_count() == 3, "route screen offers normal, elite and skip doors")
+	_check(route_screen._options_row.get_child_count() == 2, "floor 2 route screen offers normal and skip doors")
 	_check(not shop_screen.visible, "shop closes when choosing a door")
 	var route_options: Array[RouteOption] = run_manager.get_route_options()
-	_check(route_options.size() == 3, "run manager exposes route options")
-	_check(route_options.size() == 3 and route_options[0].preview_target > 0, "route doors preview target score")
+	_check(route_options.size() == 2, "run manager exposes route options")
+	_check(route_options.size() == 2 and route_options[0].preview_target > 0, "route doors preview target score")
 	if not route_options.is_empty():
 		route_screen.route_chosen.emit(route_options[0])
 	await process_frame

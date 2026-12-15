@@ -44,13 +44,14 @@ static func generate_options(
 	normal.description = "Обычный этаж: стандартная цель и награда."
 	normal.preview_target = _target_for(next_floor, 1.0, target_multiplier)
 	options.append(normal)
-	var elite := RouteOption.new()
-	elite.kind = Kind.ELITE
-	elite.target_floor = next_floor
-	elite.title = "МИНИ-БОСС"
-	elite.description = "Мини-босс: цель выше на 12%, на этаж добавится случайное проклятие, зато награда лучше - чаще редкие карты и реликвии."
-	elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
-	options.append(elite)
+	if next_floor >= 3:
+		var elite := RouteOption.new()
+		elite.kind = Kind.ELITE
+		elite.target_floor = next_floor
+		elite.title = "МИНИ-БОСС"
+		elite.description = "Мини-босс: цель выше на 12%, на этаж добавится случайное проклятие, зато награда лучше - чаще редкие карты и реликвии."
+		elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
+		options.append(elite)
 	if next_floor + 1 <= max_floors:
 		var skip := RouteOption.new()
 		skip.kind = Kind.SKIP
