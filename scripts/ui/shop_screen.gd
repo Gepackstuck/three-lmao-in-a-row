@@ -213,6 +213,13 @@ func _build_offer_card(entry: Dictionary, index: int) -> PanelContainer:
 	var badges := str(entry.get("badges", ""))
 	if not badges.is_empty():
 		box.add_child(UiStyle.make_label(badges, 15, UiStyle.COLOR_CYAN))
+	var synergy := str(entry.get("synergy", ""))
+	if not synergy.is_empty():
+		var synergy_color := UiStyle.COLOR_YELLOW if synergy.contains("ОСНОВНОЙ ЦВЕТ") \
+			or synergy.contains("УСИЛИВАЕТ") else UiStyle.COLOR_CYAN
+		var synergy_label := UiStyle.make_label(synergy, 11, synergy_color)
+		synergy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(synergy_label)
 	var description := UiStyle.make_label(str(entry.get("description", "")), 13, UiStyle.COLOR_MUTED)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -945,3 +945,18 @@ func test_continue_endless_after_victory_preserves_run() -> void:
 	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
 	assert_false(manager.can_continue_endless())
 	manager.free()
+
+
+func test_apply_reward_tracks_picked_cards_and_relics() -> void:
+	var manager = _new_manager()
+	manager.start_run(1515)
+	var state: RunState = manager.get_run_state()
+	assert_true(manager.apply_reward(_offer(RewardOffer.Type.CARD, &"yellow_bolt")))
+	assert_true(manager.apply_reward(_offer(RewardOffer.Type.CARD, &"yellow_bolt")))
+	assert_true(manager.apply_reward(_offer(RewardOffer.Type.RELIC, &"gold_magnet")))
+	assert_equal(int(state.picked_cards.get("yellow_bolt", 0)), 2)
+	assert_equal(int(state.picked_relics.get("gold_magnet", 0)), 1)
+	var restored := RunState.from_dict(state.to_dict())
+	assert_equal(int(restored.picked_cards.get("yellow_bolt", 0)), 2)
+	assert_equal(int(restored.picked_relics.get("gold_magnet", 0)), 1)
+	manager.free()

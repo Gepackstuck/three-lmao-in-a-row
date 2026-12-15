@@ -47,6 +47,18 @@ var weekly_title: String = ""
 var weekly_rule_text: String = ""
 var is_puzzle: bool = false
 var puzzle_id: StringName = &""
+var picked_cards: Dictionary = {}
+var picked_relics: Dictionary = {}
+
+
+func record_card_pick(card_id: StringName) -> void:
+	var key := String(card_id)
+	picked_cards[key] = int(picked_cards.get(key, 0)) + 1
+
+
+func record_relic_pick(relic_id: StringName) -> void:
+	var key := String(relic_id)
+	picked_relics[key] = int(picked_relics.get(key, 0)) + 1
 
 
 func combo_score_bonus(groups: int, colors: int) -> int:
@@ -230,6 +242,8 @@ func to_dict() -> Dictionary:
 		"weekly_rule_text": weekly_rule_text,
 		"is_puzzle": is_puzzle,
 		"puzzle_id": String(puzzle_id),
+		"picked_cards": picked_cards.duplicate(true),
+		"picked_relics": picked_relics.duplicate(true),
 	}
 
 
@@ -277,6 +291,8 @@ func restore_from_dict(data: Dictionary) -> void:
 	weekly_rule_text = restored.weekly_rule_text
 	is_puzzle = restored.is_puzzle
 	puzzle_id = restored.puzzle_id
+	picked_cards = restored.picked_cards
+	picked_relics = restored.picked_relics
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -333,7 +349,20 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.is_puzzle = bool(data.get("is_puzzle", false))
 	var puzzle_id_text := str(data.get("puzzle_id", ""))
 	state.puzzle_id = StringName(puzzle_id_text) if not puzzle_id_text.is_empty() else &""
+	state.picked_cards = _parse_counter_dict(data.get("picked_cards", {}))
+	state.picked_relics = _parse_counter_dict(data.get("picked_relics", {}))
 	return state
+
+
+static func _parse_counter_dict(raw: Variant) -> Dictionary:
+	var result: Dictionary = {}
+	if raw is Dictionary:
+		var source: Dictionary = raw
+		for key in source.keys():
+			var text := str(key)
+			if not text.is_empty():
+				result[text] = maxi(int(source[key]), 0)
+	return result
 
 
 static func _ids_to_strings(ids: Array[StringName]) -> Array[String]:

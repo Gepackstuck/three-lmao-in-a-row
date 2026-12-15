@@ -265,6 +265,7 @@ func _run() -> void:
 	await process_frame
 	_check(run_manager.get_phase() == run_manager.RunPhase.REWARD_PICK, "reaching the score target clears the floor")
 	_check(reward_screen.visible, "reward screen opens after floor clear")
+	_check(_contains_label_text(reward_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "reward screen shows main deck color")
 	var viewport_size := main.get_viewport().get_visible_rect().size
 	_check(
 		reward_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
@@ -287,6 +288,7 @@ func _run() -> void:
 	await process_frame
 	_check(not reward_screen.visible, "reward screen closes after choice")
 	_check(shop_screen.visible, "shop opens after choosing reward")
+	_check(_contains_label_text(shop_screen._panel, "ОСНОВНОЙ ЦВЕТ"), "shop screen shows main deck color")
 	_check(
 		shop_screen._panel.get_global_rect().end.y <= viewport_size.y + 1.0,
 		"shop panel fits inside the viewport"
@@ -423,6 +425,7 @@ func _run() -> void:
 	await process_frame
 	_check(collection_screen.visible, "collection opens from progress screen")
 	_check(collection_screen._content.get_child_count() > 0, "collection renders cards and relics")
+	_check(_contains_label_text(collection_screen._content, "ВЫБОР:"), "collection shows stats")
 	main._on_collection_closed()
 	await process_frame
 	_check(not collection_screen.visible, "collection closes")

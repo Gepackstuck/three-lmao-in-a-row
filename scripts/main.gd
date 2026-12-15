@@ -3357,6 +3357,9 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 	var badges := ""
 	var synergy := ""
 	var icon_color := -1
+	var deck_ids: Array[StringName] = []
+	if _run_state != null:
+		deck_ids = _run_state.deck
 	if offer.type == RewardOffer.Type.CARD:
 		kind = "КАРТА"
 		var card := CardCatalog.get_card(offer.id)
@@ -3364,31 +3367,18 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 			icon_color = card.color
 			if card.color >= 0:
 				accent = PieceVisual.color_for(card.color).lightened(0.18)
-				var matches := 0
-				for card_id in _run_state.deck:
-					var owned := CardCatalog.get_card(card_id)
-					if owned != null and owned.color == card.color:
-						matches += 1
-				if matches > 0:
-					synergy = "В КОЛОДЕ УЖЕ %d КАРТ ЭТОГО ЦВЕТА" % matches
-				else:
-					synergy = "НОВЫЙ ЦВЕТ ДЛЯ КОЛОДЫ"
 			badges = Hud._card_badges(card)
 	elif offer.type == RewardOffer.Type.RELIC:
 		kind = "РЕЛИКВИЯ"
 		accent = Color(0.58, 0.86, 1.0, 1.0)
-		synergy = "РАБОТАЕТ ВЕСЬ ЗАБЕГ"
 	elif offer.type == RewardOffer.Type.UPGRADE:
 		kind = "УЛУЧШЕНИЕ КАРТЫ"
 		accent = Color(1.0, 0.86, 0.5, 1.0)
-		synergy = "УСИЛИТ КАРТУ В ТВОЕЙ КОЛОДЕ"
 		var from_id := StringName(str(offer.payload.get("from", "")))
 		var from_card := CardCatalog.get_card(from_id)
 		if from_card != null:
 			icon_color = from_card.color
-	var deck_ids: Array[StringName] = []
-	if _run_state != null:
-		deck_ids = _run_state.deck
+	synergy = RewardScreen.offer_synergy_text(offer, deck_ids)
 	return {
 		"kind": kind,
 		"name": offer.display_name,
@@ -3409,16 +3399,23 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int) -> Dictionary:
 func _build_deck_summary_text() -> String:
 	if _run_state == null or _run_state.deck.is_empty():
 		return "ТВОЯ КОЛОДА ПУСТА"
-	var counts: Dictionary = {}
-	for card_id in _run_state.deck:
-		var card := CardCatalog.get_card(card_id)
-		if card != null and card.color >= 0:
-			counts[card.color] = int(counts.get(card.color, 0)) + 1
+	var analysis := RewardScreen.deck_color_summary(_run_state.deck)
+	var counts: Dictionary = analysis.get("counts", {})
 	var parts: Array[String] = []
 	for piece_type in GridManager.PIECE_TYPES:
 		if counts.has(piece_type):
 			parts.append("%s %d" % [RewardScreen._color_name(piece_type), int(counts[piece_type])])
+	var main_color := int(analysis.get("color", -1))
 	var summary := "ТВОЯ КОЛОДА: " + ", ".join(parts)
+	if main_color >= 0:
+		summary = "ОСНОВНОЙ ЦВЕТ: %s (%d) / %s" % [
+			str(analysis.get("name", "")),
+			int(analysis.get("count", 0)),
+			summary,
+		]
+	var warning := str(analysis.get("warning", ""))
+	if not warning.is_empty():
+		summary += " / " + warning
 	if _run_state.is_deck_full():
 		summary += " / КОЛОДА ПОЛНА (%d): НОВЫЕ КАРТЫ НЕДОСТУПНЫ" % RunState.MAX_DECK_SIZE
 	return summary

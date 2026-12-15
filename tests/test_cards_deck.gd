@@ -345,3 +345,34 @@ func test_special_cells_scoring_and_new_cards() -> void:
 	assert_equal(risky_scores.size(), 1)
 	assert_true(_has_log(risky_logs, "card_effect"))
 	assert_true(risky_grid.get_frosted_cells().size() >= 1)
+
+
+func test_reward_screen_build_clarity_analysis() -> void:
+	var four_colors: Array[StringName] = [&"red_orb", &"blue_ice", &"green_growth", &"yellow_spark"]
+	var summary := RewardScreen.deck_color_summary(four_colors)
+	assert_equal(int(summary.get("color", -1)), GridManager.PieceType.RED)
+	assert_equal(int(summary.get("distinct", 0)), 4)
+	assert_false(str(summary.get("warning", "")).is_empty())
+	var three_colors: Array[StringName] = [&"red_orb", &"red_orb", &"blue_ice", &"green_growth"]
+	var three_summary := RewardScreen.deck_color_summary(three_colors)
+	assert_equal(int(three_summary.get("color", -1)), GridManager.PieceType.RED)
+	assert_equal(int(three_summary.get("count", 0)), 2)
+	assert_true(str(three_summary.get("warning", "")).is_empty())
+	var red_offer := RewardOffer.new()
+	red_offer.type = RewardOffer.Type.CARD
+	red_offer.id = &"red_orb"
+	var red_text := RewardScreen.offer_synergy_text(red_offer, three_colors)
+	assert_true(red_text.contains("УСИЛИВАЕТ ОСНОВНОЙ ЦВЕТ"))
+	assert_true(RewardScreen.offer_strengthens_main_color(red_offer, three_colors))
+	var blue_offer := RewardOffer.new()
+	blue_offer.type = RewardOffer.Type.CARD
+	blue_offer.id = &"blue_ice"
+	assert_false(RewardScreen.offer_strengthens_main_color(blue_offer, three_colors))
+	var rainbow_offer := RewardOffer.new()
+	rainbow_offer.type = RewardOffer.Type.CARD
+	rainbow_offer.id = &"rainbow_cell"
+	assert_true(RewardScreen.offer_synergy_text(rainbow_offer, three_colors).contains("РАДУЖНАЯ"))
+	var relic_offer := RewardOffer.new()
+	relic_offer.type = RewardOffer.Type.RELIC
+	relic_offer.id = &"gold_magnet"
+	assert_true(RewardScreen.offer_synergy_text(relic_offer, three_colors).contains("ОСНОВНОЙ ЦВЕТ"))

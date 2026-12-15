@@ -131,7 +131,8 @@ func _rebuild() -> void:
 
 func _build_card_tile(card: CardResource) -> PanelContainer:
 	var seen := bool(_meta.is_card_seen(card.id))
-	var usage := int(_meta.card_usage_count(card.id))
+	var stats: Dictionary = _meta.card_stats(card.id)
+	var usage := int(stats.get("usage", 0))
 	var accent := Color(0.66, 0.62, 0.86, 1.0)
 	if card.color >= 0:
 		accent = PieceVisual.color_for(card.color).lightened(0.24)
@@ -158,7 +159,11 @@ func _build_card_tile(card: CardResource) -> PanelContainer:
 	var name_label := UiStyle.make_label(card.display_name.to_upper(), 15, accent)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(name_label)
-	var status_text := "В ЗАБЕГАХ: %d" % usage if seen else "НЕ ВСТРЕЧАЛАСЬ"
+	var status_text := "ВЫБОР: %d / ЗАБЕГОВ: %d / ПОБЕД: %d" % [
+		int(stats.get("choices", 0)),
+		usage,
+		int(stats.get("wins", 0)),
+	] if seen else "НЕ ВСТРЕЧАЛАСЬ"
 	var status_label := UiStyle.make_label(status_text, 11, UiStyle.COLOR_MUTED)
 	status_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	name_row.add_child(status_label)
@@ -175,7 +180,8 @@ func _build_card_tile(card: CardResource) -> PanelContainer:
 
 func _build_relic_tile(relic: RelicResource) -> PanelContainer:
 	var seen := bool(_meta.is_relic_seen(relic.id))
-	var usage := int(_meta.relic_usage_count(relic.id))
+	var stats: Dictionary = _meta.relic_stats(relic.id)
+	var usage := int(stats.get("usage", 0))
 	var accent := UiStyle.COLOR_CYAN
 	if not seen:
 		accent = accent.lerp(Color(0.4, 0.37, 0.56, 1.0), 0.55)
@@ -190,7 +196,11 @@ func _build_relic_tile(relic: RelicResource) -> PanelContainer:
 	var name_label := UiStyle.make_label(relic.display_name.to_upper(), 14, accent)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_row.add_child(name_label)
-	var status_text := "В ЗАБЕГАХ: %d" % usage if seen else "НЕ ВСТРЕЧАЛАСЬ"
+	var status_text := "ВЫБОР: %d / ЗАБЕГОВ: %d / ПОБЕД: %d" % [
+		int(stats.get("choices", 0)),
+		usage,
+		int(stats.get("wins", 0)),
+	] if seen else "НЕ ВСТРЕЧАЛАСЬ"
 	name_row.add_child(UiStyle.make_label(status_text, 11, UiStyle.COLOR_MUTED))
 	var description := UiStyle.make_label(relic.description, 12, UiStyle.COLOR_WHITE)
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

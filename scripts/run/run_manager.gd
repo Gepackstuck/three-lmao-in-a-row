@@ -445,11 +445,17 @@ func apply_reward(offer: RewardOffer) -> bool:
 			_run_state.add_gold(RelicEffects.boosted_gold(_run_state, offer.value))
 			return true
 		RewardOffer.Type.CARD:
-			return _run_state.add_card(offer.id)
+			if not _run_state.add_card(offer.id):
+				return false
+			_run_state.record_card_pick(offer.id)
+			return true
 		RewardOffer.Type.RELIC:
 			if not _run_state.add_relic(offer.id):
 				return false
-			return RelicEffects.apply_acquire(offer.id, _run_state)
+			if not RelicEffects.apply_acquire(offer.id, _run_state):
+				return false
+			_run_state.record_relic_pick(offer.id)
+			return true
 		RewardOffer.Type.UPGRADE:
 			return _apply_upgrade_reward(offer)
 		RewardOffer.Type.SHARD:

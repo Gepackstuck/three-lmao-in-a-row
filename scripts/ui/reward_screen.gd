@@ -133,6 +133,13 @@ func _build_offer_card(
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
+	var synergy := offer_synergy_text(offer, deck_ids)
+	if not synergy.is_empty():
+		var synergy_color := UiStyle.COLOR_YELLOW \
+			if offer_strengthens_main_color(offer, deck_ids) else UiStyle.COLOR_CYAN
+		var synergy_label := UiStyle.make_label(synergy, 12, synergy_color)
+		synergy_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(synergy_label)
 	var impact := impact_text(offer, deck_ids)
 	if not impact.is_empty():
 		var impact_label := UiStyle.make_label(impact, 13, UiStyle.COLOR_GREEN)
@@ -152,6 +159,97 @@ func _build_offer_card(
 
 func _on_offer_pressed(index: int) -> void:
 	reward_chosen.emit(index)
+
+
+static func deck_color_summary(deck_ids: Array[StringName]) -> Dictionary:
+	var counts: Dictionary = {}
+	for card_id in deck_ids:
+		var card := CardCatalog.get_card(card_id)
+		if card != null and card.color >= 0:
+			counts[card.color] = int(counts.get(card.color, 0)) + 1
+	var main_color := -1
+	var main_count := 0
+	for piece_type in GridManager.PIECE_TYPES:
+		var count := int(counts.get(piece_type, 0))
+		if count > main_count:
+			main_count = count
+			main_color = piece_type
+	var synergy_edges := 0
+	for card_id in deck_ids:
+		var card := CardCatalog.get_card(card_id)
+		if card == null or card.synergy_color < 0 or card.synergy_color == card.color:
+			continue
+		if counts.has(card.synergy_color) and counts.has(card.color):
+			synergy_edges += 1
+	var warning := ""
+	if counts.size() >= 4 and synergy_edges == 0:
+		warning = "ВНИМАНИЕ: %d ЦВЕТОВ БЕЗ СИНЕРГИИ - ТРУДНО СОБИРАТЬ КОМБО" % counts.size()
+	return {
+		"counts": counts,
+		"color": main_color,
+		"count": main_count,
+		"name": _color_name(main_color) if main_color >= 0 else "",
+		"distinct": counts.size(),
+		"synergy_edges": synergy_edges,
+		"warning": warning,
+	}
+
+
+static func offer_target_color(offer: RewardOffer) -> int:
+	if offer == null:
+		return -1
+	if offer.type == RewardOffer.Type.CARD:
+		var card := CardCatalog.get_card(offer.id)
+		if card != null:
+			return card.color
+	elif offer.type == RewardOffer.Type.UPGRADE:
+		var to_id := StringName(str(offer.payload.get("to", "")))
+		var to_card := CardCatalog.get_card(to_id)
+		if to_card != null:
+			return to_card.color
+		var from_id := StringName(str(offer.payload.get("from", "")))
+		var from_card := CardCatalog.get_card(from_id)
+		if from_card != null:
+			return from_card.color
+	return -1
+
+
+static func offer_strengthens_main_color(
+	offer: RewardOffer,
+	deck_ids: Array[StringName]
+) -> bool:
+	var summary := deck_color_summary(deck_ids)
+	var main_color := int(summary.get("color", -1))
+	if main_color < 0:
+		return false
+	return offer_target_color(offer) == main_color
+
+
+static func offer_synergy_text(offer: RewardOffer, deck_ids: Array[StringName]) -> String:
+	if offer == null:
+		return ""
+	var summary := deck_color_summary(deck_ids)
+	var main_color := int(summary.get("color", -1))
+	var main_name := str(summary.get("name", ""))
+	var counts: Dictionary = summary.get("counts", {})
+	if offer.type == RewardOffer.Type.RELIC:
+		if main_color < 0:
+			return "ОСНОВНОГО ЦВЕТА ПОКА НЕТ"
+		return "НЕ МЕНЯЕТ ЦВЕТ / ОСНОВНОЙ ЦВЕТ: %s" % main_name
+	var target_color := offer_target_color(offer)
+	if target_color == CardResource.ANY_COLOR:
+		return "РАДУЖНАЯ КАРТА: РАБОТАЕТ С ЛЮБЫМ ЦВЕТОМ"
+	if target_color < 0:
+		return ""
+	var color_name := _color_name(target_color)
+	var target_count := int(counts.get(target_color, 0))
+	if target_color == main_color:
+		return "УСИЛИВАЕТ ОСНОВНОЙ ЦВЕТ: %s (%d)" % [color_name, target_count]
+	if target_count > 0:
+		if main_color >= 0:
+			return "ЦВЕТ %s: %d В КОЛОДЕ / ОСНОВНОЙ: %s" % [color_name, target_count, main_name]
+		return "ЦВЕТ %s: %d В КОЛОДЕ" % [color_name, target_count]
+	return "НОВЫЙ ЦВЕТ: %s / ТЕКУЩИХ ЦВЕТОВ: %d" % [color_name, counts.size()]
 
 
 static func impact_text(offer: RewardOffer, deck_ids: Array[StringName]) -> String:
@@ -216,18 +314,25 @@ func _deck_subtitle(deck_ids: Array[StringName]) -> String:
 	var full_prefix := ""
 	if deck_ids.size() >= RunState.MAX_DECK_SIZE:
 		full_prefix = "КОЛОДА ПОЛНА (%d): НОВЫЕ КАРТЫ НЕДОСТУПНЫ / " % RunState.MAX_DECK_SIZE
+	var summary := deck_color_summary(deck_ids)
+	var counts: Dictionary = summary.get("counts", {})
 	var names: Array[String] = []
 	for piece_type in GridManager.PIECE_TYPES:
-		var count := 0
-		for card_id in deck_ids:
-			var card := CardCatalog.get_card(card_id)
-			if card != null and card.color == piece_type:
-				count += 1
+		var count := int(counts.get(piece_type, 0))
 		if count > 0:
 			names.append("%s: %d" % [_color_name(piece_type), count])
-	if names.is_empty():
-		return full_prefix + "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
-	return full_prefix + "КОЛОДА: %s" % ", ".join(names)
+	var main_color := int(summary.get("color", -1))
+	var main_text := "ОСНОВНОЙ ЦВЕТ: %s (%d)" % [
+		str(summary.get("name", "")),
+		int(summary.get("count", 0)),
+	] if main_color >= 0 else "В КОЛОДЕ ПОКА ТОЛЬКО РАДУЖНЫЕ КАРТЫ"
+	var result_text := "%s%s" % [full_prefix, main_text]
+	if not names.is_empty():
+		result_text += " / КОЛОДА: %s" % ", ".join(names)
+	var warning := str(summary.get("warning", ""))
+	if not warning.is_empty():
+		result_text += " / " + warning
+	return result_text
 
 
 static func _color_name(piece_type: int) -> String:
@@ -263,20 +368,7 @@ func _offer_name_color(offer: RewardOffer) -> Color:
 
 
 func _offer_card_color(offer: RewardOffer) -> int:
-	if offer.type == RewardOffer.Type.CARD:
-		var card := CardCatalog.get_card(offer.id)
-		if card != null:
-			return card.color
-	elif offer.type == RewardOffer.Type.UPGRADE:
-		var to_id := StringName(str(offer.payload.get("to", "")))
-		var to_card := CardCatalog.get_card(to_id)
-		if to_card != null:
-			return to_card.color
-		var from_id := StringName(str(offer.payload.get("from", "")))
-		var from_card := CardCatalog.get_card(from_id)
-		if from_card != null:
-			return from_card.color
-	return -1
+	return offer_target_color(offer)
 
 
 func _offer_icon_color(offer: RewardOffer) -> int:

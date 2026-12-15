@@ -538,3 +538,35 @@ func test_cosmetics_purchase_equip_save_and_migration() -> void:
 	assert_equal(music.get_track_variant(), &"arcade")
 	music.free()
 	_cleanup()
+
+
+func test_collection_stats_track_choices_usage_and_wins() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	var state := RunState.new()
+	state.deck = [&"red_orb", &"blue_ice"]
+	state.relic_ids = [&"gold_magnet"]
+	state.picked_cards = {"red_orb": 2}
+	state.picked_relics = {"gold_magnet": 1}
+	state.run_score = 1200
+	state.floors_cleared = 4
+	meta.apply_run_result(RunResult.new(state, true))
+	var card_stats: Dictionary = meta.card_stats(&"red_orb")
+	assert_true(bool(card_stats.get("seen", false)))
+	assert_equal(int(card_stats.get("usage", 0)), 1)
+	assert_equal(int(card_stats.get("wins", 0)), 1)
+	assert_equal(int(card_stats.get("choices", 0)), 2)
+	var relic_stats: Dictionary = meta.relic_stats(&"gold_magnet")
+	assert_equal(int(relic_stats.get("usage", 0)), 1)
+	assert_equal(int(relic_stats.get("wins", 0)), 1)
+	assert_equal(int(relic_stats.get("choices", 0)), 1)
+	meta.save_meta()
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_equal(int(loaded.card_stats(&"red_orb").get("choices", 0)), 2)
+	assert_equal(int(loaded.card_stats(&"red_orb").get("wins", 0)), 1)
+	assert_equal(int(loaded.relic_stats(&"gold_magnet").get("choices", 0)), 1)
+	meta.free()
+	loaded.free()
+	_cleanup()

@@ -95,6 +95,10 @@ var seen_cards: Array[StringName] = []
 var seen_relics: Array[StringName] = []
 var card_usage: Dictionary = {}
 var relic_usage: Dictionary = {}
+var card_wins: Dictionary = {}
+var relic_wins: Dictionary = {}
+var card_choices: Dictionary = {}
+var relic_choices: Dictionary = {}
 
 
 func _ready() -> void:
@@ -148,6 +152,10 @@ func reset_meta() -> void:
 	seen_relics = []
 	card_usage = {}
 	relic_usage = {}
+	card_wins = {}
+	relic_wins = {}
+	card_choices = {}
+	relic_choices = {}
 
 
 func is_card_seen(card_id: StringName) -> bool:
@@ -164,6 +172,26 @@ func card_usage_count(card_id: StringName) -> int:
 
 func relic_usage_count(relic_id: StringName) -> int:
 	return int(relic_usage.get(String(relic_id), 0))
+
+
+func card_stats(card_id: StringName) -> Dictionary:
+	var key := String(card_id)
+	return {
+		"seen": seen_cards.has(card_id),
+		"usage": int(card_usage.get(key, 0)),
+		"wins": int(card_wins.get(key, 0)),
+		"choices": int(card_choices.get(key, 0)),
+	}
+
+
+func relic_stats(relic_id: StringName) -> Dictionary:
+	var key := String(relic_id)
+	return {
+		"seen": seen_relics.has(relic_id),
+		"usage": int(relic_usage.get(key, 0)),
+		"wins": int(relic_wins.get(key, 0)),
+		"choices": int(relic_choices.get(key, 0)),
+	}
 
 
 func get_setting(key: String) -> int:
@@ -286,11 +314,33 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 		if not seen_cards.has(card_id):
 			seen_cards.append(card_id)
 		card_usage[card_text] = int(card_usage.get(card_text, 0)) + 1
+		if result.victory:
+			card_wins[card_text] = int(card_wins.get(card_text, 0)) + 1
 	for relic_text in relic_list:
 		var relic_id := StringName(relic_text)
 		if not seen_relics.has(relic_id):
 			seen_relics.append(relic_id)
 		relic_usage[relic_text] = int(relic_usage.get(relic_text, 0)) + 1
+		if result.victory:
+			relic_wins[relic_text] = int(relic_wins.get(relic_text, 0)) + 1
+	var picked_cards_value: Variant = result.final_state.get("picked_cards", {})
+	if picked_cards_value is Dictionary:
+		var picked_cards_data: Dictionary = picked_cards_value
+		for key in picked_cards_data.keys():
+			var card_key := str(key)
+			if card_key.is_empty():
+				continue
+			card_choices[card_key] = int(card_choices.get(card_key, 0)) \
+				+ maxi(int(picked_cards_data[key]), 0)
+	var picked_relics_value: Variant = result.final_state.get("picked_relics", {})
+	if picked_relics_value is Dictionary:
+		var picked_relics_data: Dictionary = picked_relics_value
+		for key in picked_relics_data.keys():
+			var relic_key := str(key)
+			if relic_key.is_empty():
+				continue
+			relic_choices[relic_key] = int(relic_choices.get(relic_key, 0)) \
+				+ maxi(int(picked_relics_data[key]), 0)
 	var entry_daily := result.is_daily
 	var entry_daily_date := result.daily_date
 	var entry_daily_modifier := String(result.daily_modifier_id)
@@ -848,6 +898,10 @@ func _default_dict() -> Dictionary:
 		"seen_relics": [],
 		"card_usage": {},
 		"relic_usage": {},
+		"card_wins": {},
+		"relic_wins": {},
+		"card_choices": {},
+		"relic_choices": {},
 	}
 
 
@@ -899,6 +953,10 @@ func _to_dict() -> Dictionary:
 		"seen_relics": _ids_to_strings(seen_relics),
 		"card_usage": card_usage.duplicate(true),
 		"relic_usage": relic_usage.duplicate(true),
+		"card_wins": card_wins.duplicate(true),
+		"relic_wins": relic_wins.duplicate(true),
+		"card_choices": card_choices.duplicate(true),
+		"relic_choices": relic_choices.duplicate(true),
 	}
 
 
@@ -1038,10 +1096,25 @@ func _apply_dict(data: Dictionary) -> void:
 		var relic_usage_data: Dictionary = relic_usage_value
 		for key in relic_usage_data.keys():
 			relic_usage[str(key)] = maxi(int(relic_usage_data[key]), 0)
+	card_wins = _parse_counter_map(data.get("card_wins", {}))
+	relic_wins = _parse_counter_map(data.get("relic_wins", {}))
+	card_choices = _parse_counter_map(data.get("card_choices", {}))
+	relic_choices = _parse_counter_map(data.get("relic_choices", {}))
 	_backfill_collection_from_leaderboard()
 	for card_id in CardCatalog.get_card_ids():
 		if not unlocked_cards.has(card_id):
 			unlocked_cards.append(card_id)
+
+
+func _parse_counter_map(raw: Variant) -> Dictionary:
+	var result: Dictionary = {}
+	if raw is Dictionary:
+		var source: Dictionary = raw
+		for key in source.keys():
+			var text := str(key)
+			if not text.is_empty():
+				result[text] = maxi(int(source[key]), 0)
+	return result
 
 
 func _backfill_collection_from_leaderboard() -> void:
@@ -1051,17 +1124,22 @@ func _backfill_collection_from_leaderboard() -> void:
 		return
 	for entry in leaderboard:
 		var deck_list := _string_array(entry.get("deck", []))
+		var entry_victory := bool(entry.get("victory", false))
 		for card_text in deck_list:
 			var card_id := StringName(card_text)
 			if not seen_cards.has(card_id):
 				seen_cards.append(card_id)
 			card_usage[card_text] = int(card_usage.get(card_text, 0)) + 1
+			if entry_victory:
+				card_wins[card_text] = int(card_wins.get(card_text, 0)) + 1
 		var relic_list := _string_array(entry.get("relics", []))
 		for relic_text in relic_list:
 			var relic_id := StringName(relic_text)
 			if not seen_relics.has(relic_id):
 				seen_relics.append(relic_id)
 			relic_usage[relic_text] = int(relic_usage.get(relic_text, 0)) + 1
+			if entry_victory:
+				relic_wins[relic_text] = int(relic_wins.get(relic_text, 0)) + 1
 
 
 func _parse_leaderboard(raw: Variant) -> Array[Dictionary]:
