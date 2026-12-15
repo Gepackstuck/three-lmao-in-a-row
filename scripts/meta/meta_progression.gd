@@ -73,6 +73,14 @@ var best_daily_streak: int = 0
 var last_daily_date: String = ""
 var best_daily_score: int = 0
 var daily_runs_played: int = 0
+var daily_modifier_stats: Dictionary = {}
+var weekly_runs_played: int = 0
+var weekly_wins: int = 0
+var weekly_best_score: int = 0
+var last_weekly_key: String = ""
+var puzzle_runs_played: int = 0
+var puzzle_best_score: int = 0
+var puzzle_completed: Dictionary = {}
 var best_ascension_cleared: int = -1
 var max_deck_size: int = 0
 var max_relic_count: int = 0
@@ -116,6 +124,14 @@ func reset_meta() -> void:
 	last_daily_date = ""
 	best_daily_score = 0
 	daily_runs_played = 0
+	daily_modifier_stats = {}
+	weekly_runs_played = 0
+	weekly_wins = 0
+	weekly_best_score = 0
+	last_weekly_key = ""
+	puzzle_runs_played = 0
+	puzzle_best_score = 0
+	puzzle_completed = {}
 	best_ascension_cleared = -1
 	max_deck_size = 0
 	max_relic_count = 0
@@ -222,7 +238,14 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 	var result_deck_id := result.deck_id
 	if result_deck_id == &"":
 		result_deck_id = StringName(str(result.final_state.get("deck_id", "base")))
-	if result.victory:
+	var is_puzzle_run := result.is_puzzle
+	if is_puzzle_run:
+		puzzle_runs_played += 1
+		puzzle_best_score = maxi(puzzle_best_score, score_value)
+		if result.victory:
+			var puzzle_key := String(result.puzzle_id)
+			puzzle_completed[puzzle_key] = int(puzzle_completed.get(puzzle_key, 0)) + 1
+	elif result.victory:
 		wins += 1
 		win_streak += 1
 		best_win_streak = maxi(best_win_streak, win_streak)
@@ -244,11 +267,12 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 			equipped_title = title_text
 	else:
 		win_streak = 0
-	best_floor = maxi(best_floor, result.floors_cleared)
-	total_floors_cleared += maxi(result.floors_cleared, 0)
-	total_gold += maxi(result.final_gold, 0)
-	best_run_score = maxi(best_run_score, score_value)
-	result.is_new_best_score = score_value > previous_best and score_value > 0
+	if not is_puzzle_run:
+		best_floor = maxi(best_floor, result.floors_cleared)
+		total_floors_cleared += maxi(result.floors_cleared, 0)
+		total_gold += maxi(result.final_gold, 0)
+		best_run_score = maxi(best_run_score, score_value)
+		result.is_new_best_score = score_value > previous_best and score_value > 0
 	var deck_list := _string_array(result.final_state.get("deck", []))
 	var relic_list := _string_array(result.final_state.get("relic_ids", []))
 	max_deck_size = maxi(max_deck_size, deck_list.size())
@@ -265,12 +289,28 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 		relic_usage[relic_text] = int(relic_usage.get(relic_text, 0)) + 1
 	var entry_daily := result.is_daily
 	var entry_daily_date := result.daily_date
+	var entry_daily_modifier := String(result.daily_modifier_id)
 	if entry_daily:
 		daily_runs_played += 1
 		best_daily_score = maxi(best_daily_score, score_value)
 		if entry_daily_date.is_empty():
 			entry_daily_date = get_daily_date_key()
+		if entry_daily_modifier.is_empty():
+			entry_daily_modifier = str(
+				GameModes.daily_modifier_for_date(entry_daily_date).get("id", "")
+			)
+		_record_daily_modifier(entry_daily_modifier, result.victory, score_value)
 		_update_daily_streak(entry_daily_date)
+	var entry_weekly := result.is_weekly
+	var entry_weekly_key := result.weekly_key
+	if entry_weekly:
+		weekly_runs_played += 1
+		weekly_best_score = maxi(weekly_best_score, score_value)
+		if result.victory:
+			weekly_wins += 1
+		entry_weekly_key = entry_weekly_key if not entry_weekly_key.is_empty() \
+			else GameModes.current_weekly_key()
+		last_weekly_key = entry_weekly_key
 	var rank := 1
 	for existing in leaderboard:
 		if int(existing.get("score", 0)) > score_value:
@@ -292,6 +332,11 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 		"deck_id": String(result_deck_id),
 		"daily": entry_daily,
 		"daily_date": entry_daily_date,
+		"daily_modifier": entry_daily_modifier,
+		"weekly": entry_weekly,
+		"weekly_key": entry_weekly_key,
+		"puzzle": result.is_puzzle,
+		"puzzle_id": String(result.puzzle_id),
 		"seed": result.run_seed,
 		"time": time_text,
 		"timestamp": int(Time.get_unix_time_from_system()),
@@ -316,6 +361,47 @@ func apply_run_result(result: RunResult) -> Array[StringName]:
 			result.unlocked_ids.append(unlocked_id)
 	save_meta()
 	return new_unlocks
+
+
+func _record_daily_modifier(modifier_id: String, victory: bool, score_value: int) -> void:
+	if modifier_id.is_empty():
+		return
+	var stats := get_daily_modifier_stats(StringName(modifier_id))
+	stats["runs"] = int(stats.get("runs", 0)) + 1
+	if victory:
+		stats["wins"] = int(stats.get("wins", 0)) + 1
+	stats["best_score"] = maxi(int(stats.get("best_score", 0)), score_value)
+	daily_modifier_stats[modifier_id] = stats
+
+
+func get_daily_modifier_stats(modifier_id: StringName) -> Dictionary:
+	var key := String(modifier_id)
+	var existing: Variant = daily_modifier_stats.get(key, {})
+	if existing is Dictionary:
+		var stats: Dictionary = existing
+		return {
+			"runs": maxi(int(stats.get("runs", 0)), 0),
+			"wins": maxi(int(stats.get("wins", 0)), 0),
+			"best_score": maxi(int(stats.get("best_score", 0)), 0),
+		}
+	return {"runs": 0, "wins": 0, "best_score": 0}
+
+
+func get_weekly_stats() -> Dictionary:
+	return {
+		"runs": weekly_runs_played,
+		"wins": weekly_wins,
+		"best_score": weekly_best_score,
+		"last_week": last_weekly_key,
+	}
+
+
+func get_puzzle_stats() -> Dictionary:
+	return {
+		"runs": puzzle_runs_played,
+		"best_score": puzzle_best_score,
+		"completed": puzzle_completed.duplicate(true),
+	}
 
 
 func _update_daily_streak(date_key: String) -> void:
@@ -643,6 +729,14 @@ func _default_dict() -> Dictionary:
 		"last_daily_date": "",
 		"best_daily_score": 0,
 		"daily_runs_played": 0,
+		"daily_modifier_stats": {},
+		"weekly_runs_played": 0,
+		"weekly_wins": 0,
+		"weekly_best_score": 0,
+		"last_weekly_key": "",
+		"puzzle_runs_played": 0,
+		"puzzle_best_score": 0,
+		"puzzle_completed": {},
 		"best_ascension_cleared": -1,
 		"max_deck_size": 0,
 		"max_relic_count": 0,
@@ -684,6 +778,14 @@ func _to_dict() -> Dictionary:
 		"last_daily_date": last_daily_date,
 		"best_daily_score": best_daily_score,
 		"daily_runs_played": daily_runs_played,
+		"daily_modifier_stats": daily_modifier_stats.duplicate(true),
+		"weekly_runs_played": weekly_runs_played,
+		"weekly_wins": weekly_wins,
+		"weekly_best_score": weekly_best_score,
+		"last_weekly_key": last_weekly_key,
+		"puzzle_runs_played": puzzle_runs_played,
+		"puzzle_best_score": puzzle_best_score,
+		"puzzle_completed": puzzle_completed.duplicate(true),
 		"best_ascension_cleared": best_ascension_cleared,
 		"max_deck_size": max_deck_size,
 		"max_relic_count": max_relic_count,
@@ -734,6 +836,31 @@ func _apply_dict(data: Dictionary) -> void:
 	last_daily_date = str(data.get("last_daily_date", ""))
 	best_daily_score = maxi(int(data.get("best_daily_score", 0)), 0)
 	daily_runs_played = maxi(int(data.get("daily_runs_played", 0)), 0)
+	daily_modifier_stats = {}
+	var modifier_stats_value: Variant = data.get("daily_modifier_stats", {})
+	if modifier_stats_value is Dictionary:
+		var modifier_stats_data: Dictionary = modifier_stats_value
+		for key in modifier_stats_data.keys():
+			var stat_value: Variant = modifier_stats_data[key]
+			if stat_value is Dictionary:
+				var stat_dict: Dictionary = stat_value
+				daily_modifier_stats[str(key)] = {
+					"runs": maxi(int(stat_dict.get("runs", 0)), 0),
+					"wins": maxi(int(stat_dict.get("wins", 0)), 0),
+					"best_score": maxi(int(stat_dict.get("best_score", 0)), 0),
+				}
+	weekly_runs_played = maxi(int(data.get("weekly_runs_played", 0)), 0)
+	weekly_wins = maxi(int(data.get("weekly_wins", 0)), 0)
+	weekly_best_score = maxi(int(data.get("weekly_best_score", 0)), 0)
+	last_weekly_key = str(data.get("last_weekly_key", ""))
+	puzzle_runs_played = maxi(int(data.get("puzzle_runs_played", 0)), 0)
+	puzzle_best_score = maxi(int(data.get("puzzle_best_score", 0)), 0)
+	puzzle_completed = {}
+	var puzzle_completed_value: Variant = data.get("puzzle_completed", {})
+	if puzzle_completed_value is Dictionary:
+		var puzzle_completed_data: Dictionary = puzzle_completed_value
+		for key in puzzle_completed_data.keys():
+			puzzle_completed[str(key)] = maxi(int(puzzle_completed_data[key]), 0)
 	best_ascension_cleared = clampi(int(data.get("best_ascension_cleared", -1)), -1, ASCENSION_MAX)
 	max_deck_size = maxi(int(data.get("max_deck_size", 0)), 0)
 	max_relic_count = maxi(int(data.get("max_relic_count", 0)), 0)
@@ -830,6 +957,11 @@ func _parse_leaderboard(raw: Variant) -> Array[Dictionary]:
 			"deck_id": deck_id_text,
 			"daily": bool(data.get("daily", false)),
 			"daily_date": str(data.get("daily_date", "")),
+			"daily_modifier": str(data.get("daily_modifier", "")),
+			"weekly": bool(data.get("weekly", false)),
+			"weekly_key": str(data.get("weekly_key", "")),
+			"puzzle": bool(data.get("puzzle", false)),
+			"puzzle_id": str(data.get("puzzle_id", "")),
 			"seed": int(data.get("seed", 0)),
 			"time": str(data.get("time", "")),
 			"timestamp": int(data.get("timestamp", 0)),

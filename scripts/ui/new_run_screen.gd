@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal start_requested(config: Dictionary)
 signal daily_requested
+signal weekly_requested
 signal back_requested
 
 var _panel: PanelContainer
@@ -25,6 +26,7 @@ var _seed_button: Button
 var _seed_edit: LineEdit
 var _endless_button: Button
 var _endless_enabled := false
+var _mode_info_label: Label
 var _play_button: Button
 var _decks: Array[Dictionary] = []
 var _stakes: Array[Dictionary] = []
@@ -85,6 +87,9 @@ func _ready() -> void:
 	UiStyle.style_secondary_button(_endless_button, 15)
 	_endless_button.toggled.connect(_on_endless_toggled)
 	box.add_child(_endless_button)
+	_mode_info_label = UiStyle.make_label("", 11, UiStyle.COLOR_PINK)
+	_mode_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(_mode_info_label)
 	var buttons_row := HBoxContainer.new()
 	buttons_row.add_theme_constant_override("separation", 10)
 	box.add_child(buttons_row)
@@ -96,10 +101,22 @@ func _ready() -> void:
 	buttons_row.add_child(back_button)
 	var daily_button := Button.new()
 	daily_button.text = "ДЕЙЛИ"
-	daily_button.custom_minimum_size = Vector2(150.0, 54.0)
-	UiStyle.style_secondary_button(daily_button, 18)
+	daily_button.custom_minimum_size = Vector2(110.0, 54.0)
+	UiStyle.style_secondary_button(daily_button, 16)
 	daily_button.pressed.connect(func() -> void: daily_requested.emit())
 	buttons_row.add_child(daily_button)
+	var weekly_button := Button.new()
+	weekly_button.text = "НЕДЕЛЯ"
+	weekly_button.custom_minimum_size = Vector2(120.0, 54.0)
+	UiStyle.style_secondary_button(weekly_button, 16)
+	weekly_button.pressed.connect(func() -> void: weekly_requested.emit())
+	buttons_row.add_child(weekly_button)
+	var random_button := Button.new()
+	random_button.text = "СЛУЧАЙНО"
+	random_button.custom_minimum_size = Vector2(130.0, 54.0)
+	UiStyle.style_secondary_button(random_button, 15)
+	random_button.pressed.connect(_on_random_pressed)
+	buttons_row.add_child(random_button)
 	_play_button = Button.new()
 	_play_button.text = "ИГРАТЬ"
 	_play_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -270,6 +287,46 @@ func _render() -> void:
 	_stake_status_label.text = _stake_status_text(deck_id, stake_level, stake_unlocked, deck_unlocked)
 	_build_dots(_stake_dots, _stakes.size(), _stake_index, stake_accent)
 	_update_play_button(deck_unlocked and stake_unlocked)
+	_render_mode_info()
+
+
+func _render_mode_info() -> void:
+	if _mode_info_label == null:
+		return
+	var date_key := ""
+	if _meta != null and _meta.has_method("get_daily_date_key"):
+		date_key = str(_meta.get_daily_date_key())
+	var daily := GameModes.daily_modifier_for_date(date_key)
+	var weekly_key := GameModes.current_weekly_key()
+	var weekly := GameModes.weekly_challenge(weekly_key)
+	_mode_info_label.text = "ДЕЙЛИ: %s - %s / НЕДЕЛЯ %s: %s - %s" % [
+		str(daily.get("title", "")),
+		str(daily.get("description", "")),
+		weekly_key,
+		str(weekly.get("title", "")),
+		str(weekly.get("description", "")),
+	]
+
+
+func _on_random_pressed() -> void:
+	var unlocked_indices: Array[int] = []
+	for index in _decks.size():
+		var deck_id: StringName = _decks[index].get("id", &"base")
+		if _is_deck_unlocked(deck_id):
+			unlocked_indices.append(index)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	if not unlocked_indices.is_empty():
+		_deck_index = unlocked_indices[rng.randi_range(0, unlocked_indices.size() - 1)]
+	var chosen_deck: Dictionary = _decks[_deck_index]
+	var chosen_id: StringName = chosen_deck.get("id", &"base")
+	var max_stake := _stakes.size() - 1
+	if _meta != null and _meta.has_method("unlocked_stake_level"):
+		var unlocked_stake := int(_meta.unlocked_stake_level(chosen_id))
+		if unlocked_stake >= 0:
+			max_stake = mini(unlocked_stake, max_stake)
+	_stake_index = rng.randi_range(0, maxi(max_stake, 0))
+	_render()
 
 
 func _is_deck_unlocked(deck_id: StringName) -> bool:
@@ -393,6 +450,8 @@ func _on_play_pressed() -> void:
 		"seed": seed_value,
 		"is_daily": false,
 		"daily_date": "",
+		"is_weekly": false,
+		"weekly_key": "",
 		"endless": _endless_enabled,
 	})
 

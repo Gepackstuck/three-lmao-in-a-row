@@ -77,6 +77,7 @@ var _progress_screen: ProgressScreen
 var _collection_screen: CollectionScreen
 var _route_screen: RouteScreen
 var _upgrade_screen: UpgradePickScreen
+var _puzzle_screen: PuzzleScreen
 var _new_run_screen: NewRunScreen
 var _transition_fx: TransitionFx
 var _menu_open := false
@@ -160,11 +161,15 @@ func _ready() -> void:
 	_upgrade_screen = UpgradePickScreen.new()
 	_upgrade_screen.name = "UpgradePickScreen"
 	add_child(_upgrade_screen)
+	_puzzle_screen = PuzzleScreen.new()
+	_puzzle_screen.name = "PuzzleScreen"
+	add_child(_puzzle_screen)
 	_new_run_screen = NewRunScreen.new()
 	_new_run_screen.name = "NewRunScreen"
 	add_child(_new_run_screen)
 	_new_run_screen.start_requested.connect(_on_new_run_started)
 	_new_run_screen.daily_requested.connect(_on_new_run_daily_requested)
+	_new_run_screen.weekly_requested.connect(_on_new_run_weekly_requested)
 	_new_run_screen.back_requested.connect(_on_new_run_back_requested)
 	_transition_fx = TransitionFx.new()
 	_transition_fx.name = "TransitionFx"
@@ -305,10 +310,12 @@ func _connect_signals() -> void:
 	_hud.cancel_move_requested.connect(_cancel_pending_swap)
 	_death_screen.workshop_requested.connect(_open_workshop)
 	_death_screen.daily_requested.connect(_on_daily_requested)
+	_death_screen.continue_endless_requested.connect(_on_continue_endless_requested)
 	_death_screen.menu_requested.connect(_on_death_menu_requested)
 	_main_menu.new_run_requested.connect(_on_menu_new_run)
 	_main_menu.continue_requested.connect(_on_menu_continue)
 	_main_menu.daily_requested.connect(_on_menu_daily)
+	_main_menu.puzzle_requested.connect(_open_puzzle_screen)
 	_main_menu.leaderboard_requested.connect(_open_leaderboard)
 	_main_menu.progress_requested.connect(_open_progress)
 	_main_menu.workshop_requested.connect(_open_workshop)
@@ -330,6 +337,8 @@ func _connect_signals() -> void:
 	_reward_screen.reward_chosen.connect(_on_reward_chosen)
 	_route_screen.route_chosen.connect(_on_route_chosen)
 	_upgrade_screen.card_chosen.connect(_on_upgrade_card_chosen)
+	_puzzle_screen.puzzle_chosen.connect(_on_puzzle_chosen)
+	_puzzle_screen.closed.connect(_on_puzzle_closed)
 	_death_screen.restart_requested.connect(_on_restart_requested)
 	_journal_screen.closed.connect(_on_journal_closed)
 	_shop_screen.buy_requested.connect(_on_shop_buy_requested)
@@ -668,8 +677,10 @@ func _start_new_run(seed_override: int = -1, is_daily: bool = false, daily_date:
 	var loadout: Dictionary = _meta.get_starting_loadout()
 	var chosen_seed := start_seed if seed_override < 0 else seed_override
 	if is_daily:
+		var date_key := daily_date if not daily_date.is_empty() else str(_meta.get_daily_date_key())
 		loadout["is_daily"] = true
-		loadout["daily_date"] = daily_date if not daily_date.is_empty() else str(_meta.get_daily_date_key())
+		loadout["daily_date"] = date_key
+		loadout["daily_modifier"] = GameModes.daily_modifier_for_date(date_key)
 	_run_manager.start_run(chosen_seed, loadout)
 
 
@@ -927,12 +938,25 @@ func _on_floor_started(data: FloorData) -> void:
 	if extra_moves > 0:
 		_run_manager.grant_extra_turns(extra_moves)
 	_play_transition_wipe(Color(1.0, 0.84, 0.42, 1.0), 0.26, 0.32)
-	if data.floor_type == FloorData.FloorType.BOSS and not data.boss_name.is_empty():
+	if _run_state != null and _run_state.is_puzzle:
+		_fx.show_banner("ГОЛОВОЛОМКА: %s" % data.boss_name, Color(0.45, 0.86, 1.0, 1.0))
+	elif data.floor_type == FloorData.FloorType.BOSS and not data.boss_name.is_empty():
 		_fx.show_banner("БОСС: %s" % data.boss_name, Color(1.0, 0.52, 0.84, 1.0))
 		if not data.boss_description.is_empty():
 			_hud.show_message("БОСС %s: %s" % [data.boss_name, data.boss_description], 4.5)
 	else:
 		_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
+	if _run_state != null:
+		if not _run_state.daily_modifier_description.is_empty():
+			_hud.show_message("ДЕЙЛИ: %s - %s" % [
+				_run_state.daily_modifier_title,
+				_run_state.daily_modifier_description,
+			], 4.0)
+		if _run_state.is_weekly:
+			_hud.show_message("НЕДЕЛЯ: %s - %s" % [
+				_run_state.weekly_title,
+				_run_state.weekly_rule_text,
+			], 4.0)
 	if data.has_modifier(FloorModifier.EffectType.IMMOVABLE_COLOR):
 		_hud.show_message("ИНЕЙ: КЛЕТКИ С ИНЕЕМ ДАЮТ +20 ОЧКОВ, КОГДА ГРУППА ИХ ОЧИЩАЕТ", 2.8)
 	_sfx.play_floor_start(data.floor_type == FloorData.FloorType.BOSS)
@@ -1206,6 +1230,8 @@ func _on_run_ended(result: RunResult) -> void:
 		_route_screen.hide_screen()
 	if _upgrade_screen != null:
 		_upgrade_screen.hide_screen()
+	if _puzzle_screen != null:
+		_puzzle_screen.hide_screen()
 	_tutorial_screen.hide_screen()
 	_workshop_screen.hide_screen()
 	if _new_run_screen != null:
@@ -1261,6 +1287,9 @@ func _handle_escape() -> void:
 		_on_settings_closed()
 		_settings_screen.hide_screen()
 		return
+	if _puzzle_screen != null and _puzzle_screen.visible:
+		_on_puzzle_closed()
+		return
 	if _new_run_screen != null and _new_run_screen.visible:
 		_on_new_run_back_requested()
 		return
@@ -1290,6 +1319,8 @@ func _dismiss_main_menu() -> void:
 		_settings_screen.hide_screen()
 	if _collection_screen != null:
 		_collection_screen.hide_screen()
+	if _puzzle_screen != null:
+		_puzzle_screen.hide_screen()
 	if _new_run_screen != null:
 		_new_run_screen.hide_screen()
 	if _hud != null:
@@ -1363,6 +1394,41 @@ func _on_new_run_daily_requested() -> void:
 	_clear_saved_run()
 	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
 	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
+
+
+func _on_new_run_weekly_requested() -> void:
+	if _new_run_screen != null:
+		_new_run_screen.hide_screen()
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_menu_open = false
+	_preview_active = false
+	_modal_open = false
+	_clear_saved_run()
+	var loadout: Dictionary = _meta.get_starting_loadout()
+	var week_key := GameModes.current_weekly_key()
+	var challenge := GameModes.weekly_challenge(week_key)
+	loadout["is_weekly"] = true
+	loadout["weekly_key"] = week_key
+	loadout["weekly_title"] = str(challenge.get("title", ""))
+	loadout["weekly_rule_text"] = str(challenge.get("description", ""))
+	loadout["deck_id"] = StringName(str(challenge.get("deck_id", "base")))
+	if challenge.has("target_percent"):
+		loadout["bonus_target_percent"] = int(challenge.get("target_percent", 0))
+	if challenge.has("turn_modifier"):
+		loadout["bonus_turn_modifier"] = int(challenge.get("turn_modifier", 0))
+	if challenge.has("bonus_gold"):
+		loadout["bonus_gold"] = int(challenge.get("bonus_gold", 0))
+	if challenge.has("free_lever_interval"):
+		loadout["bonus_free_lever_interval"] = int(challenge.get("free_lever_interval", 0))
+	if challenge.has("combo_multiplier"):
+		loadout["bonus_combo_multiplier"] = int(challenge.get("combo_multiplier", 1))
+	_run_manager.start_run(int(challenge.get("seed", -1)), loadout)
+	_hud.show_message("НЕДЕЛЯ: %s - %s" % [
+		str(challenge.get("title", "")),
+		str(challenge.get("description", "")),
+	], 4.0)
+	_sfx.play(&"swap")
 
 
 func _on_new_run_started(config: Dictionary) -> void:
@@ -1510,6 +1576,22 @@ func _on_restart_requested() -> void:
 	_start_new_run()
 
 
+func _on_continue_endless_requested() -> void:
+	if _run_manager == null or not _run_manager.can_continue_endless():
+		return
+	_death_screen.hide_screen()
+	_death_screen.visible = false
+	_menu_open = false
+	_preview_active = false
+	_modal_open = false
+	_clear_saved_run()
+	var next_floor: FloorData = _run_manager.continue_endless_after_victory()
+	if next_floor == null:
+		return
+	_hud.show_message("БЕСКОНЕЧНЫЙ РЕЖИМ ПРОДОЛЖЕН", 2.6)
+	_sfx.play(&"swap")
+
+
 func _on_daily_requested() -> void:
 	_death_screen.hide_screen()
 	_workshop_screen.hide_screen()
@@ -1521,6 +1603,42 @@ func _on_daily_requested() -> void:
 	_clear_saved_run()
 	_start_new_run(_meta.get_daily_seed(), true, str(_meta.get_daily_date_key()))
 	_hud.show_message("ЕЖЕДНЕВНЫЙ ЗАБЕГ ЗАПУЩЕН")
+
+
+func _open_puzzle_screen() -> void:
+	if _puzzle_screen == null or _meta == null or _is_resolving:
+		return
+	_menu_open = true
+	_modal_open = true
+	if _main_menu != null:
+		_main_menu.hide_screen()
+	_clear_selection()
+	_puzzle_screen.show_puzzles(PuzzleCatalog.all_puzzles(), _meta.get_puzzle_stats())
+	_update_input_state()
+
+
+func _on_puzzle_closed() -> void:
+	if _puzzle_screen != null:
+		_puzzle_screen.hide_screen()
+	_menu_open = true
+	_modal_open = true
+	if _main_menu != null and _meta != null:
+		_main_menu.show_menu(_meta, _sfx.is_muted(), _has_active_run() or _has_saved_run())
+	_update_input_state()
+
+
+func _on_puzzle_chosen(puzzle_id: StringName) -> void:
+	if _run_manager == null or _puzzle_screen == null:
+		return
+	_puzzle_screen.hide_screen()
+	_menu_open = false
+	_preview_active = false
+	_modal_open = false
+	_clear_saved_run()
+	if _run_manager.start_puzzle(puzzle_id) == null:
+		_open_main_menu()
+		return
+	_sfx.play(&"swap")
 
 
 func _open_workshop() -> void:
@@ -3483,6 +3601,8 @@ func _close_all_modals_silent() -> void:
 		_route_screen.hide_screen()
 	if _upgrade_screen != null:
 		_upgrade_screen.hide_screen()
+	if _puzzle_screen != null:
+		_puzzle_screen.hide_screen()
 	if _event_screen != null:
 		_event_screen.hide_screen()
 	if _tutorial_screen != null:

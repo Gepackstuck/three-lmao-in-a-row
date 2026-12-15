@@ -14,6 +14,11 @@ var ascension_level: int = 0
 var deck_id: StringName = &"base"
 var is_daily: bool = false
 var daily_date: String = ""
+var daily_modifier_id: StringName = &""
+var is_weekly: bool = false
+var weekly_key: String = ""
+var is_puzzle: bool = false
+var puzzle_id: StringName = &""
 var leaderboard_rank: int = 0
 var is_new_best_score: bool = false
 var unlocked_ids: Array[StringName] = []
@@ -34,6 +39,11 @@ func _init(p_run_state: RunState = null, p_victory: bool = false) -> void:
 	deck_id = p_run_state.deck_id
 	is_daily = p_run_state.is_daily
 	daily_date = p_run_state.daily_date
+	daily_modifier_id = p_run_state.daily_modifier_id
+	is_weekly = p_run_state.is_weekly
+	weekly_key = p_run_state.weekly_key
+	is_puzzle = p_run_state.is_puzzle
+	puzzle_id = p_run_state.puzzle_id
 	meta_currency_gained = calculate_meta_currency(final_gold, floors_cleared, victory)
 	final_state = p_run_state.to_dict()
 
@@ -67,6 +77,11 @@ func to_dict() -> Dictionary:
 		"deck_id": String(deck_id),
 		"is_daily": is_daily,
 		"daily_date": daily_date,
+		"daily_modifier_id": String(daily_modifier_id),
+		"is_weekly": is_weekly,
+		"weekly_key": weekly_key,
+		"is_puzzle": is_puzzle,
+		"puzzle_id": String(puzzle_id),
 		"leaderboard_rank": leaderboard_rank,
 		"is_new_best_score": is_new_best_score,
 		"unlocked_ids": unlocked_strings,

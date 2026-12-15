@@ -122,8 +122,59 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	_run_state.turn_limit_modifier = clampi(int(deck_bonuses.get("turn_modifier", 0)), -2, 2)
 	_run_state.free_lever_interval = maxi(int(deck_bonuses.get("free_lever_interval", 0)), 0)
 	_run_state.target_bonus_percent = maxi(int(deck_bonuses.get("target_percent", 0)), 0)
+	var extra_gold := maxi(int(loadout.get("bonus_gold", 0)), 0)
+	var extra_charges := 0
+	var extra_random_cards := maxi(int(loadout.get("starting_random_cards", 0)), 0)
+	_run_state.flat_turns_per_floor = maxi(int(loadout.get("flat_turns_per_floor", 0)), 0)
+	_run_state.target_bonus_percent = clampi(
+		_run_state.target_bonus_percent + maxi(int(loadout.get("bonus_target_percent", 0)), 0),
+		0,
+		100
+	)
+	_run_state.turn_limit_modifier = clampi(
+		_run_state.turn_limit_modifier + int(loadout.get("bonus_turn_modifier", 0)),
+		-2,
+		2
+	)
+	if loadout.has("bonus_combo_multiplier"):
+		_run_state.combo_bonus_multiplier = maxi(
+			_run_state.combo_bonus_multiplier,
+			int(loadout.get("bonus_combo_multiplier", 1))
+		)
+	if loadout.has("bonus_free_lever_interval") and _run_state.free_lever_interval <= 0:
+		_run_state.free_lever_interval = maxi(int(loadout.get("bonus_free_lever_interval", 0)), 0)
 	_run_state.is_daily = bool(loadout.get("is_daily", false))
 	_run_state.daily_date = str(loadout.get("daily_date", ""))
+	_run_state.is_weekly = bool(loadout.get("is_weekly", false))
+	_run_state.weekly_key = str(loadout.get("weekly_key", ""))
+	_run_state.weekly_title = str(loadout.get("weekly_title", ""))
+	_run_state.weekly_rule_text = str(loadout.get("weekly_rule_text", ""))
+	_run_state.is_puzzle = bool(loadout.get("is_puzzle", false))
+	var puzzle_id_text := str(loadout.get("puzzle_id", ""))
+	_run_state.puzzle_id = StringName(puzzle_id_text) if not puzzle_id_text.is_empty() else &""
+	var daily_modifier_value: Variant = loadout.get("daily_modifier", {})
+	if daily_modifier_value is Dictionary:
+		var daily_modifier: Dictionary = daily_modifier_value
+		if not daily_modifier.is_empty():
+			var modifier_id_text := str(daily_modifier.get("id", ""))
+			_run_state.daily_modifier_id = StringName(modifier_id_text) \
+				if not modifier_id_text.is_empty() else &""
+			_run_state.daily_modifier_title = str(daily_modifier.get("title", ""))
+			_run_state.daily_modifier_description = str(daily_modifier.get("description", ""))
+			var modifier_value := int(daily_modifier.get("value", 1))
+			match StringName(str(daily_modifier.get("effect", ""))):
+				&"start_gold":
+					extra_gold += modifier_value
+				&"gravity_charges":
+					extra_charges += modifier_value
+				&"flat_turns":
+					_run_state.flat_turns_per_floor += modifier_value
+				&"free_rerolls":
+					_run_state.free_shop_rerolls_per_shop += modifier_value
+				&"random_card":
+					extra_random_cards += modifier_value
+				_:
+					pass
 	_run_state.endless = bool(loadout.get("endless", false))
 	_run_state.ascension_level = ascension_level
 	_run_state.floor_number = 1
@@ -134,12 +185,14 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	_run_state.gold = maxi(
 		int(loadout.get("gold", 0))
 		+ int(deck_bonuses.get("gold", 0))
+		+ extra_gold
 		- int(stake_effects.get("gold_penalty", 0)),
 		0
 	)
 	var max_charges := maxi(
 		int(loadout.get("gravity_charges", RunState.DEFAULT_GRAVITY_CHARGES))
 		+ int(deck_bonuses.get("gravity_charges", 0))
+		+ extra_charges
 		- int(stake_effects.get("charge_penalty", 0)),
 		0
 	)
@@ -154,7 +207,10 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	else:
 		for card_id in loadout_deck:
 			_run_state.add_card(card_id)
-	var starting_random_cards := maxi(int(deck_bonuses.get("starting_random_cards", 0)), 0)
+	var starting_random_cards := maxi(
+		int(deck_bonuses.get("starting_random_cards", 0)),
+		0
+	) + extra_random_cards
 	if starting_random_cards > 0:
 		var extra_rng := RandomNumberGenerator.new()
 		extra_rng.seed = hash([chosen_seed, "starting_random_cards"])
@@ -294,6 +350,8 @@ func _advance_floor_internal(step: int, forced_floor_type: int) -> FloorData:
 		data.turn_limit = maxi(data.turn_limit + _run_state.turn_limit_modifier, 2)
 	if _run_state.bonus_turns_per_floor > 0 and (_run_state.floor_number - 1) % 4 == 0:
 		data.turn_limit = maxi(data.turn_limit + _run_state.bonus_turns_per_floor, 2)
+	if _run_state.flat_turns_per_floor > 0:
+		data.turn_limit = maxi(data.turn_limit + _run_state.flat_turns_per_floor, 2)
 	if _run_state.free_lever_interval > 0 \
 			and _run_state.floor_number % _run_state.free_lever_interval == 0:
 		_run_state.pending_route_free_levers += 1
@@ -356,6 +414,9 @@ func complete_floor() -> bool:
 	_run_state.floors_cleared += 1
 	_phase = RunPhase.FLOOR_CLEARED
 	floor_cleared.emit(cleared_floor)
+	if _run_state.is_puzzle:
+		end_run(true)
+		return true
 	if cleared_floor >= max_floors and not _run_state.endless:
 		end_run(true)
 		return true
@@ -412,6 +473,73 @@ func apply_damage(amount: int) -> void:
 	hp_changed.emit(_run_state.hp, _run_state.max_hp)
 	if _run_state.is_dead():
 		end_run(false)
+
+
+func start_puzzle(puzzle_id: StringName) -> RunState:
+	var puzzle := PuzzleCatalog.puzzle_by_id(puzzle_id)
+	if puzzle.is_empty():
+		return null
+	var state := RunState.new()
+	state.run_seed = absi(hash([String(puzzle_id), "puzzle"]))
+	state.deck_id = StringName(str(puzzle.get("id", "puzzle")))
+	state.is_puzzle = true
+	state.puzzle_id = puzzle_id
+	state.floor_number = 1
+	state.max_hp = 30
+	state.hp = 30
+	var deck_value: Variant = puzzle.get("deck", [])
+	if deck_value is Array:
+		var raw_deck: Array = deck_value
+		for card_value in raw_deck:
+			state.add_card(StringName(str(card_value)))
+	for card_id in CardCatalog.get_card_ids():
+		if not state.unlocked_cards.has(card_id):
+			state.unlocked_cards.append(card_id)
+	_run_state = state
+	ascension_level = 0
+	_last_result = null
+	_reward_chosen = false
+	floor_score = 0
+	turns_used = 0
+	var data := PuzzleCatalog.build_floor(puzzle)
+	_current_floor = data
+	target_score = data.target_score
+	turn_limit_value = data.turn_limit
+	_phase = RunPhase.FLOOR_ACTIVE
+	run_started.emit(_run_state)
+	hp_changed.emit(_run_state.hp, _run_state.max_hp)
+	score_changed.emit(floor_score, target_score)
+	turns_changed.emit(turns_used, turn_limit_value)
+	floor_started.emit(data)
+	return _run_state
+
+
+func can_continue_endless() -> bool:
+	return _run_state == null and _last_result != null \
+		and _last_result.victory and not _last_result.is_puzzle
+
+
+func continue_endless_after_victory() -> FloorData:
+	if not can_continue_endless():
+		return null
+	var result := _last_result
+	var state := RunState.from_dict(result.final_state)
+	state.endless = true
+	state.is_puzzle = false
+	state.floor_number = max_floors + 1
+	state.floors_cleared = result.floors_cleared
+	_run_state = state
+	ascension_level = state.ascension_level
+	_last_result = null
+	_reward_chosen = false
+	floor_score = 0
+	turns_used = 0
+	turn_limit_value = 0
+	target_score = 0
+	_phase = RunPhase.IDLE
+	run_started.emit(_run_state)
+	hp_changed.emit(_run_state.hp, _run_state.max_hp)
+	return _advance_floor_internal(1, -1)
 
 
 func end_run(victory: bool) -> RunResult:

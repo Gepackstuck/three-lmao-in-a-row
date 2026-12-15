@@ -6,6 +6,7 @@ signal continue_requested
 signal daily_requested
 signal leaderboard_requested
 signal progress_requested
+signal puzzle_requested
 signal workshop_requested
 signal tutorial_requested
 signal settings_requested
@@ -138,6 +139,9 @@ func _ready() -> void:
 	var workshop_button := _make_secondary("МАСТЕРСКАЯ", 16)
 	workshop_button.pressed.connect(func() -> void: workshop_requested.emit())
 	secondary_row.add_child(workshop_button)
+	var puzzle_button := _make_secondary("ГОЛОВОЛОМКИ", 15)
+	puzzle_button.pressed.connect(func() -> void: puzzle_requested.emit())
+	secondary_row.add_child(puzzle_button)
 	var settings_button := _make_secondary("НАСТРОЙКИ", 14)
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	secondary_row.add_child(settings_button)

@@ -4,6 +4,7 @@ extends CanvasLayer
 signal restart_requested
 signal workshop_requested
 signal daily_requested
+signal continue_endless_requested
 signal menu_requested
 
 var _title_label: Label
@@ -14,6 +15,7 @@ var _relic_header_label: Label
 var _relic_flow: HFlowContainer
 var _summary_scroll: ScrollContainer
 var _workshop_button: Button
+var _continue_endless_button: Button
 
 
 func _ready() -> void:
@@ -63,6 +65,13 @@ func _ready() -> void:
 	_relic_flow.add_theme_constant_override("h_separation", 6)
 	_relic_flow.add_theme_constant_override("v_separation", 6)
 	summary_box.add_child(_relic_flow)
+	_continue_endless_button = Button.new()
+	_continue_endless_button.text = "ПРОДОЛЖИТЬ В БЕСКОНЕЧНОМ"
+	_continue_endless_button.custom_minimum_size = Vector2(0.0, 48.0)
+	_continue_endless_button.visible = false
+	UiStyle.style_button(_continue_endless_button, 20, UiStyle.COLOR_GREEN)
+	_continue_endless_button.pressed.connect(func() -> void: continue_endless_requested.emit())
+	box.add_child(_continue_endless_button)
 	var secondary_row := HBoxContainer.new()
 	secondary_row.add_theme_constant_override("separation", 10)
 	box.add_child(secondary_row)
@@ -95,7 +104,10 @@ func _ready() -> void:
 func show_result(result: RunResult) -> void:
 	if result == null:
 		return
-	_title_label.text = "ПОБЕДА!" if result.victory else "ЦЕЛЬ НЕ НАБРАНА"
+	if result.is_puzzle:
+		_title_label.text = "ГОЛОВОЛОМКА ПРОЙДЕНА!" if result.victory else "ГОЛОВОЛОМКА НЕ ПРОЙДЕНА"
+	else:
+		_title_label.text = "ПОБЕДА!" if result.victory else "ЦЕЛЬ НЕ НАБРАНА"
 	_title_label.add_theme_color_override(
 		"font_color",
 		UiStyle.COLOR_GREEN if result.victory else UiStyle.COLOR_PINK
@@ -107,6 +119,14 @@ func show_result(result: RunResult) -> void:
 		lines.append("СТАВКА: A%d" % result.ascension_level)
 	if result.is_daily:
 		lines.append("РЕЖИМ: ДЕЙЛИ-ЗАБЕГ %s" % result.daily_date)
+		if not result.daily_modifier_id == &"":
+			var daily_mod := GameModes.daily_modifier_by_id(result.daily_modifier_id)
+			lines.append("МОДИФИКАТОР ДНЯ: %s" % str(daily_mod.get("title", result.daily_modifier_id)))
+	if result.is_weekly:
+		lines.append("РЕЖИМ: НЕДЕЛЬНОЕ ИСПЫТАНИЕ %s" % result.weekly_key)
+	if result.is_puzzle:
+		var puzzle := PuzzleCatalog.puzzle_by_id(result.puzzle_id)
+		lines.append("РЕЖИМ: ГОЛОВОЛОМКА %s" % str(puzzle.get("title", result.puzzle_id)))
 	if result.is_new_best_score:
 		lines.append("НОВЫЙ ЛИЧНЫЙ РЕКОРД!")
 	if result.leaderboard_rank > 0:
@@ -119,6 +139,7 @@ func show_result(result: RunResult) -> void:
 	lines.append("СИД: %d" % result.run_seed)
 	_body_label.text = "\n".join(lines)
 	_rebuild_collection_summary(result)
+	_continue_endless_button.visible = result.victory and not result.is_puzzle
 	visible = true
 	_summary_scroll.scroll_vertical = 0
 

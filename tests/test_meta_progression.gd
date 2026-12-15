@@ -433,3 +433,52 @@ func test_legacy_save_backfills_collection_from_leaderboard() -> void:
 	assert_true(meta.unlocked_cards.has(&"red_frenzy"))
 	meta.free()
 	_cleanup()
+
+
+func test_mode_stats_daily_modifier_weekly_and_puzzle() -> void:
+	_cleanup()
+	var meta = _make_meta()
+	meta.load_meta()
+	var daily_state := RunState.new()
+	daily_state.is_daily = true
+	daily_state.daily_date = "2026-12-15"
+	daily_state.daily_modifier_id = &"gold_rush"
+	daily_state.run_score = 1500
+	daily_state.floors_cleared = 3
+	meta.apply_run_result(RunResult.new(daily_state, true))
+	var mod_stats: Dictionary = meta.get_daily_modifier_stats(&"gold_rush")
+	assert_equal(int(mod_stats.get("runs", 0)), 1)
+	assert_equal(int(mod_stats.get("wins", 0)), 1)
+	assert_equal(int(mod_stats.get("best_score", 0)), 1500)
+	var weekly_state := RunState.new()
+	weekly_state.is_weekly = true
+	weekly_state.weekly_key = "W100"
+	weekly_state.run_score = 800
+	weekly_state.floors_cleared = 2
+	meta.apply_run_result(RunResult.new(weekly_state, true))
+	var weekly_stats: Dictionary = meta.get_weekly_stats()
+	assert_equal(int(weekly_stats.get("runs", 0)), 1)
+	assert_equal(int(weekly_stats.get("wins", 0)), 1)
+	assert_equal(int(weekly_stats.get("best_score", 0)), 800)
+	assert_equal(str(weekly_stats.get("last_week", "")), "W100")
+	var puzzle_state := RunState.new()
+	puzzle_state.is_puzzle = true
+	puzzle_state.puzzle_id = &"first_steps"
+	puzzle_state.run_score = 350
+	meta.apply_run_result(RunResult.new(puzzle_state, true))
+	var puzzle_stats: Dictionary = meta.get_puzzle_stats()
+	assert_equal(int(puzzle_stats.get("runs", 0)), 1)
+	assert_equal(int(puzzle_stats.get("best_score", 0)), 350)
+	var completed: Dictionary = puzzle_stats.get("completed", {})
+	assert_true(completed.has("first_steps"))
+	assert_true(meta.leaderboard.back().get("puzzle", false))
+	assert_equal(str(meta.leaderboard.back().get("puzzle_id", "")), "first_steps")
+	meta.save_meta()
+	var loaded = _make_meta()
+	loaded.load_meta()
+	assert_equal(int(loaded.get_daily_modifier_stats(&"gold_rush").get("wins", 0)), 1)
+	assert_equal(int(loaded.get_weekly_stats().get("runs", 0)), 1)
+	assert_true(loaded.get_puzzle_stats().get("completed", {}).has("first_steps"))
+	meta.free()
+	loaded.free()
+	_cleanup()

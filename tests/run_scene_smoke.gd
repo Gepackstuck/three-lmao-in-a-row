@@ -51,6 +51,17 @@ func _run() -> void:
 	_check(not main_menu.visible, "new run setup hides the main menu")
 	_check(new_run_screen._decks.size() >= 3, "new run setup offers starter decks")
 	_check(new_run_screen._stakes.size() >= 3, "new run setup offers stakes")
+	_check(
+		new_run_screen._mode_info_label.text.contains("ДЕЙЛИ")
+			and new_run_screen._mode_info_label.text.contains("НЕДЕЛЯ"),
+		"new run setup shows daily and weekly modifiers"
+	)
+	var random_button_found := false
+	for child in new_run_screen._panel.find_children("*", "Button", true, false):
+		var candidate_button: Button = child
+		if candidate_button.text == "СЛУЧАЙНО":
+			random_button_found = true
+	_check(random_button_found, "new run setup offers random draft button")
 	var first_deck_title: String = new_run_screen._deck_title_label.text
 	new_run_screen._cycle_deck(1)
 	_check(new_run_screen._deck_title_label.text != first_deck_title, "new run setup cycles starter decks")
@@ -469,6 +480,37 @@ func _run() -> void:
 	_check(run_manager.get_run_state().floor_number == reload_floor, "reloaded run restores floor number")
 	_check(run_manager.get_turns_used() == reload_turns, "reloaded run restores turn counter")
 	_check(not main.is_resolving_animation(), "reloaded run is interactive")
+	main._open_main_menu()
+	await process_frame
+	await process_frame
+	_check(main_menu.visible, "active run can open menu for puzzle entry")
+	main_menu.puzzle_requested.emit()
+	await process_frame
+	var puzzle_screen: PuzzleScreen = main.get_node("PuzzleScreen")
+	_check(puzzle_screen.visible, "puzzle screen opens from main menu")
+	_check(puzzle_screen._list_box.get_child_count() == PuzzleCatalog.all_puzzles().size(), "puzzle screen lists puzzles")
+	puzzle_screen.closed.emit()
+	await process_frame
+	_check(not puzzle_screen.visible and main_menu.visible, "puzzle screen closes back to menu")
+	main_menu.puzzle_requested.emit()
+	await process_frame
+	puzzle_screen.puzzle_chosen.emit(&"first_steps")
+	await process_frame
+	await process_frame
+	_check(run_manager.get_run_state() != null and run_manager.get_run_state().is_puzzle, "puzzle starts a puzzle run")
+	_check(main.get_grid().width == PuzzleCatalog.PUZZLE_SIZE.x, "puzzle loads fixed board size")
+	run_manager.add_score(run_manager.get_target_score())
+	run_manager.finish_turn()
+	await process_frame
+	await process_frame
+	await process_frame
+	_check(death_screen.visible, "puzzle win opens result screen")
+	_check(death_screen._title_label.text.contains("ГОЛОВОЛОМКА"), "puzzle result shows puzzle title")
+	_check(not death_screen._continue_endless_button.visible, "puzzle result hides endless continue")
+	death_screen.menu_requested.emit()
+	await process_frame
+	await process_frame
+	_check(main_menu.visible, "puzzle result returns to main menu")
 
 	main.queue_free()
 	await process_frame

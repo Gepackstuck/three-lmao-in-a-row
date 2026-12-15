@@ -188,7 +188,13 @@ func _build_row(rank: int, entry: Dictionary) -> PanelContainer:
 	row.add_child(floor_label)
 	var mode_text := "ЗАБЕГ"
 	var mode_color := UiStyle.COLOR_MUTED
-	if bool(entry.get("daily", false)):
+	if bool(entry.get("puzzle", false)):
+		mode_text = "ГОЛОВОЛОМКА"
+		mode_color = UiStyle.COLOR_CYAN
+	elif bool(entry.get("weekly", false)):
+		mode_text = "НЕДЕЛЯ"
+		mode_color = UiStyle.COLOR_YELLOW
+	elif bool(entry.get("daily", false)):
 		mode_text = "ДЕЙЛИ"
 		mode_color = UiStyle.COLOR_PINK
 		if str(entry.get("daily_date", "")) == _today_key:

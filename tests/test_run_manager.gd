@@ -823,3 +823,125 @@ func test_new_starter_deck_passives() -> void:
 	assert_equal(collector_again.get_run_state().deck, collector_state.deck)
 	collector_again.free()
 	collector.free()
+
+
+func test_daily_weekly_modifiers_and_puzzle_mode() -> void:
+	var daily_a := GameModes.daily_modifier_for_date("2026-12-15")
+	var daily_b := GameModes.daily_modifier_for_date("2026-12-15")
+	assert_equal(daily_a, daily_b)
+	assert_false(str(daily_a.get("id", "")).is_empty())
+	assert_false(str(daily_a.get("description", "")).is_empty())
+	assert_equal(
+		GameModes.daily_modifier_by_id(daily_a.get("id", &"")).get("title", ""),
+		daily_a.get("title", "")
+	)
+	var week_a := GameModes.weekly_challenge("W100")
+	var week_b := GameModes.weekly_challenge("W100")
+	assert_equal(week_a, week_b)
+	assert_false(str(week_a.get("title", "")).is_empty())
+	assert_false(str(week_a.get("description", "")).is_empty())
+	assert_equal(GameModes.weekly_key_for_date("2026-12-15"), GameModes.weekly_key_for_date("2026-12-15"))
+	var daily_manager = _new_manager()
+	var daily_loadout := {
+		"deck_id": &"base",
+		"is_daily": true,
+		"daily_date": "2026-12-15",
+		"daily_modifier": {
+			"id": &"test_gold",
+			"title": "ТЕСТ",
+			"description": "ТЕСТ",
+			"effect": &"start_gold",
+			"value": 50,
+		},
+	}
+	daily_manager.start_run(42, daily_loadout)
+	var daily_state: RunState = daily_manager.get_run_state()
+	assert_true(daily_state.is_daily)
+	assert_equal(daily_state.daily_modifier_id, &"test_gold")
+	assert_equal(daily_state.daily_modifier_title, "ТЕСТ")
+	assert_equal(daily_state.gold, 50)
+	daily_manager.free()
+	var weekly_manager = _new_manager()
+	weekly_manager.start_run(43, {
+		"deck_id": &"base",
+		"is_weekly": true,
+		"weekly_key": "W100",
+		"weekly_title": "ТЕСТ НЕДЕЛИ",
+		"weekly_rule_text": "ЦЕЛЬ +20%, -1 ХОД, +40 ЗОЛОТА",
+		"bonus_target_percent": 20,
+		"bonus_turn_modifier": -1,
+		"bonus_gold": 40,
+	})
+	var weekly_state: RunState = weekly_manager.get_run_state()
+	assert_true(weekly_state.is_weekly)
+	assert_equal(weekly_state.weekly_key, "W100")
+	assert_equal(weekly_state.gold, 40)
+	assert_equal(weekly_manager.get_target_score(), 160)
+	assert_equal(weekly_manager.get_turn_limit(), 3)
+	weekly_manager.free()
+	var puzzle_manager = _new_manager()
+	var puzzle_state: RunState = puzzle_manager.start_puzzle(&"first_steps")
+	assert_true(puzzle_state.is_puzzle)
+	assert_equal(puzzle_state.puzzle_id, &"first_steps")
+	assert_equal(puzzle_manager.get_phase(), RunPhase.FLOOR_ACTIVE)
+	var puzzle_floor: FloorData = puzzle_manager.get_current_floor()
+	assert_equal(puzzle_floor.board_size, PuzzleCatalog.PUZZLE_SIZE)
+	assert_equal(puzzle_floor.target_score, 220)
+	assert_equal(puzzle_floor.turn_limit, 4)
+	assert_equal(puzzle_floor.special_cells.size(), 2)
+	assert_true(puzzle_manager.complete_floor())
+	assert_equal(puzzle_manager.get_phase(), RunPhase.RUN_OVER)
+	var puzzle_result: RunResult = puzzle_manager.get_last_result()
+	assert_true(puzzle_result.victory)
+	assert_true(puzzle_result.is_puzzle)
+	assert_equal(puzzle_result.puzzle_id, &"first_steps")
+	assert_false(puzzle_manager.can_continue_endless())
+	puzzle_manager.free()
+
+
+func test_puzzle_catalog_boards_are_playable() -> void:
+	var puzzles := PuzzleCatalog.all_puzzles()
+	assert_true(puzzles.size() >= 3)
+	var ids: Array[StringName] = []
+	for puzzle in puzzles:
+		var puzzle_id: StringName = puzzle.get("id", &"")
+		assert_false(puzzle_id == &"")
+		assert_false(ids.has(puzzle_id))
+		ids.append(puzzle_id)
+		assert_false(str(puzzle.get("title", "")).is_empty())
+		var floor_data := PuzzleCatalog.build_floor(puzzle)
+		var grid := floor_data.create_grid()
+		assert_true(MatchThreeLogic.find_matches(grid).is_empty())
+		assert_true(PuzzleStateValidator.has_valid_move(grid))
+		assert_false(PuzzleStateValidator.is_soft_locked(grid))
+		assert_true(floor_data.target_score > 0)
+		assert_true(floor_data.turn_limit > 0)
+	assert_true(PuzzleCatalog.puzzle_by_id(&"missing").is_empty())
+
+
+func test_continue_endless_after_victory_preserves_run() -> void:
+	var manager = _new_manager()
+	manager.start_run(999)
+	var safety := 0
+	while manager.get_phase() != RunPhase.RUN_OVER and safety < 30:
+		safety += 1
+		assert_true(manager.complete_floor())
+		if manager.get_phase() == RunPhase.RUN_OVER:
+			break
+		assert_true(manager.choose_reward(0) != null)
+		assert_true(manager.advance_floor() != null)
+	var result: RunResult = manager.get_last_result()
+	assert_true(result != null and result.victory)
+	assert_true(manager.can_continue_endless())
+	var deck_before: Array = result.final_state.get("deck", []).duplicate()
+	var next_floor: FloorData = manager.continue_endless_after_victory()
+	assert_true(next_floor != null)
+	assert_equal(next_floor.floor_number, 13)
+	var continued_state: RunState = manager.get_run_state()
+	assert_true(continued_state != null)
+	assert_true(continued_state.endless)
+	assert_equal(continued_state.floor_number, 13)
+	assert_equal(continued_state.deck.size(), deck_before.size())
+	assert_equal(manager.get_phase(), RunPhase.FLOOR_ACTIVE)
+	assert_false(manager.can_continue_endless())
+	manager.free()

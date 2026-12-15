@@ -37,6 +37,16 @@ var combo_bonus_multiplier: int = 1
 var turn_limit_modifier: int = 0
 var free_lever_interval: int = 0
 var target_bonus_percent: int = 0
+var flat_turns_per_floor: int = 0
+var daily_modifier_id: StringName = &""
+var daily_modifier_title: String = ""
+var daily_modifier_description: String = ""
+var is_weekly: bool = false
+var weekly_key: String = ""
+var weekly_title: String = ""
+var weekly_rule_text: String = ""
+var is_puzzle: bool = false
+var puzzle_id: StringName = &""
 
 
 func combo_score_bonus(groups: int, colors: int) -> int:
@@ -210,6 +220,16 @@ func to_dict() -> Dictionary:
 		"turn_limit_modifier": turn_limit_modifier,
 		"free_lever_interval": free_lever_interval,
 		"target_bonus_percent": target_bonus_percent,
+		"flat_turns_per_floor": flat_turns_per_floor,
+		"daily_modifier_id": String(daily_modifier_id),
+		"daily_modifier_title": daily_modifier_title,
+		"daily_modifier_description": daily_modifier_description,
+		"is_weekly": is_weekly,
+		"weekly_key": weekly_key,
+		"weekly_title": weekly_title,
+		"weekly_rule_text": weekly_rule_text,
+		"is_puzzle": is_puzzle,
+		"puzzle_id": String(puzzle_id),
 	}
 
 
@@ -247,6 +267,16 @@ func restore_from_dict(data: Dictionary) -> void:
 	turn_limit_modifier = restored.turn_limit_modifier
 	free_lever_interval = restored.free_lever_interval
 	target_bonus_percent = restored.target_bonus_percent
+	flat_turns_per_floor = restored.flat_turns_per_floor
+	daily_modifier_id = restored.daily_modifier_id
+	daily_modifier_title = restored.daily_modifier_title
+	daily_modifier_description = restored.daily_modifier_description
+	is_weekly = restored.is_weekly
+	weekly_key = restored.weekly_key
+	weekly_title = restored.weekly_title
+	weekly_rule_text = restored.weekly_rule_text
+	is_puzzle = restored.is_puzzle
+	puzzle_id = restored.puzzle_id
 
 
 static func from_dict(data: Dictionary) -> RunState:
@@ -291,6 +321,18 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.turn_limit_modifier = clampi(int(data.get("turn_limit_modifier", 0)), -2, 2)
 	state.free_lever_interval = maxi(int(data.get("free_lever_interval", 0)), 0)
 	state.target_bonus_percent = clampi(int(data.get("target_bonus_percent", 0)), 0, 100)
+	state.flat_turns_per_floor = clampi(int(data.get("flat_turns_per_floor", 0)), 0, 4)
+	var daily_id_text := str(data.get("daily_modifier_id", ""))
+	state.daily_modifier_id = StringName(daily_id_text) if not daily_id_text.is_empty() else &""
+	state.daily_modifier_title = str(data.get("daily_modifier_title", ""))
+	state.daily_modifier_description = str(data.get("daily_modifier_description", ""))
+	state.is_weekly = bool(data.get("is_weekly", false))
+	state.weekly_key = str(data.get("weekly_key", ""))
+	state.weekly_title = str(data.get("weekly_title", ""))
+	state.weekly_rule_text = str(data.get("weekly_rule_text", ""))
+	state.is_puzzle = bool(data.get("is_puzzle", false))
+	var puzzle_id_text := str(data.get("puzzle_id", ""))
+	state.puzzle_id = StringName(puzzle_id_text) if not puzzle_id_text.is_empty() else &""
 	return state
 
 
