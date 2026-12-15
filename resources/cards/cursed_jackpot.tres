@@ -14,3 +14,4 @@ effect_value = 3
 chips_bonus = 0
 mult_bonus = 1
 icon = ""
+upgrade_id = &"blessed_jackpot"

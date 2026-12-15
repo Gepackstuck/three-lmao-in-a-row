@@ -78,6 +78,7 @@ var _spin_active := false
 var _spin_elapsed := 0.0
 var _spin_total_duration := 0.0
 var _spin_entries: Array[Dictionary] = []
+var _piece_animation_pending := false
 
 @onready var _pieces_root: Node3D = $Pieces
 
@@ -750,6 +751,10 @@ func animate_swap(first: Vector2i, second: Vector2i) -> void:
 	await tween.finished
 
 
+func is_piece_animation_pending() -> bool:
+	return _piece_animation_pending
+
+
 func animate_clear(cells: Array[Vector2i], speed: float = 1.0) -> void:
 	set_hover_cell(INVALID_CELL)
 	var doomed: Array[PieceVisual] = []
@@ -765,12 +770,15 @@ func animate_clear(cells: Array[Vector2i], speed: float = 1.0) -> void:
 	var safe_speed := maxf(speed, 0.2)
 	for piece in doomed:
 		last_tween = piece.play_clear(1.0 / safe_speed)
+	_piece_animation_pending = true
 	if last_tween != null:
 		await last_tween.finished
+	await get_tree().process_frame
 	for piece in doomed:
 		if piece.get_parent() == _pieces_root:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
+	_piece_animation_pending = false
 
 
 func animate_gravity(moves: Array[GravityController.Move], speed: float = 1.0) -> void:
@@ -785,6 +793,7 @@ func animate_gravity(moves: Array[GravityController.Move], speed: float = 1.0) -
 		pending_pieces.append(piece)
 	if pending_moves.is_empty():
 		return
+	_piece_animation_pending = true
 	for move in pending_moves:
 		_piece_nodes.erase(move.from)
 	var last_tween: Tween = null
@@ -800,11 +809,14 @@ func animate_gravity(moves: Array[GravityController.Move], speed: float = 1.0) -
 		last_tween = piece.fall_to(cell_to_world(move.to, _grid_size), duration, tilt)
 	if last_tween != null:
 		await last_tween.finished
+	await get_tree().process_frame
+	_piece_animation_pending = false
 
 
 func animate_spawn(cells: Array[Vector2i], grid: GridManager, speed: float = 1.0) -> void:
 	var last_tween: Tween = null
 	var duration := maxf(SPAWN_DURATION / maxf(speed, 0.2), 0.07)
+	var created_any := false
 	for cell in cells:
 		if not grid.is_valid_position(cell):
 			continue
@@ -821,8 +833,12 @@ func animate_spawn(cells: Array[Vector2i], grid: GridManager, speed: float = 1.0
 		var piece := _create_piece(piece_type, cell, target)
 		_piece_nodes[cell] = piece
 		last_tween = piece.drop_to(target, SPAWN_HEIGHT, duration)
-	if last_tween != null:
+		created_any = true
+	if created_any and last_tween != null:
+		_piece_animation_pending = true
 		await last_tween.finished
+		await get_tree().process_frame
+		_piece_animation_pending = false
 
 
 func set_selected_cell(cell: Vector2i, selected: bool) -> void:

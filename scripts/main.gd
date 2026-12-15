@@ -2407,7 +2407,7 @@ func _finish_turn_effects(before_snapshot: Dictionary) -> void:
 	_run_manager.finish_turn()
 	_run_state = _run_manager.get_run_state()
 	if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
-		_apply_boss_turn_effect()
+		await _apply_boss_turn_effect()
 		if _run_manager.get_turns_used() >= _run_manager.get_turn_limit():
 			_handle_floor_failure()
 		if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
@@ -2434,10 +2434,21 @@ func _apply_boss_turn_effect() -> void:
 			)
 			_gravity.force_direction(next_dir)
 			_sync_state_from_gravity()
-			_board_visual.set_table_yaw(BoardVisual.table_yaw_for_gravity(next_dir))
-			_board_visual.refresh_status_markers()
+			_refresh_gravity_hud()
+			_sfx.play(&"lever")
+			_fx.show_banner("КОРОЛЬ БАЛАГАНА МЕНЯЕТ СТОЛ!", Color(0.72, 0.66, 1.0, 1.0), 34.0, 1.15, 44.0)
 			_hud.show_message("КОРОЛЬ БАЛАГАНА ПОВЕРНУЛ ГРАВИТАЦИЮ!")
-			_fx.show_banner("ГРАВИТАЦИЯ ПОВЕРНУЛАСЬ!", Color(0.72, 0.66, 1.0, 1.0))
+			_fx.spawn_ring(Vector3(0.0, 0.6, 0.0), Color(0.72, 0.66, 1.0, 1.0), 2.4, 0.5)
+			_fx.spawn_burst(Vector3(0.0, 0.7, 0.0), Color(1.0, 0.8, 0.45, 1.0), 1.2)
+			_screen_fx.pulse_flash(Color(0.72, 0.66, 1.0, 1.0), 0.2, 0.28)
+			_screen_fx.pulse_warp(0.8, 0.55)
+			_camera_rig.shake(0.22, 0.32)
+			var gravity_tween: Tween = _board_visual.animate_to_gravity(next_dir, 1.1)
+			if gravity_tween != null:
+				await gravity_tween.finished
+			_camera_rig.play_gravity_tilt(next_dir)
+			_board_visual.refresh_status_markers()
+			await get_tree().create_timer(0.12).timeout
 		_:
 			pass
 
@@ -2632,6 +2643,7 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 		await _board_visual.animate_gravity(moves, cascade_speed)
 		var refill_cells := _logic.refill(_grid)
 		await _board_visual.animate_spawn(refill_cells, _grid, cascade_speed)
+		await _wait_scoring_delay(0.06, cascade_speed)
 		if cascade_depth >= 2:
 			_apply_cascade_bonuses(cascade_depth)
 	if cascade_depth >= MAX_CASCADE_STEPS:
@@ -3669,6 +3681,7 @@ func _build_cleanup_entries() -> Array[Dictionary]:
 			continue
 		var count := int(counts[card_id])
 		var upgraded_id := RewardTable.upgraded_card_id(card_id)
+		var mergeable := count >= 2 and upgraded_id != &""
 		entries.append({
 			"card_id": card_id,
 			"name": card.display_name,
@@ -3677,7 +3690,8 @@ func _build_cleanup_entries() -> Array[Dictionary]:
 			"remove_price": remove_price,
 			"can_remove": _run_state.deck.size() > 1 and _run_state.gold >= remove_price,
 			"merge_price": merge_price,
-			"can_merge": count >= 2 and upgraded_id != &"" and _run_state.gold >= merge_price,
+			"mergeable": mergeable,
+			"can_merge": mergeable and _run_state.gold >= merge_price,
 		})
 	return entries
 

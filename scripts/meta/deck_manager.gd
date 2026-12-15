@@ -3,6 +3,7 @@ extends RefCounted
 
 const FREEZE_TURNS := 2
 const MAX_RAINBOW_CELLS := 4
+const MAX_CARD_FROZEN_CELLS := 12
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -581,17 +582,21 @@ func _freeze_random(count: int, affected_cells: Array[Vector2i]) -> Array[Vector
 	var frozen_cells: Array[Vector2i] = []
 	if _grid == null or count <= 0:
 		return frozen_cells
+	var already_frozen := _grid.get_frosted_cells().size()
+	var remaining_capacity := maxi(MAX_CARD_FROZEN_CELLS - already_frozen, 0)
+	if remaining_capacity <= 0:
+		return frozen_cells
 	var candidates: Array[Vector2i] = []
 	for y in _grid.height:
 		for x in _grid.width:
 			var cell := Vector2i(x, y)
 			var piece_type := _grid.get_piece(cell)
-			if piece_type == GridManager.EMPTY or _grid.is_immovable(cell):
+			if piece_type == GridManager.EMPTY or _grid.is_immovable(cell) or _grid.is_frozen(cell):
 				continue
 			if _mutation_manager != null and _mutation_manager.is_freeze_protected(piece_type):
 				continue
 			candidates.append(cell)
-	var freeze_count := mini(count, candidates.size())
+	var freeze_count := mini(mini(count, candidates.size()), remaining_capacity)
 	for freeze_index in freeze_count:
 		var pick := _event_rng.pick_index(candidates.size())
 		var cell := candidates[pick]

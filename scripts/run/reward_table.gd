@@ -471,23 +471,34 @@ func _relic_templates(run_state: RunState) -> Array[OfferTemplate]:
 func _build_card_upgrade_template(run_state: RunState) -> OfferTemplate:
 	if run_state == null:
 		return null
+	var counts: Dictionary = {}
 	for card_id in run_state.deck:
-		var upgraded_id := upgraded_card_id(card_id)
-		if upgraded_id == &"":
-			continue
-		var from_card := CardCatalog.get_card(card_id)
-		var to_card := CardCatalog.get_card(upgraded_id)
-		if from_card == null or to_card == null:
-			continue
-		return OfferTemplate.new(
-			RewardOffer.Type.UPGRADE,
-			RewardOffer.UPGRADE_CARD_ID,
-			"Улучшение карты",
-			"%s В %s" % [from_card.display_name, to_card.display_name],
-			0,
-			RewardOffer.Rarity.UNCOMMON,
-			1,
-			{"from": card_id, "to": upgraded_id},
-			from_card.color
-		)
-	return null
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+	var chosen_id: StringName = &""
+	for card_id in run_state.deck:
+		if int(counts.get(card_id, 0)) >= 2 and upgraded_card_id(card_id) != &"":
+			chosen_id = card_id
+			break
+	if chosen_id == &"":
+		for card_id in run_state.deck:
+			if upgraded_card_id(card_id) != &"":
+				chosen_id = card_id
+				break
+	if chosen_id == &"":
+		return null
+	var chosen_upgrade := upgraded_card_id(chosen_id)
+	var from_card := CardCatalog.get_card(chosen_id)
+	var to_card := CardCatalog.get_card(chosen_upgrade)
+	if from_card == null or to_card == null:
+		return null
+	return OfferTemplate.new(
+		RewardOffer.Type.UPGRADE,
+		RewardOffer.UPGRADE_CARD_ID,
+		"Улучшение карты",
+		"%s В %s" % [from_card.display_name, to_card.display_name],
+		0,
+		RewardOffer.Rarity.UNCOMMON,
+		1,
+		{"from": chosen_id, "to": chosen_upgrade},
+		from_card.color
+	)

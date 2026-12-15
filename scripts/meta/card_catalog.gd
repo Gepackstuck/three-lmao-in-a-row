@@ -56,6 +56,8 @@ const CARD_PATHS: Array[String] = [
 	"res://resources/cards/thermal_reactor.tres",
 	"res://resources/cards/ice_bank.tres",
 	"res://resources/cards/condenser.tres",
+	"res://resources/cards/red_overload.tres",
+	"res://resources/cards/blessed_jackpot.tres",
 ]
 
 static var _cards_by_id: Dictionary = {}

@@ -40,7 +40,9 @@ func _find_log(logs: Array[Dictionary], event_name: String) -> Dictionary:
 
 func test_card_catalog_and_match_lookup() -> void:
 	var cards := CardCatalog.all_cards()
-	assert_equal(cards.size(), 54)
+	assert_equal(cards.size(), 56)
+	assert_equal(CardCatalog.get_card(&"red_laser").upgrade_id, &"red_overload")
+	assert_equal(CardCatalog.get_card(&"cursed_jackpot").upgrade_id, &"blessed_jackpot")
 	var ids: Array[StringName] = []
 	for card in cards:
 		assert_false(card.id == &"")
@@ -256,6 +258,34 @@ func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_half() -> voi
 	var score_log := _find_log(logs, "score_calculated")
 	assert_true(bool(score_log["banned"]))
 	assert_equal(score_log["score"], 25)
+
+
+func test_freeze_cards_respect_board_freeze_cap_and_skip_existing_ice() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	for y in grid.height:
+		for x in grid.width:
+			grid.set_piece(Vector2i(x, y), GridManager.PieceType.RED)
+	for index in 12:
+		grid.freeze_cell(Vector2i(index % grid.width, index / grid.width), 2)
+	var state := RunState.new()
+	state.deck = [&"cursed_jackpot", &"fragile_genius"]
+	var scores: Array[int] = []
+	var manager := _manager(grid, state, scores)
+	var red_group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	manager.resolve_match_group(red_group)
+	assert_equal(grid.get_frosted_cells().size(), 12, "Freeze cards cannot exceed the board cap")
+	assert_equal(CardCatalog.get_card(&"blessed_jackpot").effect_value, 1)
+	var fresh_grid := GridManager.new(Vector2i(4, 4))
+	for y in fresh_grid.height:
+		for x in fresh_grid.width:
+			fresh_grid.set_piece(Vector2i(x, y), GridManager.PieceType.PURPLE)
+	fresh_grid.freeze_cell(Vector2i(0, 0), 2)
+	var fresh_state := RunState.new()
+	fresh_state.deck = [&"fragile_genius"]
+	var fresh_manager := _manager(fresh_grid, fresh_state, scores)
+	var purple_group := _line_group(GridManager.PieceType.PURPLE, MatchThreeLogic.Tier.BASE)
+	fresh_manager.resolve_match_group(purple_group)
+	assert_equal(fresh_grid.get_frosted_cells().size(), 3, "A freeze card skips already frozen cells and freezes new ones")
 
 
 func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:

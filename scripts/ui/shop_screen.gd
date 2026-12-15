@@ -263,13 +263,14 @@ func _build_deck_card(entry: Dictionary) -> CardView:
 		"callback": Callable(self, "_on_sell_pressed").bind(index),
 	})
 	var merge_entry := _cleanup_entry_for(card_id)
-	if not merge_entry.is_empty() and bool(merge_entry.get("can_merge", false)):
+	if not merge_entry.is_empty() and bool(merge_entry.get("mergeable", false)):
 		actions.append({
 			"text": "СЛИТЬ %d" % int(merge_entry.get("merge_price", 0)),
 			"accent": UiStyle.COLOR_CYAN,
 			"font_size": 10,
 			"padding_x": 5.0,
 			"padding_y": 4.0,
+			"disabled": not bool(merge_entry.get("can_merge", false)),
 			"callback": Callable(self, "_on_merge_pressed").bind(card_id),
 		})
 	var view := CardView.new()

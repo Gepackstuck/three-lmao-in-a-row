@@ -14,4 +14,4 @@ effect_value = 0
 chips_bonus = 0
 mult_bonus = 2
 icon = ""
-upgrade_id = &""
+upgrade_id = &"red_overload"

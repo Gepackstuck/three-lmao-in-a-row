@@ -64,6 +64,18 @@ func _run() -> void:
 	check(state.floor_number == 12, "leaving pre-boss shop starts floor 12")
 	check(manager.get_current_floor().floor_type == FloorData.FloorType.BOSS, "floor 12 is the final boss")
 	check(not shop.visible, "pre-boss shop closes after continuing")
+	main._floor_boss_mechanic = BossCatalog.MECHANIC_GRAVITY_SHIFT
+	main._floor_boss_param = 2
+	manager.turns_used = 2
+	var dir_before: int = main._gravity.current_dir
+	var expected_dir := (dir_before + 1) % 4
+	var expected_yaw := BoardVisual.table_yaw_for_gravity(expected_dir)
+	var started := Time.get_ticks_msec()
+	await main._apply_boss_turn_effect()
+	var elapsed := Time.get_ticks_msec() - started
+	check(main._gravity.current_dir != dir_before, "Carnival King changes gravity direction")
+	check(is_equal_approx(main._board_visual.rotation.y, expected_yaw), "Carnival King finishes rotating the table to the new gravity")
+	check(elapsed >= 900, "Carnival King gravity shift is animated for at least a second")
 	main.queue_free()
 	await process_frame
 	if FileAccess.file_exists(meta.save_path):

@@ -55,8 +55,11 @@ func _run() -> void:
 		expected_sizes.append(remaining)
 	check(colors.size() >= 3, "fixture contains at least three simultaneous colours")
 	var observed: Array[int] = []
+	var scored_during_animation := false
 	var manager = root.get_node("RunManager")
 	manager.score_changed.connect(func(_score: int, _target: int) -> void:
+		if main._board_visual.is_piece_animation_pending():
+			scored_during_animation = true
 		var live := main._board_visual._piece_nodes.size()
 		if live < grid.width * grid.height and (observed.is_empty() or observed.back() != live):
 			observed.append(live)
@@ -65,6 +68,8 @@ func _run() -> void:
 	main._set_resolving(true)
 	await main._resolve_board_cascades()
 	check(observed.slice(0, expected_sizes.size()) == expected_sizes, "each colour clears and scores before the next colour: %s vs %s" % [observed, expected_sizes])
+	check(not scored_during_animation, "next cascade wave scores only after falling pieces have settled")
+	check(not main._board_visual.is_piece_animation_pending(), "piece animations are idle after cascade resolves")
 	check(MatchThreeLogic.find_matches(grid).is_empty(), "cascade settles")
 	check(main._board_visual._piece_nodes.size() == grid.width * grid.height, "visuals refill after all colour waves")
 	main._record_turn_score()

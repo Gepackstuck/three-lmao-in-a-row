@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"blessed_jackpot"
+display_name = "Королевский джекпот"
+description = "Группа 3+ красных: +2 к множителю и замораживает 1 случайную клетку на 2 хода."
+color = 0
+tier = 0
+offer_rarity = 2
+effect_type = &"freeze_random"
+effect_value = 1
+chips_bonus = 0
+mult_bonus = 2
+icon = ""
+upgrade_id = &""

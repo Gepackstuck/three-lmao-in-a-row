@@ -127,6 +127,23 @@ func test_upgrade_card_offer_targets_card_in_deck() -> void:
 	assert_true(found_upgrade, "Upgrade-card offer should appear when deck has an upgradeable card.")
 
 
+func test_duplicate_cards_get_upgrade_offers_and_merge_paths() -> void:
+	var table := RewardTable.new()
+	var state := RunState.new()
+	state.deck = [&"red_laser", &"red_laser", &"blue_ice", &"cursed_jackpot", &"cursed_jackpot"]
+	var found_upgrade := false
+	for seed_value in range(0, 120):
+		for offer in table.generate_options(_make_rng(seed_value), 3, FloorData.FloorType.NORMAL, state):
+			if offer.type != RewardOffer.Type.UPGRADE:
+				continue
+			found_upgrade = true
+			assert_true(offer.payload.get("from", &"") == &"red_laser" or offer.payload.get("from", &"") == &"cursed_jackpot")
+			assert_false(offer.payload.get("to", &"") == &"")
+	assert_true(found_upgrade, "Duplicate advanced cards should appear in upgrade offers")
+	assert_equal(RewardTable.upgraded_card_id(&"red_laser"), &"red_overload")
+	assert_equal(RewardTable.upgraded_card_id(&"cursed_jackpot"), &"blessed_jackpot")
+
+
 func test_full_deck_disables_new_cards_in_rewards_and_shop() -> void:
 	var table := RewardTable.new()
 	var state := RunState.new()
