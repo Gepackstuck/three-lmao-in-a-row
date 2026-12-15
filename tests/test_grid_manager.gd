@@ -182,3 +182,38 @@ func test_clearing_piece_removes_status_and_state_capture_roundtrip() -> void:
 		"BRG",
 	]))
 	assert_false(grid.restore_state({"rows": [PackedInt32Array([0])]}))
+
+
+func test_special_cells_save_copy_and_clear() -> void:
+	var grid := GridManager.new(Vector2i(4, 4))
+	var rows: Array[PackedInt32Array] = []
+	for y in 4:
+		var row := PackedInt32Array()
+		for x in 4:
+			row.append((x + y) % 6)
+		rows.append(row)
+	assert_true(grid.from_rows(rows))
+	assert_true(grid.set_special_cell(Vector2i(1, 1), &"gold"))
+	assert_true(grid.set_special_cell(Vector2i(2, 1), &"bomb"))
+	assert_true(grid.set_special_cell(Vector2i(1, 2), &"rainbow"))
+	assert_true(grid.set_special_cell(Vector2i(2, 2), &"glass"))
+	assert_false(grid.set_special_cell(Vector2i(0, 0), &"unknown"))
+	assert_true(grid.is_gold_cell(Vector2i(1, 1)))
+	assert_true(grid.is_bomb_cell(Vector2i(2, 1)))
+	assert_true(grid.is_rainbow_cell(Vector2i(1, 2)))
+	assert_true(grid.is_glass_cell(Vector2i(2, 2)))
+	assert_equal(grid.get_cell_score_multiplier(Vector2i(1, 2)), 2)
+	assert_equal(grid.get_cell_score_multiplier(Vector2i(0, 0)), 1)
+	var clone := grid.copy()
+	assert_true(clone.is_gold_cell(Vector2i(1, 1)))
+	assert_true(clone.is_glass_cell(Vector2i(2, 2)))
+	var state := grid.capture_state()
+	var restored := GridManager.new(Vector2i(4, 4))
+	assert_true(restored.restore_state(state))
+	assert_true(restored.is_bomb_cell(Vector2i(2, 1)))
+	assert_true(restored.is_rainbow_cell(Vector2i(1, 2)))
+	restored.set_piece(Vector2i(1, 1), GridManager.EMPTY)
+	assert_false(restored.has_special_cell(Vector2i(1, 1)))
+	assert_true(restored.set_piece(Vector2i(1, 1), GridManager.PieceType.RED))
+	assert_true(restored.set_special_cell(Vector2i(1, 1), &"gold"))
+	assert_true(restored.is_gold_cell(Vector2i(1, 1)))

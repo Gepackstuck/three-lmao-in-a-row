@@ -94,6 +94,7 @@ func generate(
 		if data.boss_mechanic == BossCatalog.MECHANIC_FREEZE_ROW:
 			data.boss_param = clampi(data.boss_param, 0, maxi(data.board_size.y - 1, 0))
 	data.layout = _generate_layout(rng, data.board_size)
+	data.special_cells = _generate_special_cells(seed_value, floor_number, data.board_size)
 	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
 	var base_target := base_target_for_floor(floor_number)
 	var target_multiplier := 1.0
@@ -395,6 +396,48 @@ func _direction_from_value(value: int) -> GravityController.Direction:
 		3:
 			return GravityController.Direction.LEFT
 	return GravityController.Direction.DOWN
+
+
+func _generate_special_cells(
+	seed_value: int,
+	floor_number: int,
+	size: Vector2i
+) -> Array[Dictionary]:
+	var cell_rng := RandomNumberGenerator.new()
+	cell_rng.seed = hash([seed_value, floor_number, "special_cells"])
+	var counts: Array[Dictionary] = []
+	counts.append({"kind": &"gold", "count": clampi(1 + floor_number / 4, 1, 3)})
+	counts.append({
+		"kind": &"bomb",
+		"count": 1 if floor_number >= 3 and cell_rng.randf() < 0.5 else 0,
+	})
+	counts.append({
+		"kind": &"rainbow",
+		"count": 1 if floor_number >= 4 and cell_rng.randf() < 0.4 else 0,
+	})
+	counts.append({
+		"kind": &"glass",
+		"count": 1 if floor_number >= 2 and cell_rng.randf() < 0.5 else 0,
+	})
+	var candidates: Array[Vector2i] = []
+	for y in size.y:
+		for x in size.x:
+			candidates.append(Vector2i(x, y))
+	var result: Array[Dictionary] = []
+	for entry in counts:
+		var remaining := int(entry.get("count", 0))
+		for index in remaining:
+			if candidates.is_empty():
+				break
+			var pick := cell_rng.randi_range(0, candidates.size() - 1)
+			var cell := candidates[pick]
+			candidates.remove_at(pick)
+			result.append({
+				"x": cell.x,
+				"y": cell.y,
+				"kind": str(entry.get("kind", "")),
+			})
+	return result
 
 
 func _generate_layout(rng: RandomNumberGenerator, size: Vector2i) -> Array[PackedInt32Array]:

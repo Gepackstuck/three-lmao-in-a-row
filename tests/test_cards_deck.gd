@@ -40,7 +40,7 @@ func _find_log(logs: Array[Dictionary], event_name: String) -> Dictionary:
 
 func test_card_catalog_and_match_lookup() -> void:
 	var cards := CardCatalog.all_cards()
-	assert_equal(cards.size(), 38)
+	assert_equal(cards.size(), 51)
 	var ids: Array[StringName] = []
 	for card in cards:
 		assert_false(card.id == &"")
@@ -264,3 +264,84 @@ func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
 	assert_true(bool(preview["blocked"]))
 	stone_manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
 	assert_equal(stone_scores.size(), 0)
+
+
+func test_special_cells_scoring_and_new_cards() -> void:
+	var grid := BoardFixture.from_layout(PackedStringArray([
+		"RGBY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var state := RunState.new()
+	state.deck = [&"yellow_spark"]
+	var scores: Array[int] = []
+	var manager := _manager(grid, state, scores)
+	var group := _group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0),
+	])
+	var base_preview := manager.preview_match_group(group)
+	grid.set_special_cell(Vector2i(0, 0), &"rainbow")
+	var preview_rainbow := manager.preview_match_group(group)
+	assert_equal(int(preview_rainbow["score"]), int(base_preview["score"]) * 2)
+	state.add_relic(&"prism_cell")
+	var preview_rainbow_relic := manager.preview_match_group(group)
+	assert_equal(int(preview_rainbow_relic["mult"]), int(preview_rainbow["mult"]) + 1)
+	grid.set_special_cell(Vector2i(0, 0), &"glass")
+	var preview_glass := manager.preview_match_group(group)
+	assert_equal(int(preview_glass["score"]), int(base_preview["score"]) * 2)
+	state.add_relic(&"glass_cutter")
+	var preview_glass_relic := manager.preview_match_group(group)
+	assert_equal(int(preview_glass_relic["chips"]), int(preview_glass["chips"]) + 15)
+	var before := scores.size()
+	manager.resolve_match_group(group)
+	assert_equal(scores.size(), before + 1)
+	assert_false(grid.is_glass_cell(Vector2i(0, 0)))
+	var spawn_grid := BoardFixture.from_layout(PackedStringArray([
+		"RGBY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var spawn_state := RunState.new()
+	spawn_state.deck = [&"gold_fever", &"bomb_shell", &"rainbow_cell", &"glass_edge"]
+	var spawn_scores: Array[int] = []
+	var spawn_manager := _manager(spawn_grid, spawn_state, spawn_scores)
+	var spawn_logs := spawn_manager.resolve_match_group(_group(
+		GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	))
+	assert_true(_has_log(spawn_logs, "card_effect"))
+	assert_true(spawn_grid.get_special_cells_of_kind(&"rainbow").size() >= 1)
+	spawn_manager.resolve_match_group(_group(
+		GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	))
+	assert_true(spawn_grid.get_special_cells_of_kind(&"gold").size() >= 2)
+	spawn_manager.resolve_match_group(_group(
+		GridManager.PieceType.ORANGE, MatchThreeLogic.Tier.BASE,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	))
+	assert_true(spawn_grid.get_special_cells_of_kind(&"bomb").size() >= 1)
+	spawn_manager.resolve_match_group(_group(
+		GridManager.PieceType.BLUE, MatchThreeLogic.Tier.BASE,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	))
+	assert_true(spawn_grid.get_special_cells_of_kind(&"glass").size() >= 1)
+	var risky_grid := BoardFixture.from_layout(PackedStringArray([
+		"RGBY",
+		"GYBR",
+		"BRGY",
+		"YGBR",
+	]))
+	var risky_state := RunState.new()
+	risky_state.deck = [&"glass_cannon"]
+	var risky_scores: Array[int] = []
+	var risky_manager := _manager(risky_grid, risky_state, risky_scores)
+	var risky_logs := risky_manager.resolve_match_group(_group(
+		GridManager.PieceType.RED, MatchThreeLogic.Tier.ENHANCED,
+		[Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
+	))
+	assert_equal(risky_scores.size(), 1)
+	assert_true(_has_log(risky_logs, "card_effect"))
+	assert_true(risky_grid.get_frosted_cells().size() >= 1)

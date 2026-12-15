@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"glass_edge"
+display_name = "Стеклянная грань"
+description = "Группа 3+ синих: +10 силы и 1 стеклянная клетка (x2 очков, но ломается после матча)."
+color = 1
+tier = 0
+effect_type = &"spawn_glass_cells"
+effect_value = 1
+chips_bonus = 10
+mult_bonus = 0
+icon = ""

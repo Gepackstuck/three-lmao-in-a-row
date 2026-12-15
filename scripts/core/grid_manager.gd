@@ -17,6 +17,7 @@ const PIECE_TYPES: Array[int] = [
 	PieceType.PURPLE,
 	PieceType.ORANGE,
 ]
+const SPECIAL_KINDS: Array[StringName] = [&"gold", &"bomb", &"rainbow", &"glass"]
 
 var width: int
 var height: int
@@ -24,6 +25,7 @@ var height: int
 var _cells: Array[PackedInt32Array] = []
 var _frozen: Dictionary = {}
 var _blocked: Dictionary = {}
+var _special_cells: Dictionary = {}
 
 
 func _init(size: Vector2i = DEFAULT_SIZE) -> void:
@@ -104,6 +106,67 @@ func block_cell(position: Vector2i, turns: int) -> bool:
 	_blocked[position] = maxi(previous, turns)
 	cell_status_changed.emit(position)
 	return true
+
+
+func set_special_cell(position: Vector2i, kind: StringName) -> bool:
+	if not is_valid_position(position) or is_empty(position) or not SPECIAL_KINDS.has(kind):
+		return false
+	if _special_cells.has(position) and _special_cells[position] == kind:
+		return true
+	_special_cells[position] = kind
+	cell_status_changed.emit(position)
+	return true
+
+
+func clear_special_cell(position: Vector2i) -> bool:
+	if not _special_cells.erase(position):
+		return false
+	cell_status_changed.emit(position)
+	return true
+
+
+func has_special_cell(position: Vector2i) -> bool:
+	return _special_cells.has(position)
+
+
+func get_special_cell_kind(position: Vector2i) -> StringName:
+	if _special_cells.has(position):
+		return _special_cells[position]
+	return &""
+
+
+func is_gold_cell(position: Vector2i) -> bool:
+	return _special_cells.get(position, &"") == &"gold"
+
+
+func is_bomb_cell(position: Vector2i) -> bool:
+	return _special_cells.get(position, &"") == &"bomb"
+
+
+func is_rainbow_cell(position: Vector2i) -> bool:
+	return _special_cells.get(position, &"") == &"rainbow"
+
+
+func is_glass_cell(position: Vector2i) -> bool:
+	return _special_cells.get(position, &"") == &"glass"
+
+
+func get_special_cells() -> Dictionary:
+	return _special_cells.duplicate()
+
+
+func get_special_cells_of_kind(kind: StringName) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for position in _special_cells.keys():
+		if _special_cells[position] == kind:
+			cells.append(position)
+	return cells
+
+
+func get_cell_score_multiplier(position: Vector2i) -> int:
+	if not is_rainbow_cell(position):
+		return 1
+	return 2
 
 
 func is_frozen(position: Vector2i) -> bool:
@@ -211,6 +274,7 @@ func copy() -> GridManager:
 	clone.from_rows(to_rows())
 	clone._frozen = _frozen.duplicate()
 	clone._blocked = _blocked.duplicate()
+	clone._special_cells = _special_cells.duplicate()
 	return clone
 
 
@@ -219,6 +283,7 @@ func capture_state() -> Dictionary:
 		"rows": to_rows(),
 		"frozen": _frozen.duplicate(),
 		"blocked": _blocked.duplicate(),
+		"special_cells": _special_cells.duplicate(),
 	}
 
 
@@ -252,6 +317,15 @@ func restore_state(data: Dictionary) -> bool:
 		for cell in blocked_data.keys():
 			if cell is Vector2i and is_valid_position(cell):
 				_blocked[cell] = maxi(int(blocked_data[cell]), 1)
+	var special_value: Variant = data.get("special_cells", {})
+	if special_value is Dictionary:
+		var special_data: Dictionary = special_value
+		for cell in special_data.keys():
+			if not cell is Vector2i or not is_valid_position(cell) or is_empty(cell):
+				continue
+			var kind := StringName(str(special_data[cell]))
+			if SPECIAL_KINDS.has(kind):
+				_special_cells[cell] = kind
 	grid_reset.emit()
 	return true
 
@@ -266,6 +340,8 @@ func _clear_status(position: Vector2i) -> void:
 		changed = true
 	if _blocked.erase(position):
 		changed = true
+	if _special_cells.erase(position):
+		changed = true
 	if changed:
 		cell_status_changed.emit(position)
 
@@ -273,3 +349,4 @@ func _clear_status(position: Vector2i) -> void:
 func _clear_all_statuses() -> void:
 	_frozen.clear()
 	_blocked.clear()
+	_special_cells.clear()

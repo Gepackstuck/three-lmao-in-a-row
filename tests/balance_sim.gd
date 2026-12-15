@@ -174,6 +174,25 @@ func _play_floor(
 	state.pending_route_free_levers = 0
 	var grid: GridManager = data.create_grid()
 	var event_rng := EventRNG.new(state.run_seed, data.floor_number)
+	for entry in data.special_cells:
+		var special_cell := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+		grid.set_special_cell(special_cell, StringName(str(entry.get("kind", ""))))
+	for extra_index in RelicEffects.special_cell_extra(state):
+		var special_candidates: Array[Vector2i] = []
+		for y in grid.height:
+			for x in grid.width:
+				var candidate := Vector2i(x, y)
+				if grid.is_empty(candidate) or grid.is_immovable(candidate) \
+						or grid.has_special_cell(candidate):
+					continue
+				special_candidates.append(candidate)
+		if special_candidates.is_empty():
+			break
+		var picked_cell := special_candidates[event_rng.pick_index(special_candidates.size())]
+		var picked_kind := GridManager.SPECIAL_KINDS[
+			event_rng.randi_range(0, GridManager.SPECIAL_KINDS.size() - 1)
+		]
+		grid.set_special_cell(picked_cell, picked_kind)
 	var logic := MatchThreeLogic.new(event_rng.get_rng())
 	var gravity := GravityController.new(maxi(state.max_gravity_charges, 1))
 	gravity.force_direction(data.initial_gravity_direction)
@@ -467,16 +486,58 @@ func _resolve_cascades(
 		cascade_depth += 1
 		var step_colors: Dictionary = {}
 		var frozen_cleared := 0
+		var match_specials: Array[Dictionary] = []
+		var matched_gold := 0
+		var bomb_centers: Array[Vector2i] = []
 		for match_group in matches:
 			step_colors[match_group.piece_type] = true
+			var group_special := {"rainbow": 0, "glass": 0}
 			for cell in match_group.cells:
 				if grid.is_frozen(cell) and grid.get_piece(cell) == match_group.piece_type:
 					frozen_cleared += 1
+				if grid.is_rainbow_cell(cell):
+					group_special["rainbow"] = int(group_special["rainbow"]) + 1
+				if grid.is_glass_cell(cell):
+					group_special["glass"] = int(group_special["glass"]) + 1
+				if grid.is_gold_cell(cell):
+					matched_gold += 1
+				if grid.is_bomb_cell(cell):
+					bomb_centers.append(cell)
+			match_specials.append(group_special)
 		var cleared_cells := MatchThreeLogic.clear_matches(grid, matches)
 		if cleared_cells.is_empty():
 			break
-		for match_group in matches:
-			deck.resolve_match_group(match_group, cascade_depth, true)
+		var pending_bombs: Array[Vector2i] = bomb_centers.duplicate()
+		var processed_bombs: Dictionary = {}
+		var bombs_triggered := 0
+		var gold_cells := matched_gold
+		while not pending_bombs.is_empty():
+			var bomb_center: Vector2i = pending_bombs.pop_back()
+			if processed_bombs.has(bomb_center):
+				continue
+			processed_bombs[bomb_center] = true
+			bombs_triggered += 1
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var bomb_cell := bomb_center + Vector2i(dx, dy)
+					if not grid.is_valid_position(bomb_cell) or grid.is_empty(bomb_cell):
+						continue
+					if grid.is_bomb_cell(bomb_cell):
+						pending_bombs.append(bomb_cell)
+					if grid.is_gold_cell(bomb_cell):
+						gold_cells += 1
+					grid.set_piece(bomb_cell, GridManager.EMPTY)
+		if gold_cells > 0:
+			state.add_gold(gold_cells * (3 + RelicEffects.gold_cell_bonus(state)))
+		if bombs_triggered > 0:
+			manager.add_score(bombs_triggered * (40 + RelicEffects.bomb_score_bonus(state)))
+		for match_index in matches.size():
+			var match_group := matches[match_index]
+			var specials: Dictionary = match_specials[match_index] \
+				if match_index < match_specials.size() else {}
+			deck.resolve_match_group(match_group, cascade_depth, true, specials)
 		var combo_bonus := state.combo_score_bonus(matches.size(), step_colors.size())
 		if combo_bonus > 0:
 			manager.add_score(combo_bonus)

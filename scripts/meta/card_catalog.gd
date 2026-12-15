@@ -40,6 +40,19 @@ const CARD_PATHS: Array[String] = [
 	"res://resources/cards/green_cycle.tres",
 	"res://resources/cards/purple_surge.tres",
 	"res://resources/cards/orange_riot.tres",
+	"res://resources/cards/gold_fever.tres",
+	"res://resources/cards/golden_touch.tres",
+	"res://resources/cards/bomb_shell.tres",
+	"res://resources/cards/demolition.tres",
+	"res://resources/cards/rainbow_cell.tres",
+	"res://resources/cards/rainbow_weave.tres",
+	"res://resources/cards/glass_edge.tres",
+	"res://resources/cards/glass_cannon.tres",
+	"res://resources/cards/fragile_genius.tres",
+	"res://resources/cards/shatter_blast.tres",
+	"res://resources/cards/gilded_vein.tres",
+	"res://resources/cards/molten_core.tres",
+	"res://resources/cards/cursed_jackpot.tres",
 ]
 
 static var _cards_by_id: Dictionary = {}

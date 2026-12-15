@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"rainbow_weave"
+display_name = "Радужное плетение"
+description = "Группа 3+ любого цвета: +20 силы, +1 к множителю и 2 радужные клетки."
+color = -2
+tier = 1
+effect_type = &"spawn_rainbow_cells"
+effect_value = 2
+chips_bonus = 20
+mult_bonus = 1
+icon = ""

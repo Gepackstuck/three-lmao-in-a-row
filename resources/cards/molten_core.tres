@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"molten_core"
+display_name = "Расплавленное ядро"
+description = "Группа 3+ оранжевых: +3 к множителю и 1 радужная клетка."
+color = 5
+tier = 1
+effect_type = &"spawn_rainbow_cells"
+effect_value = 1
+chips_bonus = 0
+mult_bonus = 3
+icon = ""

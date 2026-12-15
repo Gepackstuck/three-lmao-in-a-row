@@ -87,6 +87,8 @@ var _blink_timer := 2.0
 var _bob_phase := 0.0
 
 var _match_outline: MeshInstance3D
+var _special_ring: MeshInstance3D
+var _special_kind: StringName = &""
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var _outline_instance: MeshInstance3D = $Outline
@@ -98,7 +100,51 @@ func _ready() -> void:
 	_build_match_outline()
 
 
+static func special_color_for(kind: StringName) -> Color:
+	match kind:
+		&"gold":
+			return Color(1.0, 0.8, 0.16, 1.0)
+		&"bomb":
+			return Color(1.0, 0.32, 0.18, 1.0)
+		&"rainbow":
+			return Color(0.78, 0.48, 1.0, 1.0)
+		&"glass":
+			return Color(0.42, 0.92, 1.0, 1.0)
+	return Color(1.0, 1.0, 1.0, 1.0)
+
+
+func set_special_kind(kind: StringName) -> void:
+	_special_kind = kind
+	if kind == &"":
+		if _special_ring != null:
+			_special_ring.visible = false
+		return
+	if _special_ring == null:
+		var ring_mesh := TorusMesh.new()
+		ring_mesh.inner_radius = 0.56
+		ring_mesh.outer_radius = 0.66
+		ring_mesh.rings = 28
+		ring_mesh.ring_segments = 8
+		_special_ring = MeshInstance3D.new()
+		_special_ring.name = "SpecialCellRing"
+		_special_ring.mesh = ring_mesh
+		_special_ring.position = Vector3(0.0, 0.28, 0.0)
+		add_child(_special_ring)
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = special_color_for(kind)
+	ring_material.emission_enabled = true
+	ring_material.emission = special_color_for(kind)
+	ring_material.emission_energy_multiplier = 1.3
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_special_ring.material_override = ring_material
+	_special_ring.visible = visible
+
+
 func _process(delta: float) -> void:
+	if _special_ring != null and _special_ring.visible:
+		_special_ring.rotate_y(delta * 1.7)
+		var special_pulse := 1.0 + sin(_elapsed * 4.0 + _bob_phase) * 0.06
+		_special_ring.scale = Vector3(special_pulse, 1.0, special_pulse)
 	if _face == null or not visible:
 		return
 	_elapsed += delta

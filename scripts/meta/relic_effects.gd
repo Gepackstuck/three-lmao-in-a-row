@@ -20,6 +20,12 @@ const RELIC_PATHS: Array[String] = [
 	"res://resources/relics/green_garden.tres",
 	"res://resources/relics/purple_lens.tres",
 	"res://resources/relics/orange_spark.tres",
+	"res://resources/relics/gilded_pocket.tres",
+	"res://resources/relics/blast_core.tres",
+	"res://resources/relics/prism_cell.tres",
+	"res://resources/relics/glass_cutter.tres",
+	"res://resources/relics/cell_alchemist.tres",
+	"res://resources/relics/gold_rush.tres",
 ]
 
 const FREE_ROTATIONS_PER_FLOOR := 2
@@ -218,6 +224,36 @@ static func extra_turns_per_floor(run_state: RunState) -> int:
 	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.EXTRA_TURN), 0)
 
 
+static func gold_cell_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.GOLD_CELL_BONUS), 0)
+
+
+static func bomb_score_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.BOMB_SCORE_BONUS), 0)
+
+
+static func rainbow_cell_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.RAINBOW_CELL_BONUS), 0)
+
+
+static func glass_cell_bonus(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.GLASS_CELL_BONUS), 0)
+
+
+static func special_cell_extra(run_state: RunState) -> int:
+	if run_state == null:
+		return 0
+	return maxi(total_effect(run_state.relic_ids, RelicResource.EffectType.SPECIAL_CELL_EXTRA), 0)
+
+
 static func try_cheat_death(run_state: RunState) -> bool:
 	if run_state == null or run_state.cheat_death_used:
 		return false
@@ -261,5 +297,15 @@ static func _apply_effect(relic: RelicResource, run_state: RunState, on_acquire:
 		RelicResource.EffectType.SHOP_DISCOUNT:
 			return true
 		RelicResource.EffectType.EXTRA_TURN:
+			return true
+		RelicResource.EffectType.GOLD_CELL_BONUS:
+			return true
+		RelicResource.EffectType.BOMB_SCORE_BONUS:
+			return true
+		RelicResource.EffectType.RAINBOW_CELL_BONUS:
+			return true
+		RelicResource.EffectType.GLASS_CELL_BONUS:
+			return true
+		RelicResource.EffectType.SPECIAL_CELL_EXTRA:
 			return true
 	return false

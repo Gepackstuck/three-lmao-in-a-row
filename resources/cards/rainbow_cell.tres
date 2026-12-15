@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"rainbow_cell"
+display_name = "Радужная клетка"
+description = "Группа 3+ любого цвета: +10 силы и 1 радужная клетка (+1 к множителю при матче)."
+color = -2
+tier = 0
+effect_type = &"spawn_rainbow_cells"
+effect_value = 1
+chips_bonus = 10
+mult_bonus = 0
+icon = ""

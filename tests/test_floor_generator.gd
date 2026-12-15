@@ -372,3 +372,23 @@ func test_boss_archetypes_are_deterministic_and_serialized() -> void:
 			assert_equal(rebuilt.boss_param, first.boss_param)
 			assert_equal(rebuilt.turn_limit, first.turn_limit)
 	assert_true(picked_ids.size() >= 5)
+
+
+func test_floor_generates_and_serializes_special_cells() -> void:
+	var generator := FloorGenerator.new()
+	for seed_value in TEST_SEEDS:
+		for floor_number in [1, 2, 3, 4, 8, 12]:
+			var data := generator.generate(seed_value, floor_number, _fresh_state())
+			assert_true(data.special_cells.size() >= 1)
+			assert_true(data.special_cells.size() <= 6)
+			var occupied: Dictionary = {}
+			for entry in data.special_cells:
+				var cell := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+				var kind := StringName(str(entry.get("kind", "")))
+				assert_true(cell.x >= 0 and cell.x < data.board_size.x)
+				assert_true(cell.y >= 0 and cell.y < data.board_size.y)
+				assert_false(occupied.has(cell))
+				occupied[cell] = true
+				assert_true(GridManager.SPECIAL_KINDS.has(kind))
+			var rebuilt := FloorData.from_dict(data.to_dict())
+			assert_equal(rebuilt.special_cells, data.special_cells)

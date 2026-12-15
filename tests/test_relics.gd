@@ -5,7 +5,7 @@ const RunManagerScript := preload("res://scripts/run/run_manager.gd")
 
 func test_relic_catalog_is_complete() -> void:
 	var relics := RelicEffects.all_relics()
-	assert_equal(relics.size(), 18)
+	assert_equal(relics.size(), 24)
 	var ids: Array[StringName] = []
 	var types: Array[RelicResource.EffectType] = []
 	for relic in relics:

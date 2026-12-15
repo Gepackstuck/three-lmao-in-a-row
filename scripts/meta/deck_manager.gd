@@ -57,10 +57,15 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
 	var group_size := match_group.cells.size()
+	var special_counts := _special_counts_for_group(match_group)
+	var rainbow_count := int(special_counts.get("rainbow", 0))
+	var glass_count := int(special_counts.get("glass", 0))
 	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state, 1)
 	total_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type, group_size)
+	total_chips += glass_count * RelicEffects.glass_cell_bonus(_run_state)
 	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state, 1)
 	total_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type, group_size)
+	total_mult += rainbow_count * (1 + RelicEffects.rainbow_cell_bonus(_run_state))
 	var card_ids: Array[StringName] = []
 	var cards: Array[Dictionary] = []
 	for card in activations:
@@ -77,10 +82,13 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 			"chips": card_chips,
 			"mult": card_mult,
 		})
+	var total_score := total_chips * total_mult
+	if glass_count > 0:
+		total_score *= 2
 	return {
 		"chips": total_chips,
 		"mult": total_mult,
-		"score": total_chips * total_mult,
+		"score": total_score,
 		"card_ids": card_ids,
 		"card_count": activations.size(),
 		"cards": cards,
@@ -92,7 +100,8 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 func resolve_match_group(
 	match_group: MatchThreeLogic.MatchGroup,
 	cascade_step: int = 1,
-	apply_score: bool = true
+	apply_score: bool = true,
+	specials: Dictionary = {}
 ) -> Array[Dictionary]:
 	var log: Array[Dictionary] = []
 	if match_group == null:
@@ -116,11 +125,16 @@ func resolve_match_group(
 	var deck_cards := _current_deck_cards()
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
 	var group_size := match_group.cells.size()
+	var special_counts := _special_counts_for_group(match_group, specials)
+	var rainbow_count := int(special_counts.get("rainbow", 0))
+	var glass_count := int(special_counts.get("glass", 0))
 	var relic_chips := RelicEffects.flat_chips_bonus(_run_state, cascade_step)
 	relic_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type, group_size)
+	relic_chips += glass_count * RelicEffects.glass_cell_bonus(_run_state)
 	var base_chips := base_chips_for(match_group) + relic_chips
 	var base_mult := 1 + RelicEffects.global_mult_bonus(_run_state, cascade_step)
 	base_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type, group_size)
+	base_mult += rainbow_count * (1 + RelicEffects.rainbow_cell_bonus(_run_state))
 	var total_chips := base_chips
 	var total_mult := base_mult
 	for card in activations:
@@ -141,6 +155,12 @@ func resolve_match_group(
 		if card.effect_type != &"none" and card.effect_type != &"score_bonus":
 			_apply_non_score_effect(card, match_group, log)
 	var total_score := total_chips * total_mult
+	if glass_count > 0:
+		total_score *= 2
+	if glass_count > 0 and _grid != null:
+		for cell in match_group.cells:
+			if _grid.is_glass_cell(cell):
+				_grid.clear_special_cell(cell)
 	if apply_score and total_score > 0:
 		_add_score(total_score)
 	log.append({
@@ -236,6 +256,49 @@ func _collect_activations(
 	return activations
 
 
+func _special_counts_for_group(
+	match_group: MatchThreeLogic.MatchGroup,
+	specials: Dictionary = {}
+) -> Dictionary:
+	if specials.has("rainbow") or specials.has("glass"):
+		return {
+			"rainbow": maxi(int(specials.get("rainbow", 0)), 0),
+			"glass": maxi(int(specials.get("glass", 0)), 0),
+		}
+	var rainbow := 0
+	var glass := 0
+	if _grid != null:
+		for cell in match_group.cells:
+			if _grid.is_rainbow_cell(cell):
+				rainbow += 1
+			if _grid.is_glass_cell(cell):
+				glass += 1
+	return {"rainbow": rainbow, "glass": glass}
+
+
+func _mark_special_cells(kind: StringName, count: int) -> Array[Vector2i]:
+	var marked: Array[Vector2i] = []
+	if _grid == null or count <= 0:
+		return marked
+	var candidates: Array[Vector2i] = []
+	for y in _grid.height:
+		for x in _grid.width:
+			var cell := Vector2i(x, y)
+			if _grid.is_empty(cell) or _grid.is_immovable(cell):
+				continue
+			if _grid.has_special_cell(cell):
+				continue
+			candidates.append(cell)
+	var mark_count := mini(count, candidates.size())
+	for mark_index in mark_count:
+		var pick := _event_rng.pick_index(candidates.size())
+		var cell := candidates[pick]
+		candidates.remove_at(pick)
+		if _grid.set_special_cell(cell, kind):
+			marked.append(cell)
+	return marked
+
+
 func _apply_non_score_effect(
 	card: CardResource,
 	match_group: MatchThreeLogic.MatchGroup,
@@ -243,6 +306,7 @@ func _apply_non_score_effect(
 ) -> void:
 	var affected_cells: Array[Vector2i] = []
 	var status_cells: Array[Vector2i] = []
+	var special_kind: StringName = &""
 	match card.effect_type:
 		&"freeze_random":
 			status_cells = _freeze_random(card.effect_value, affected_cells)
@@ -254,6 +318,18 @@ func _apply_non_score_effect(
 			affected_cells = _clear_column(_column_of(match_group), log)
 		&"remove_random":
 			affected_cells = _remove_random(card.effect_value)
+		&"spawn_gold_cells":
+			special_kind = &"gold"
+			affected_cells = _mark_special_cells(special_kind, card.effect_value)
+		&"spawn_bomb_cells":
+			special_kind = &"bomb"
+			affected_cells = _mark_special_cells(special_kind, card.effect_value)
+		&"spawn_rainbow_cells":
+			special_kind = &"rainbow"
+			affected_cells = _mark_special_cells(special_kind, card.effect_value)
+		&"spawn_glass_cells":
+			special_kind = &"glass"
+			affected_cells = _mark_special_cells(special_kind, card.effect_value)
 		&"restore_charge":
 			var granted := _grant_charges(card.effect_value)
 			log.append({
@@ -271,6 +347,7 @@ func _apply_non_score_effect(
 		"color": card.color,
 		"affected_cells": affected_cells,
 		"status_cells": status_cells,
+		"special_kind": String(special_kind),
 	})
 
 

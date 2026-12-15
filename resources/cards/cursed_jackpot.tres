@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"cursed_jackpot"
+display_name = "Проклятый джекпот"
+description = "Группа 3+ красных: +5 к множителю, но 4 случайные клетки замерзают на 2 хода."
+color = 0
+tier = 0
+effect_type = &"freeze_random"
+effect_value = 4
+chips_bonus = 0
+mult_bonus = 5
+icon = ""

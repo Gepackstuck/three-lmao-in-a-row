@@ -390,7 +390,20 @@ func _pack_grid_state(state: Dictionary) -> Dictionary:
 				rows.append(row_values)
 	var frozen: Array = _pack_status_cells(state.get("frozen", {}))
 	var blocked: Array = _pack_status_cells(state.get("blocked", {}))
-	return {"rows": rows, "frozen": frozen, "blocked": blocked}
+	var special_cells: Array = []
+	var raw_specials: Variant = state.get("special_cells", {})
+	if raw_specials is Dictionary:
+		var special_data: Dictionary = raw_specials
+		for cell_key in special_data.keys():
+			if cell_key is Vector2i:
+				var cell: Vector2i = cell_key
+				special_cells.append([cell.x, cell.y, str(special_data[cell])])
+	return {
+		"rows": rows,
+		"frozen": frozen,
+		"blocked": blocked,
+		"special_cells": special_cells,
+	}
 
 
 func _pack_status_cells(raw: Variant) -> Array:
@@ -418,7 +431,24 @@ func _unpack_grid_state(saved: Dictionary) -> Dictionary:
 			rows.append(packed_row)
 	var frozen: Dictionary = _unpack_status_cells(saved.get("frozen", []))
 	var blocked: Dictionary = _unpack_status_cells(saved.get("blocked", []))
-	return {"rows": rows, "frozen": frozen, "blocked": blocked}
+	var special_cells: Dictionary = {}
+	var raw_specials: Variant = saved.get("special_cells", [])
+	if raw_specials is Array:
+		var special_list: Array = raw_specials
+		for entry_value in special_list:
+			if not entry_value is Array:
+				continue
+			var entry: Array = entry_value
+			if entry.size() < 3:
+				continue
+			var cell := Vector2i(int(entry[0]), int(entry[1]))
+			special_cells[cell] = StringName(str(entry[2]))
+	return {
+		"rows": rows,
+		"frozen": frozen,
+		"blocked": blocked,
+		"special_cells": special_cells,
+	}
 
 
 func _unpack_status_cells(raw: Variant) -> Dictionary:
@@ -725,6 +755,37 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	_run_state.free_rotations_remaining = free_rotations
 
 
+func _apply_floor_special_cells(entries: Array[Dictionary]) -> void:
+	if _grid == null:
+		return
+	for entry in entries:
+		var cell := Vector2i(int(entry.get("x", -1)), int(entry.get("y", -1)))
+		_grid.set_special_cell(cell, StringName(str(entry.get("kind", ""))))
+
+
+func _apply_relic_special_cells() -> void:
+	if _grid == null or _run_state == null or _event_rng == null:
+		return
+	var extra := RelicEffects.special_cell_extra(_run_state)
+	for extra_index in extra:
+		var candidates: Array[Vector2i] = []
+		for y in _grid.height:
+			for x in _grid.width:
+				var cell := Vector2i(x, y)
+				if _grid.is_empty(cell) or _grid.is_immovable(cell):
+					continue
+				if _grid.has_special_cell(cell):
+					continue
+				candidates.append(cell)
+		if candidates.is_empty():
+			break
+		var cell := candidates[_event_rng.pick_index(candidates.size())]
+		var kind := GridManager.SPECIAL_KINDS[
+			_event_rng.randi_range(0, GridManager.SPECIAL_KINDS.size() - 1)
+		]
+		_grid.set_special_cell(cell, kind)
+
+
 func _apply_freeze_row(row: int, turns: int) -> void:
 	if _grid == null or row < 0 or row >= _grid.height:
 		return
@@ -802,7 +863,9 @@ func _on_floor_started(data: FloorData) -> void:
 	_event_rng = EventRNG.new(_run_state.run_seed, data.floor_number)
 	_logic = MatchThreeLogic.new(_event_rng.get_rng())
 	_grid = data.create_grid()
+	_apply_floor_special_cells(data.special_cells)
 	_apply_floor_modifiers(data)
+	_apply_relic_special_cells()
 	_gravity = GravityController.new(maxi(_run_state.max_gravity_charges, 1))
 	_gravity.force_direction(data.initial_gravity_direction)
 	_gravity.charges = _run_state.gravity_charges
@@ -1602,7 +1665,11 @@ func _on_hover_changed(cell: Vector2i) -> void:
 		_board_visual.set_hover_cell(INVALID_CELL)
 		_hud.hide_status_info()
 		return
-	if _grid.is_frozen(cell):
+	if _grid.has_special_cell(cell):
+		var kind := _grid.get_special_cell_kind(cell)
+		var color := PieceVisual.special_color_for(kind)
+		_hud.show_status_info(_special_cell_hint(cell), color)
+	elif _grid.is_frozen(cell):
 		_hud.show_status_info(_frozen_hint_text(cell), Color(0.55, 0.9, 1.0, 1.0))
 	else:
 		_hud.hide_status_info()
@@ -1862,6 +1929,28 @@ func _frozen_hint_text(cell: Vector2i) -> String:
 	return "ИНЕЙ: +20 ОЧКОВ ПРИ СБОРЕ / ДЕЙСТВУЕТ ХОДОВ: %d" % maxi(turns, 1)
 
 
+func _special_cell_hint(cell: Vector2i) -> String:
+	if _grid == null:
+		return ""
+	var kind := _grid.get_special_cell_kind(cell)
+	match kind:
+		&"gold":
+			var gold_value := 3
+			if _run_state != null:
+				gold_value += RelicEffects.gold_cell_bonus(_run_state)
+			return "ЗОЛОТАЯ КЛЕТКА: +%d ЗОЛОТА ПРИ ОЧИСТКЕ" % gold_value
+		&"bomb":
+			return "БОМБА: ВЗРЫВ 3x3 ПРИ ОЧИСТКЕ / +40 ОЧКОВ"
+		&"rainbow":
+			var bonus := 1
+			if _run_state != null:
+				bonus += RelicEffects.rainbow_cell_bonus(_run_state)
+			return "РАДУЖНАЯ КЛЕТКА: +%d К МНОЖИТЕЛЮ В МАТЧЕ" % bonus
+		&"glass":
+			return "СТЕКЛЯННАЯ КЛЕТКА: x2 ОЧКОВ, ЛОМАЕТСЯ ПОСЛЕ МАТЧА"
+	return ""
+
+
 func _show_frozen_feedback(cell: Vector2i) -> void:
 	if _grid == null or not _grid.is_frozen(cell):
 		return
@@ -2032,6 +2121,34 @@ func _handle_floor_failure() -> void:
 	_run_state = _run_manager.get_run_state()
 
 
+func _detonate_bombs(initial_centers: Array[Vector2i], initial_gold: int) -> Dictionary:
+	var pending: Array[Vector2i] = initial_centers.duplicate()
+	var processed: Dictionary = {}
+	var extra_cells: Array[Vector2i] = []
+	var gold_cells := initial_gold
+	var bombs := 0
+	while not pending.is_empty():
+		var center: Vector2i = pending.pop_back()
+		if processed.has(center):
+			continue
+		processed[center] = true
+		bombs += 1
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dy == 0:
+					continue
+				var cell := center + Vector2i(dx, dy)
+				if not _grid.is_valid_position(cell) or _grid.is_empty(cell):
+					continue
+				if _grid.is_bomb_cell(cell):
+					pending.append(cell)
+				if _grid.is_gold_cell(cell):
+					gold_cells += 1
+				_grid.set_piece(cell, GridManager.EMPTY)
+				extra_cells.append(cell)
+	return {"extra_cells": extra_cells, "gold_cells": gold_cells, "bombs": bombs}
+
+
 func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 	var cascade_depth := 0
 	while cascade_depth < MAX_CASCADE_STEPS:
@@ -2047,14 +2164,42 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 		var distinct_colors := _turn_combo_colors.size()
 		var multi_color_step := step_colors.size() >= 2
 		var frozen_cleared := 0
+		var match_specials: Array[Dictionary] = []
+		var matched_gold_cells := 0
+		var bomb_centers: Array[Vector2i] = []
 		for match_group in matches:
+			var group_special := {"rainbow": 0, "glass": 0}
 			for cell in match_group.cells:
 				if _grid.is_frozen(cell) and _grid.get_piece(cell) == match_group.piece_type:
 					frozen_cleared += 1
+				if _grid.is_rainbow_cell(cell):
+					group_special["rainbow"] = int(group_special["rainbow"]) + 1
+				if _grid.is_glass_cell(cell):
+					group_special["glass"] = int(group_special["glass"]) + 1
+				if _grid.is_gold_cell(cell):
+					matched_gold_cells += 1
+				if _grid.is_bomb_cell(cell):
+					bomb_centers.append(cell)
+			match_specials.append(group_special)
 		_update_color_goal_progress(matches)
 		var cleared_cells := MatchThreeLogic.clear_matches(_grid, matches)
 		if cleared_cells.is_empty():
 			break
+		var pre_effect_rows := _grid.to_rows()
+		var bomb_result := _detonate_bombs(bomb_centers, matched_gold_cells)
+		var gold_cells_cleared := int(bomb_result.get("gold_cells", 0))
+		var bombs_triggered := int(bomb_result.get("bombs", 0))
+		if gold_cells_cleared > 0 and _run_state != null:
+			var gold_per_cell := 3 + RelicEffects.gold_cell_bonus(_run_state)
+			var gold_gain := gold_cells_cleared * gold_per_cell
+			_run_state.add_gold(gold_gain)
+			_hud.show_message("ЗОЛОТЫЕ КЛЕТКИ: +%d ЗОЛОТА" % gold_gain)
+			_refresh_run_hud()
+		if bombs_triggered > 0 and _run_state != null:
+			var bomb_score := bombs_triggered * (40 + RelicEffects.bomb_score_bonus(_run_state))
+			_run_manager.add_score(bomb_score)
+			_fx.show_banner("ВЗРЫВ x%d!" % bombs_triggered, Color(1.0, 0.52, 0.18, 1.0))
+			_hud.show_message("БОМБЫ: +%d ОЧКОВ" % bomb_score)
 		_play_match_clear_fx(matches, cascade_depth)
 		_sfx.play_match(_turn_combo_hits, distinct_colors, matches[0].piece_type, cascade_depth)
 		_play_combo_fx(
@@ -2065,10 +2210,12 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 			matches.size(),
 			step_colors.size()
 		)
-		var pre_effect_rows := _grid.to_rows()
 		var group_entries: Array[Dictionary] = []
-		for match_group in matches:
-			var group_logs := _deck.resolve_match_group(match_group, cascade_depth, false)
+		for match_index in matches.size():
+			var match_group := matches[match_index]
+			var specials: Dictionary = match_specials[match_index] \
+				if match_index < match_specials.size() else {}
+			var group_logs := _deck.resolve_match_group(match_group, cascade_depth, false, specials)
 			group_entries.append({"logs": group_logs, "match_group": match_group})
 		_run_state = _run_manager.get_run_state()
 		var diff := _diff_grid_since(pre_effect_rows)
@@ -2424,6 +2571,21 @@ func _animate_group_score_logs(
 				if not status_cells.is_empty():
 					_play_freeze_applied_fx(status_cells)
 					await _wait_scoring_delay(0.1)
+			var special_kind_text := str(entry.get("special_kind", ""))
+			if not special_kind_text.is_empty():
+				var marked_value: Variant = entry.get("affected_cells", [])
+				if marked_value is Array:
+					var marked_cells: Array = marked_value
+					var special_color := PieceVisual.special_color_for(StringName(special_kind_text))
+					for marked_value_cell in marked_cells:
+						if marked_value_cell is Vector2i:
+							var marked_cell: Vector2i = marked_value_cell
+							_fx.spawn_ring(
+								_board_visual.cell_to_world_global(marked_cell) + Vector3.UP * 0.08,
+								special_color,
+								0.75,
+								0.24
+							)
 	_hud.set_score_numbers(running_chips, running_mult)
 	_hud.show_formula(running_chips, running_mult, score, card_count)
 	var center_color := Color(1.0, 0.86, 0.5, 1.0)
@@ -2491,6 +2653,20 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 					var status_cells: Array = status_value
 					if not status_cells.is_empty():
 						_play_freeze_applied_fx(status_cells)
+				var special_kind_text := str(entry.get("special_kind", ""))
+				if not special_kind_text.is_empty():
+					var marked_value: Variant = entry.get("affected_cells", [])
+					if marked_value is Array:
+						var marked_cells: Array = marked_value
+						var special_color := PieceVisual.special_color_for(StringName(special_kind_text))
+						for marked_value_cell in marked_cells:
+							if marked_value_cell is Vector2i:
+								var marked_cell: Vector2i = marked_value_cell
+								_fx.spawn_burst(
+									_board_visual.cell_to_world_global(marked_cell) + Vector3.UP * 0.2,
+									special_color,
+									0.28
+								)
 	if not triggered_ids.is_empty():
 		_hud.pulse_cards(triggered_ids)
 	var center := Vector3.ZERO

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"gold_fever"
+display_name = "Золотая лихорадка"
+description = "Группа 3+ жёлтых: +10 силы и 2 клетки становятся золотыми (дают золото при очистке)."
+color = 3
+tier = 0
+effect_type = &"spawn_gold_cells"
+effect_value = 2
+chips_bonus = 10
+mult_bonus = 0
+icon = ""

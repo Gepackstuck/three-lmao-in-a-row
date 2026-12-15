@@ -18,6 +18,7 @@ var boss_mechanic: StringName = &""
 var boss_description: String = ""
 var boss_color: int = -1
 var boss_param: int = 0
+var special_cells: Array[Dictionary] = []
 var reward_options: Array[RewardOffer] = []
 
 
@@ -59,6 +60,13 @@ func to_dict() -> Dictionary:
 	var modifier_ids: Array[String] = []
 	for modifier in modifiers:
 		modifier_ids.append(String(modifier.id))
+	var special_list: Array = []
+	for entry in special_cells:
+		special_list.append({
+			"x": int(entry.get("x", 0)),
+			"y": int(entry.get("y", 0)),
+			"kind": str(entry.get("kind", "")),
+		})
 	var reward_dicts: Array = []
 	for offer in reward_options:
 		reward_dicts.append(offer.to_dict())
@@ -79,6 +87,7 @@ func to_dict() -> Dictionary:
 		"boss_description": boss_description,
 		"boss_color": boss_color,
 		"boss_param": boss_param,
+		"special_cells": special_list,
 		"reward_options": reward_dicts,
 	}
 
@@ -124,6 +133,21 @@ static func from_dict(data: Dictionary) -> FloorData:
 	floor_data.boss_description = str(data.get("boss_description", ""))
 	floor_data.boss_color = int(data.get("boss_color", -1))
 	floor_data.boss_param = maxi(int(data.get("boss_param", 0)), 0)
+	var special_value: Variant = data.get("special_cells", [])
+	if special_value is Array:
+		var raw_specials: Array = special_value
+		for entry_value in raw_specials:
+			if not entry_value is Dictionary:
+				continue
+			var entry: Dictionary = entry_value
+			var kind_text := str(entry.get("kind", ""))
+			if kind_text.is_empty():
+				continue
+			floor_data.special_cells.append({
+				"x": int(entry.get("x", 0)),
+				"y": int(entry.get("y", 0)),
+				"kind": kind_text,
+			})
 	var rewards_value: Variant = data.get("reward_options", [])
 	if rewards_value is Array:
 		var raw_rewards: Array = rewards_value

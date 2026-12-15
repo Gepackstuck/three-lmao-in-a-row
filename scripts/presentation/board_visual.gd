@@ -46,6 +46,9 @@ var _status_mesh: BoxMesh
 var _ice_shell_mesh: BoxMesh
 var _frozen_markers: Array[Dictionary] = []
 var _frozen_anim_time := 0.0
+var _special_markers: Array[Dictionary] = []
+var _special_materials: Dictionary = {}
+var _special_overlay_mesh: BoxMesh
 var _rule_root: Node3D
 var _rule_markers: Array[Node] = []
 var _banned_color := -1
@@ -133,7 +136,23 @@ func _process(delta: float) -> void:
 		PieceVisual.set_match_outline_pulse(outline_pulse)
 	if _spin_active:
 		_update_piece_spin(delta)
-	if _frozen_markers.is_empty():
+	if not _special_markers.is_empty():
+		for special_marker in _special_markers:
+			var special_mesh_value: Variant = special_marker.get("mesh", null)
+			if special_mesh_value is MeshInstance3D:
+				var special_mesh: MeshInstance3D = special_mesh_value
+				if is_instance_valid(special_mesh):
+					var phase := float(special_marker.get("phase", 0.0))
+					var pulse := 1.0 + sin(_frozen_anim_time * 3.8 + phase) * 0.045
+					special_mesh.scale = Vector3(pulse, 1.0, pulse)
+			var special_label_value: Variant = special_marker.get("label", null)
+			if special_label_value is Label3D:
+				var special_label: Label3D = special_label_value
+				if is_instance_valid(special_label):
+					special_label.position.y = 1.32 \
+						+ sin(_frozen_anim_time * 2.9 + float(special_marker.get("phase", 0.0))) * 0.045
+	if _frozen_markers.is_empty() and _special_markers.is_empty():
+		_frozen_anim_time += delta
 		return
 	_frozen_anim_time += delta
 	for frozen_marker in _frozen_markers:
@@ -423,6 +442,7 @@ func refresh_status_markers() -> void:
 	if _status_root == null:
 		return
 	_clear_frozen_markers()
+	_clear_special_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
 		_status_root.remove_child(marker_node)
@@ -446,7 +466,90 @@ func refresh_status_markers() -> void:
 		_status_markers[cell] = marker
 		if is_frozen:
 			_add_frozen_marker(cell)
+	for cell in _piece_nodes.keys():
+		var piece: PieceVisual = _piece_nodes[cell]
+		piece.set_special_kind(_grid.get_special_cell_kind(cell))
+	var special_cells: Dictionary = _grid.get_special_cells()
+	for cell_key in special_cells.keys():
+		if cell_key is Vector2i:
+			_add_special_marker(cell_key, special_cells[cell_key])
 	_refresh_rule_markers()
+
+
+func _special_material_for(kind: StringName) -> StandardMaterial3D:
+	if _special_overlay_mesh == null:
+		_special_overlay_mesh = BoxMesh.new()
+		_special_overlay_mesh.size = Vector3(0.84, 0.035, 0.84)
+	if _special_materials.has(kind):
+		return _special_materials[kind]
+	var color := PieceVisual.special_color_for(kind)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(color.r, color.g, color.b, 0.72)
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 0.85
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_special_materials[kind] = material
+	return material
+
+
+func _special_label_text(kind: StringName) -> String:
+	match kind:
+		&"gold":
+			return "ЗОЛОТО"
+		&"bomb":
+			return "БОМБА"
+		&"rainbow":
+			return "РАДУГА"
+		&"glass":
+			return "СТЕКЛО"
+	return ""
+
+
+func _add_special_marker(cell: Vector2i, kind: StringName) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.name = "SpecialCellMarker"
+	mesh.mesh = _special_overlay_mesh
+	mesh.material_override = _special_material_for(kind)
+	mesh.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.045)
+	_status_root.add_child(mesh)
+	var label := Label3D.new()
+	label.name = "SpecialCellLabel"
+	label.text = _special_label_text(kind)
+	label.font_size = 30
+	label.pixel_size = 0.0045
+	label.modulate = PieceVisual.special_color_for(kind).lightened(0.18)
+	label.outline_modulate = Color(0.04, 0.02, 0.1, 1.0)
+	label.outline_size = 10
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = cell_to_world(cell, _grid_size, 1.32)
+	_status_root.add_child(label)
+	_special_markers.append({
+		"mesh": mesh,
+		"label": label,
+		"phase": float(cell.x * 1.7 + cell.y * 2.1),
+	})
+
+
+func _clear_special_markers() -> void:
+	for special_marker in _special_markers:
+		var mesh_value: Variant = special_marker.get("mesh", null)
+		if mesh_value is MeshInstance3D:
+			var mesh: MeshInstance3D = mesh_value
+			if is_instance_valid(mesh):
+				if mesh.get_parent() == _status_root:
+					_status_root.remove_child(mesh)
+				mesh.queue_free()
+		var label_value: Variant = special_marker.get("label", null)
+		if label_value is Label3D:
+			var label: Label3D = label_value
+			if is_instance_valid(label):
+				if label.get_parent() == _status_root:
+					_status_root.remove_child(label)
+				label.queue_free()
+	_special_markers.clear()
 
 
 func _refresh_rule_markers() -> void:
@@ -895,6 +998,7 @@ func _clear_pieces() -> void:
 		piece.queue_free()
 	_piece_nodes.clear()
 	_clear_frozen_markers()
+	_clear_special_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
 		if marker_node.get_parent() == _status_root:

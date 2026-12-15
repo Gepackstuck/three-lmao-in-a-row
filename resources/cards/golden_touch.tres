@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"golden_touch"
+display_name = "Золотое касание"
+description = "Группа 3+ жёлтых: +20 силы, +1 к множителю и 3 клетки становятся золотыми."
+color = 3
+tier = 1
+effect_type = &"spawn_gold_cells"
+effect_value = 3
+chips_bonus = 20
+mult_bonus = 1
+icon = ""
