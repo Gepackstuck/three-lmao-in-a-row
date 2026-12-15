@@ -657,6 +657,9 @@ func test_boss_floors_have_names_and_signature_rules() -> void:
 		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)
 	var rebuilt := FloorData.from_dict(generator.generate(12345, 8, _fresh_state()).to_dict())
 	assert_false(rebuilt.boss_name.is_empty())
+	assert_false(rebuilt.boss_id == &"")
+	assert_false(rebuilt.boss_mechanic == &"")
+	assert_false(rebuilt.boss_description.is_empty())
 	assert_equal(rebuilt.floor_type, FloorData.FloorType.BOSS)
 
 

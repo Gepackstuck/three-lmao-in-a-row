@@ -82,9 +82,17 @@ func generate(
 	else:
 		data.floor_type = generated_type
 	data.modifiers = _pick_modifiers(rng, floor_number, run_state, data.floor_type)
-	if data.floor_type == FloorData.FloorType.BOSS:
-		data.boss_name = boss_name_for_floor(floor_number)
 	data.board_size = _board_size_from_modifiers(data.modifiers)
+	if data.floor_type == FloorData.FloorType.BOSS:
+		var boss := BossCatalog.pick_for_floor(seed_value, floor_number, run_state)
+		data.boss_id = boss.get("id", &"")
+		data.boss_name = str(boss.get("name", boss_name_for_floor(floor_number)))
+		data.boss_mechanic = boss.get("mechanic", &"")
+		data.boss_description = str(boss.get("description", ""))
+		data.boss_color = int(boss.get("color", -1))
+		data.boss_param = int(boss.get("param", 0))
+		if data.boss_mechanic == BossCatalog.MECHANIC_FREEZE_ROW:
+			data.boss_param = clampi(data.boss_param, 0, maxi(data.board_size.y - 1, 0))
 	data.layout = _generate_layout(rng, data.board_size)
 	data.initial_gravity_direction = _initial_gravity_direction(data.modifiers)
 	var base_target := base_target_for_floor(floor_number)
@@ -97,6 +105,8 @@ func generate(
 	if data.board_size.x < GridManager.DEFAULT_SIZE.x or data.board_size.y < GridManager.DEFAULT_SIZE.y:
 		data.target_score = int(round(float(data.target_score) * 0.9 / 10.0)) * 10
 	data.turn_limit = turn_limit_for_floor(floor_number)
+	if data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX and data.boss_param > 0:
+		data.turn_limit = maxi(data.turn_limit - data.boss_param, 2)
 	data.reward_options = _reward_table.generate_options(
 		rng,
 		floor_number,

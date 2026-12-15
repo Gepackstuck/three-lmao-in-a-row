@@ -215,6 +215,29 @@ func _play_floor(
 				cascade_bonus += maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.BLOCK_LEVER:
 				lever_blocked = true
+	var boss_mechanic: StringName = &""
+	var boss_param := 0
+	if data.floor_type == FloorData.FloorType.BOSS:
+		boss_mechanic = data.boss_mechanic
+		boss_param = data.boss_param
+		match boss_mechanic:
+			BossCatalog.MECHANIC_BAN_COLOR:
+				if data.boss_color >= 0:
+					banned_color = data.boss_color
+			BossCatalog.MECHANIC_FREEZE_ROW:
+				if boss_param >= 0 and boss_param < grid.height:
+					for x in grid.width:
+						var row_cell := Vector2i(x, boss_param)
+						if not grid.is_empty(row_cell):
+							grid.freeze_cell(row_cell, 2)
+			BossCatalog.MECHANIC_FREEZE_CELLS:
+				start_frozen += maxi(boss_param, 1)
+			BossCatalog.MECHANIC_MIN_GROUP_FOUR:
+				min_group = 4
+			BossCatalog.MECHANIC_BLOCK_LEVER:
+				lever_blocked = true
+			_:
+				pass
 	var has_free := RelicEffects.has_free_rotation(state) or floor_free or pending_free_levers > 0
 	lever_max = 1 + (1 if (RelicEffects.has_free_rotation(state) or floor_free) else 0) + pending_free_levers
 	var lever_uses_left := 0 if lever_blocked else lever_max
@@ -259,6 +282,17 @@ func _play_floor(
 				_resolve_cascades(manager, state, grid, gravity, logic, deck, banned_color, min_group, cascade_bonus)
 		grid.tick_cell_statuses()
 		manager.finish_turn()
+		if manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
+			match boss_mechanic:
+				BossCatalog.MECHANIC_CHARGE_DRAIN:
+					state.drain_gravity_charges(maxi(boss_param, 1))
+				BossCatalog.MECHANIC_GRAVITY_SHIFT:
+					var period := maxi(boss_param, 1)
+					if manager.get_turns_used() % period == 0:
+						var next_direction := _next_gravity_direction(gravity.current_dir)
+						gravity.force_direction(next_direction)
+				_:
+					pass
 		if manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE \
 				and manager.get_turns_used() >= manager.get_turn_limit() \
 				and manager.get_floor_score() < manager.get_target_score():
@@ -279,6 +313,17 @@ func _play_floor(
 			manager.grant_extra_turns(2)
 		else:
 			manager.apply_damage(9999)
+
+
+func _next_gravity_direction(direction: GravityController.Direction) -> GravityController.Direction:
+	match direction:
+		GravityController.Direction.DOWN:
+			return GravityController.Direction.RIGHT
+		GravityController.Direction.RIGHT:
+			return GravityController.Direction.UP
+		GravityController.Direction.UP:
+			return GravityController.Direction.LEFT
+	return GravityController.Direction.DOWN
 
 
 func _consume_pending_route_upgrades(state: RunState) -> void:

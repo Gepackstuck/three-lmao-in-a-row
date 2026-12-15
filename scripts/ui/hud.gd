@@ -317,7 +317,8 @@ func update_floor_rules(
 	color_goal_progress: int = 0,
 	color_goal_target: int = 0,
 	act: int = 1,
-	max_acts: int = 3
+	max_acts: int = 3,
+	boss_rule: String = ""
 ) -> void:
 	if _rules_label == null:
 		return
@@ -329,6 +330,8 @@ func update_floor_rules(
 		if modifier.effect_type == FloorModifier.EffectType.COLOR_COLLECTION_GOAL and color_goal_target > 0:
 			line += " (%d/%d)" % [mini(color_goal_progress, color_goal_target), color_goal_target]
 		lines.append(line.to_upper())
+	if not boss_rule.is_empty():
+		lines.append(boss_rule.to_upper())
 	if lines.is_empty():
 		lines.append("БЕЗ ОСОБЫХ ПРАВИЛ")
 	var rules_signature := "|".join(lines)
@@ -351,7 +354,9 @@ func update_floor_rules(
 			color_goal_target,
 			line
 		))
-	if modifiers.is_empty() and _rules_chips != null:
+	if not boss_rule.is_empty() and _rules_chips != null:
+		_rules_chips.add_child(_build_text_rule_chip(boss_rule.to_upper(), COLOR_PINK))
+	if modifiers.is_empty() and boss_rule.is_empty() and _rules_chips != null:
 		_rules_chips.add_child(_build_rule_chip(null, 0, 0, "БЕЗ ОСОБЫХ ПРАВИЛ"))
 	_rules_label.text = "\n\n".join(lines)
 	_fit_run_panel.call_deferred()
@@ -390,6 +395,30 @@ func _build_rule_chip(
 			text += " %d/%d" % [mini(color_goal_progress, color_goal_target), color_goal_target]
 	var label := _make_label(text, 12, accent.lightened(0.14))
 	chip.add_child(label)
+	return chip
+
+
+func _build_text_rule_chip(text: String, accent: Color) -> PanelContainer:
+	var chip := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.05, 0.135, 0.92)
+	style.border_color = Color(accent.r, accent.g, accent.b, 0.7)
+	style.border_width_left = 3
+	style.border_width_top = 1
+	style.border_width_right = 1
+	style.border_width_bottom = 1
+	style.corner_radius_top_left = 9
+	style.corner_radius_top_right = 9
+	style.corner_radius_bottom_right = 9
+	style.corner_radius_bottom_left = 9
+	style.content_margin_left = 10.0
+	style.content_margin_right = 10.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	chip.add_theme_stylebox_override("panel", style)
+	chip.tooltip_text = text
+	chip.mouse_filter = Control.MOUSE_FILTER_PASS
+	chip.add_child(_make_label(text, 12, accent.lightened(0.14)))
 	return chip
 
 

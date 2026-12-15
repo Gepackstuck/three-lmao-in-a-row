@@ -13,6 +13,11 @@ var initial_gravity_direction: GravityController.Direction = GravityController.D
 var target_score: int = 0
 var turn_limit: int = 0
 var boss_name: String = ""
+var boss_id: StringName = &""
+var boss_mechanic: StringName = &""
+var boss_description: String = ""
+var boss_color: int = -1
+var boss_param: int = 0
 var reward_options: Array[RewardOffer] = []
 
 
@@ -69,6 +74,11 @@ func to_dict() -> Dictionary:
 		"target_score": target_score,
 		"turn_limit": turn_limit,
 		"boss_name": boss_name,
+		"boss_id": String(boss_id),
+		"boss_mechanic": String(boss_mechanic),
+		"boss_description": boss_description,
+		"boss_color": boss_color,
+		"boss_param": boss_param,
 		"reward_options": reward_dicts,
 	}
 
@@ -106,6 +116,14 @@ static func from_dict(data: Dictionary) -> FloorData:
 	floor_data.target_score = maxi(int(data.get("target_score", 0)), 0)
 	floor_data.turn_limit = maxi(int(data.get("turn_limit", 0)), 0)
 	floor_data.boss_name = str(data.get("boss_name", ""))
+	var boss_id_text := str(data.get("boss_id", ""))
+	floor_data.boss_id = StringName(boss_id_text) if not boss_id_text.is_empty() else &""
+	var boss_mechanic_text := str(data.get("boss_mechanic", ""))
+	floor_data.boss_mechanic = StringName(boss_mechanic_text) \
+		if not boss_mechanic_text.is_empty() else &""
+	floor_data.boss_description = str(data.get("boss_description", ""))
+	floor_data.boss_color = int(data.get("boss_color", -1))
+	floor_data.boss_param = maxi(int(data.get("boss_param", 0)), 0)
 	var rewards_value: Variant = data.get("reward_options", [])
 	if rewards_value is Array:
 		var raw_rewards: Array = rewards_value

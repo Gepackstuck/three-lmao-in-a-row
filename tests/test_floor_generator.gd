@@ -183,8 +183,10 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	assert_equal(final_floor.floor_type, FloorData.FloorType.BOSS)
 	assert_true(final_floor.target_score >= 3000)
 	assert_true(final_floor.target_score > first.target_score * 20)
-	assert_equal(final_floor.turn_limit, FloorGenerator.turn_limit_for_floor(FloorGenerator.FINAL_FLOOR))
-	assert_equal(final_floor.turn_limit, 9)
+	var final_expected_turns := FloorGenerator.turn_limit_for_floor(FloorGenerator.FINAL_FLOOR)
+	if final_floor.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
+		final_expected_turns = maxi(final_expected_turns - final_floor.boss_param, 2)
+	assert_equal(final_floor.turn_limit, final_expected_turns)
 	for floor_number in range(4, FloorGenerator.FINAL_FLOOR + 1):
 		var data := generator.generate(777, floor_number, _fresh_state())
 		assert_equal(data.modifiers.size(), FloorGenerator.MAX_MODIFIERS)
@@ -201,7 +203,11 @@ func test_hard_difficulty_curve_values() -> void:
 	for floor_number in guaranteed_targets.keys():
 		var data := generator.generate(12345, floor_number, _fresh_state())
 		assert_equal(data.target_score, int(guaranteed_targets[floor_number]))
-		assert_equal(data.turn_limit, FloorGenerator.turn_limit_for_floor(floor_number))
+		var guaranteed_turns := FloorGenerator.turn_limit_for_floor(floor_number)
+		if data.floor_type == FloorData.FloorType.BOSS \
+				and data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
+			guaranteed_turns = maxi(guaranteed_turns - data.boss_param, 2)
+		assert_equal(data.turn_limit, guaranteed_turns)
 	for seed_value in TEST_SEEDS:
 		for floor_number in range(1, FloorGenerator.FINAL_FLOOR + 1):
 			var data := generator.generate(seed_value, floor_number, _fresh_state())
@@ -216,7 +222,11 @@ func test_hard_difficulty_curve_values() -> void:
 			if data.board_size.x < GridManager.DEFAULT_SIZE.x or data.board_size.y < GridManager.DEFAULT_SIZE.y:
 				expected = int(round(float(expected) * 0.9 / 10.0)) * 10
 			assert_equal(data.target_score, expected)
-			assert_equal(data.turn_limit, FloorGenerator.turn_limit_for_floor(floor_number))
+			var expected_turn_limit := FloorGenerator.turn_limit_for_floor(floor_number)
+			if data.floor_type == FloorData.FloorType.BOSS \
+					and data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
+				expected_turn_limit = maxi(expected_turn_limit - data.boss_param, 2)
+			assert_equal(data.turn_limit, expected_turn_limit)
 	assert_equal(FloorGenerator.base_target_for_floor(1), 130.0)
 	assert_equal(FloorGenerator.base_target_for_floor(2), 215.0)
 	assert_equal(FloorGenerator.base_target_for_floor(3), 330.0)
@@ -310,3 +320,55 @@ func test_early_floors_gate_elite_and_curses() -> void:
 				floor_three_has_curse = true
 	assert_true(floor_three_has_elite)
 	assert_true(floor_three_has_curse)
+
+
+func test_boss_archetypes_are_deterministic_and_serialized() -> void:
+	var bosses := BossCatalog.all_bosses()
+	assert_true(bosses.size() >= 6 and bosses.size() <= 9)
+	var boss_ids: Array[StringName] = []
+	var mechanics: Array[StringName] = []
+	for boss in bosses:
+		var boss_id: StringName = boss.get("id", &"")
+		var mechanic: StringName = boss.get("mechanic", &"")
+		assert_false(boss_id == &"")
+		assert_false(str(boss.get("name", "")).is_empty())
+		assert_false(str(boss.get("description", "")).is_empty())
+		assert_false(boss_ids.has(boss_id))
+		assert_false(mechanics.has(mechanic))
+		boss_ids.append(boss_id)
+		mechanics.append(mechanic)
+	var generator := FloorGenerator.new()
+	var picked_ids: Dictionary = {}
+	for seed_value in range(0, 40):
+		for floor_number in [4, 8, 12, 16]:
+			var first := generator.generate(seed_value, floor_number, _fresh_state())
+			var second := generator.generate(seed_value, floor_number, _fresh_state())
+			assert_equal(first.floor_type, FloorData.FloorType.BOSS)
+			assert_equal(first.boss_id, second.boss_id)
+			assert_equal(first.boss_mechanic, second.boss_mechanic)
+			assert_equal(first.boss_name, second.boss_name)
+			assert_equal(first.boss_name, second.boss_name)
+			assert_false(first.boss_id == &"")
+			assert_false(first.boss_mechanic == &"")
+			assert_false(first.boss_description.is_empty())
+			picked_ids[first.boss_id] = true
+			if first.boss_mechanic == BossCatalog.MECHANIC_BAN_COLOR:
+				assert_true(
+					first.boss_color == GridManager.PieceType.RED
+					or first.boss_color == GridManager.PieceType.BLUE
+					or first.boss_color == GridManager.PieceType.GREEN
+				)
+			if first.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
+				assert_equal(
+					first.turn_limit,
+					maxi(FloorGenerator.turn_limit_for_floor(floor_number) - first.boss_param, 2)
+				)
+			var rebuilt := FloorData.from_dict(first.to_dict())
+			assert_equal(rebuilt.boss_id, first.boss_id)
+			assert_equal(rebuilt.boss_mechanic, first.boss_mechanic)
+			assert_equal(rebuilt.boss_name, first.boss_name)
+			assert_equal(rebuilt.boss_description, first.boss_description)
+			assert_equal(rebuilt.boss_color, first.boss_color)
+			assert_equal(rebuilt.boss_param, first.boss_param)
+			assert_equal(rebuilt.turn_limit, first.turn_limit)
+	assert_true(picked_ids.size() >= 5)

@@ -55,6 +55,8 @@ var _sky_material: ShaderMaterial
 var _pointer_parallax := Vector2.ZERO
 var _floor_banned_color := -1
 var _floor_min_group_size := 3
+var _floor_boss_mechanic: StringName = &""
+var _floor_boss_param := 0
 var _lever_uses_left := 0
 var _lever_uses_max := 0
 var _floor_cascade_bonus := 0
@@ -481,6 +483,8 @@ func _save_active_run() -> void:
 	data["floor_cascade_bonus"] = _floor_cascade_bonus
 	data["floor_banned_color"] = _floor_banned_color
 	data["floor_min_group_size"] = _floor_min_group_size
+	data["floor_boss_mechanic"] = String(_floor_boss_mechanic)
+	data["floor_boss_param"] = _floor_boss_param
 	data["floor_start_frozen_count"] = _floor_start_frozen_count
 	data["floor_turn_damage"] = _floor_turn_damage
 	data["color_goal_color"] = _color_goal_color
@@ -539,6 +543,9 @@ func _load_saved_run() -> bool:
 	_floor_cascade_bonus = int(data.get("floor_cascade_bonus", 0))
 	_floor_banned_color = int(data.get("floor_banned_color", -1))
 	_floor_min_group_size = int(data.get("floor_min_group_size", MatchThreeLogic.MIN_MATCH_LENGTH))
+	var boss_mechanic_text := str(data.get("floor_boss_mechanic", ""))
+	_floor_boss_mechanic = StringName(boss_mechanic_text) if not boss_mechanic_text.is_empty() else &""
+	_floor_boss_param = maxi(int(data.get("floor_boss_param", 0)), 0)
 	_floor_start_frozen_count = int(data.get("floor_start_frozen_count", 0))
 	_floor_turn_damage = int(data.get("floor_turn_damage", 0))
 	_color_goal_color = int(data.get("color_goal_color", -1))
@@ -656,6 +663,8 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 	_floor_turn_damage = 0
 	_floor_banned_color = -1
 	_floor_min_group_size = MatchThreeLogic.MIN_MATCH_LENGTH
+	_floor_boss_mechanic = &""
+	_floor_boss_param = 0
 	_color_goal_color = -1
 	_color_goal_target = 0
 	_color_goal_progress = 0
@@ -675,17 +684,54 @@ func _apply_floor_modifiers(data: FloorData) -> void:
 				_floor_turn_damage = maxi(modifier.effect_value, 1)
 			FloorModifier.EffectType.START_FROZEN:
 				_floor_start_frozen_count += maxi(modifier.effect_value, 1)
+			FloorModifier.EffectType.BANE_COLOR:
+				_floor_banned_color = modifier.color
+			FloorModifier.EffectType.MIN_GROUP_FOUR:
+				_floor_min_group_size = 4
+			FloorModifier.EffectType.BLOCK_LEVER:
+				lever_blocked = true
+	if data.floor_type == FloorData.FloorType.BOSS:
+		_floor_boss_mechanic = data.boss_mechanic
+		_floor_boss_param = data.boss_param
+		match _floor_boss_mechanic:
+			BossCatalog.MECHANIC_BAN_COLOR:
+				if data.boss_color >= 0:
+					_floor_banned_color = data.boss_color
+			BossCatalog.MECHANIC_FREEZE_ROW:
+				_apply_freeze_row(data.boss_param, 2)
+			BossCatalog.MECHANIC_FREEZE_CELLS:
+				_apply_start_frozen_cells(maxi(data.boss_param, 1))
+			BossCatalog.MECHANIC_MIN_GROUP_FOUR:
+				_floor_min_group_size = 4
+			BossCatalog.MECHANIC_BLOCK_LEVER:
+				lever_blocked = true
+			_:
+				pass
 	if _floor_start_frozen_count > 0:
 		_apply_start_frozen_cells(_floor_start_frozen_count)
 	var has_free_rotation := RelicEffects.has_free_rotation(_run_state) or floor_free_rotation
 	var pending_free_levers := _run_state.pending_route_free_levers
 	_run_state.pending_route_free_levers = 0
+	if lever_blocked:
+		_lever_uses_max = 0
+		_lever_uses_left = 0
+		_run_state.free_rotations_remaining = 0
+		return
 	_lever_uses_max = BASE_LEVER_USES_PER_FLOOR + (1 if has_free_rotation else 0) + pending_free_levers
 	_lever_uses_left = _lever_uses_max
 	var free_rotations := 0
 	if has_free_rotation or pending_free_levers > 0:
 		free_rotations = maxi(RelicEffects.free_rotations_per_floor(_run_state), _lever_uses_max)
 	_run_state.free_rotations_remaining = free_rotations
+
+
+func _apply_freeze_row(row: int, turns: int) -> void:
+	if _grid == null or row < 0 or row >= _grid.height:
+		return
+	for x in _grid.width:
+		var cell := Vector2i(x, row)
+		if not _grid.is_empty(cell):
+			_grid.freeze_cell(cell, turns)
 
 
 func _apply_start_frozen_cells(count: int) -> void:
@@ -820,6 +866,8 @@ func _on_floor_started(data: FloorData) -> void:
 	_play_transition_wipe(Color(1.0, 0.84, 0.42, 1.0), 0.26, 0.32)
 	if data.floor_type == FloorData.FloorType.BOSS and not data.boss_name.is_empty():
 		_fx.show_banner("БОСС: %s" % data.boss_name, Color(1.0, 0.52, 0.84, 1.0))
+		if not data.boss_description.is_empty():
+			_hud.show_message("БОСС %s: %s" % [data.boss_name, data.boss_description], 4.5)
 	else:
 		_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
 	if data.has_modifier(FloorModifier.EffectType.IMMOVABLE_COLOR):
@@ -1936,12 +1984,39 @@ func _finish_turn_effects(before_snapshot: Dictionary) -> void:
 	_run_manager.finish_turn()
 	_run_state = _run_manager.get_run_state()
 	if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
+		_apply_boss_turn_effect()
 		if _run_manager.get_turns_used() >= _run_manager.get_turn_limit():
 			_handle_floor_failure()
 		if _run_state != null and _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
 			_push_undo(before_snapshot)
 	_set_resolving(false)
 	_save_active_run()
+
+
+func _apply_boss_turn_effect() -> void:
+	if _run_state == null or _gravity == null:
+		return
+	match _floor_boss_mechanic:
+		BossCatalog.MECHANIC_CHARGE_DRAIN:
+			var drained := _gravity.drain_charges(maxi(_floor_boss_param, 1))
+			if drained > 0:
+				_sync_state_from_gravity()
+				_hud.show_message("ПЕПЕЛЬНЫЙ МАГ СЖЁГ %d ЗАРЯД РЫЧАГА" % drained)
+		BossCatalog.MECHANIC_GRAVITY_SHIFT:
+			var period := maxi(_floor_boss_param, 1)
+			if _run_manager.get_turns_used() % period != 0:
+				return
+			var next_dir: GravityController.Direction = _direction_from_value(
+				posmod(int(_gravity.current_dir) + 1, 4)
+			)
+			_gravity.force_direction(next_dir)
+			_sync_state_from_gravity()
+			_board_visual.set_table_yaw(BoardVisual.table_yaw_for_gravity(next_dir))
+			_board_visual.refresh_status_markers()
+			_hud.show_message("КОРОЛЬ БАЛАГАНА ПОВЕРНУЛ ГРАВИТАЦИЮ!")
+			_fx.show_banner("ГРАВИТАЦИЯ ПОВЕРНУЛАСЬ!", Color(0.72, 0.66, 1.0, 1.0))
+		_:
+			pass
 
 
 func _handle_floor_failure() -> void:
@@ -3451,7 +3526,17 @@ func _refresh_floor_rules_hud() -> void:
 		return
 	var act: int = (_floor_data.floor_number - 1) / 4 + 1
 	var max_acts: int = (int(_run_manager.max_floors) + 3) / 4
-	_hud.update_floor_rules(_floor_data.modifiers, _color_goal_progress, _color_goal_target, act, max_acts)
+	var boss_rule := ""
+	if _floor_data.floor_type == FloorData.FloorType.BOSS and not _floor_data.boss_description.is_empty():
+		boss_rule = "БОСС %s: %s" % [_floor_data.boss_name, _floor_data.boss_description]
+	_hud.update_floor_rules(
+		_floor_data.modifiers,
+		_color_goal_progress,
+		_color_goal_target,
+		act,
+		max_acts,
+		boss_rule
+	)
 
 
 func _floor_type_label(floor_type: FloorData.FloorType) -> String:
