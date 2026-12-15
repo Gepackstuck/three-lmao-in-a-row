@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"gilded_pocket"
 display_name = "Золотой карман"
-description = "Золотые клетки дают +2 золота при очистке."
+description = "Золотые клетки дают +2 золота при очистке"
 rarity = 1
 effect_type = 14
 effect_value = 2

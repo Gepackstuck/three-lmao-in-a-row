@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"green_synergy"
 display_name = "Зелёный избыток"
-description = "2+ зелёных карт: зелёные матчи дают +50% очков."
+description = "2+ зелёных карт: зелёные матчи дают +50% очков"
 mutation_type = 1
 trigger_color = 2
 trigger_count = 2
 effect_value = 50
-discovery_hint = "Зелёные матчи иногда приносят больше очков, чем должны."
+discovery_hint = "Зелёные матчи иногда приносят больше очков, чем должны"

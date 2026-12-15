@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"blue_heart"
 display_name = "Ледяное сердце"
-description = "Каждый синий матч даёт +1 к множителю."
+description = "За совпадение синих фишек: +1 к множителю"
 rarity = 2
 effect_type = 8
 effect_value = 1

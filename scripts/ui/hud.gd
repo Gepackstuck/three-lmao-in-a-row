@@ -153,7 +153,7 @@ func update_gravity(
 ) -> void:
 	_gravity_indicator.set_direction(direction)
 	_direction_label.text = "ВНИЗ"
-	_direction_label.tooltip_text = "Гравитация всегда тянет к нижнему краю экрана. Рычаг поворачивает стол, сдувает крайнюю линию и пересыпает фишки."
+	_direction_label.tooltip_text = "Гравитация всегда тянет к нижнему краю экрана; Рычаг поворачивает стол, сдувает крайнюю линию и пересыпает фишки"
 	var has_free := free_rotations > 0
 	var can_pay := charges > 0 or has_free
 	_rotate_button.disabled = is_resolving or lever_uses_left <= 0 or not can_pay
@@ -186,8 +186,8 @@ func _rotate_tooltip(
 	if charges <= 0 and free_rotations <= 0:
 		return "Заряды рычага закончились"
 	if free_rotations > 0:
-		return "Бесплатных поворотов рычага: %d, заряды не тратятся. Сдувает край, пересыпает и добирает фишки" % free_rotations
-	return "Повернуть стол на 90 градусов, сдуть край, пересыпать и добрать фишки. Заряды рычага: %d / %d" % [charges, max_charges]
+		return "Бесплатных поворотов рычага: %d, заряды не тратятся; Сдувает край, пересыпает и добирает фишки" % free_rotations
+	return "Повернуть стол на 90 градусов, сдуть край, пересыпать и добрать фишки; Заряды рычага: %d / %d" % [charges, max_charges]
 
 
 func update_run(
@@ -207,7 +207,7 @@ func update_run(
 	elif run_state.is_puzzle: _profile_label.text = "ГОЛОВОЛОМКА / " + _profile_label.text
 	_profile_label.tooltip_text = _profile_label.text + "\n" + RunSetupCatalog.deck_passive_text(run_state.deck_id)
 	_run_total_label.text = "ОЧКИ ЗАБЕГА: " + UiStyle.format_number(run_state.run_score)
-	_run_total_label.tooltip_text = "Очки за весь забег. Сид: %d" % run_state.run_seed
+	_run_total_label.tooltip_text = "Очки за весь забег; Сид: %d" % run_state.run_seed
 	_encounter_label.text = floor_type_label
 	_encounter_label.tooltip_text = floor_type_label
 	if endless:
@@ -218,7 +218,7 @@ func update_run(
 		var act := (floor_number - 1) / 4 + 1
 		var max_acts := (max_floors + 3) / 4
 		if endless:
-			_act_label.text = "БЕСКОН."
+			_act_label.text = "БЕСКОН"
 			_act_label.tooltip_text = "БЕСКОНЕЧНЫЙ ЗАБЕГ"
 		else:
 			_act_label.text = "АКТ %d/%d" % [act, max_acts]
@@ -938,7 +938,7 @@ func _build_deck_dock() -> void:
 	_undo_button = _make_small_button()
 	_undo_button.text = "ОТМЕНА [Z]"
 	_undo_button.add_theme_font_size_override("font_size", 10)
-	_undo_button.tooltip_text = "Отменить последний ход. Две отмены на этаж."
+	_undo_button.tooltip_text = "Отменить последний ход; Две отмены на этаж"
 	_undo_button.pressed.connect(_on_undo_pressed)
 	_undo_button.disabled = true
 	_deck_dock.add_child(_undo_button)
@@ -964,7 +964,7 @@ func _build_deck_popup() -> void:
 	_run_total_label.clip_text = true
 	_run_total_label.custom_minimum_size.x = 170
 	header.add_child(_run_total_label)
-	var hint := _make_label("Наведи: эффект · Нажми: закрепить", 9, COLOR_MUTED)
+	var hint := _make_label("Наведи: эффект / Нажми: закрепить", 9, COLOR_MUTED)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hint.clip_text = true
@@ -1327,10 +1327,10 @@ func set_combo_heat(depth: int, hits: int) -> void:
 
 
 func show_turn_summary(points: int, waves: int, groups: int) -> void:
-	_last_formula_text = "ЗА ХОД: +%s · ВОЛН: %d · ГРУПП: %d" % [UiStyle.format_number(points), waves, groups]
+	_last_formula_text = "ЗА ХОД: +%s / ВОЛН: %d / ГРУПП: %d" % [UiStyle.format_number(points), waves, groups]
 	_last_formula_color = COLOR_YELLOW
 	_formula_label.text = _last_formula_text
-	_formula_label.tooltip_text = "Сумма всех групп, взрывов и бонусов за этот ход. Сила и множитель выше — последняя группа."
+	_formula_label.tooltip_text = "Сумма всех групп, взрывов и бонусов за этот ход; Сила и множитель выше — последняя группа"
 	_formula_label.add_theme_color_override("font_color", COLOR_YELLOW)
 
 

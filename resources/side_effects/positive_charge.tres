@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"positive_charge"
 display_name = "Зарядный бонус"
-description = "+1 заряд рычага."
+description = "+1 заряд рычага"
 side_effect_type = 0
 value = 1
 weight = 9.0

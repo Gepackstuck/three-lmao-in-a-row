@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"negative_deep_freeze"
 display_name = "Глубокий мороз"
-description = "Случайная фишка замораживается на 3 хода."
+description = "Случайная фишка замораживается на 3 хода"
 side_effect_type = 3
 value = 3
 weight = 3.0

@@ -220,7 +220,7 @@ func show_menu(meta, muted: bool = false, run_active: bool = false) -> void:
 	_meta = meta
 	_muted = muted
 	_run_active = run_active
-	_subtitle_label.text = "П Е Р Е Г Р Е В  ·  ПАУЗА" if run_active else "П Е Р Е Г Р Е В"
+	_subtitle_label.text = "П Е Р Е Г Р Е В  /  ПАУЗА" if run_active else "П Е Р Е Г Р Е В"
 	_profile_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	_record_label.text = "РЕКОРД: %s / ЛУЧШИЙ ЭТАЖ: %d" % [
 		UiStyle.format_number(int(meta.best_run_score)),

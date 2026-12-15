@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"bane_red"
 display_name = "Красное табу"
-description = "Красные фишки приносят только 50% очков. Цель этажа ниже на 10%."
+description = "Красные фишки приносят только 50% очков; Цель этажа ниже на 10%"
 effect_type = 7
 effect_value = 0
 color = 0

@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"purple_lens"
 display_name = "Фиолетовая линза"
-description = "Первая фиолетовая карта в матче срабатывает дважды."
+description = "Первая фиолетовая карта в совпадении срабатывает дважды"
 rarity = 3
 effect_type = 4
 effect_value = 0

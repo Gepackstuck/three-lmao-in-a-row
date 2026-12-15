@@ -70,7 +70,7 @@ func _ready() -> void:
 	hint_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 8))
 	sidebar.add_child(hint_panel)
 	var hint := ColorText.make_label(
-		"БОССА ПРОПУСТИТЬ НЕЛЬЗЯ.\nВЫБОР ДЕЙСТВУЕТ ДО КОНЦА ЗАБЕГА.",
+		"БОССА ПРОПУСТИТЬ НЕЛЬЗЯ\nВЫБОР ДЕЙСТВУЕТ ДО КОНЦА ЗАБЕГА",
 		11,
 		UiStyle.COLOR_MUTED
 	)

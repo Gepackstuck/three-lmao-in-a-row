@@ -102,7 +102,7 @@ func show_leaderboard(meta) -> void:
 		int(meta.best_win_streak),
 		int(meta.best_daily_streak),
 	]
-	_footer_label.text = "РЕЙТИНГ ХРАНИТСЯ ЛОКАЛЬНО. СЫГРАЙ ЗАБЕГ, ЧТОБЫ ПОДНЯТЬСЯ ВЫШЕ."
+	_footer_label.text = "РЕЙТИНГ ХРАНИТСЯ ЛОКАЛЬНО; СЫГРАЙ ЗАБЕГ, ЧТОБЫ ПОДНЯТЬСЯ ВЫШЕ"
 	_refresh()
 	visible = true
 	_list_scroll.scroll_vertical = 0

@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"block_lever"
 display_name = "Заклинивший рычаг"
-description = "Рычаг нельзя использовать на этом этаже."
+description = "Рычаг нельзя использовать на этом этаже"
 effect_type = 8
 effect_value = 0
 color = -1

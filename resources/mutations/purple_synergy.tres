@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"purple_synergy"
 display_name = "Фиолетовая выгода"
-description = "2+ фиолетовых карт: фиолетовые матчи дают +25% очков."
+description = "2+ фиолетовых карт: фиолетовые матчи дают +25% очков"
 mutation_type = 1
 trigger_color = 4
 trigger_count = 2
 effect_value = 25
-discovery_hint = "Фиолетовые матчи иногда приносят больше очков."
+discovery_hint = "Фиолетовые матчи иногда приносят больше очков"

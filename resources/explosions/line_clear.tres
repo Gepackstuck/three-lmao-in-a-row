@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"line_clear"
 display_name = "Разлом"
-description = "Случайная строка или столбец очищается."
+description = "Случайная строка или столбец очищается"
 explosion_type = 2
 weight = 1.0

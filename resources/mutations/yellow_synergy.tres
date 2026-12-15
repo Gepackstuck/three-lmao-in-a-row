@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"yellow_synergy"
 display_name = "Жёлтая жадность"
-description = "3+ жёлтых карт: жёлтые матчи дают +100% очков."
+description = "3+ жёлтых карт: жёлтые матчи дают +100% очков"
 mutation_type = 1
 trigger_color = 3
 trigger_count = 3
 effect_value = 100
-discovery_hint = "Жёлтые матчи иногда удваивают очки."
+discovery_hint = "Жёлтые матчи иногда удваивают очки"

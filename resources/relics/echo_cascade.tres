@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"echo_cascade"
 display_name = "Эхо каскада"
-description = "Каскад со 2-го шага даёт +1 заряд рычага."
+description = "Каждое совпадение после падения фишек в этом же ходу даёт +1 заряд рычага"
 rarity = 2
 effect_type = 2
 effect_value = 1

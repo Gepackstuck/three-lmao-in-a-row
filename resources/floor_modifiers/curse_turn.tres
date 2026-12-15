@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"curse_turn"
 display_name = "Тесный этаж"
-description = "Проклятие: этот этаж начинается с -1 ходом."
+description = "Проклятие: этот этаж начинается с -1 ходом"
 effect_type = 10
 effect_value = -1
 color = -1

@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"cell_alchemist"
 display_name = "Алхимик клеток"
-description = "Каждый этаж начинается с +1 особой клеткой."
+description = "Каждый этаж начинается с +1 особой клеткой"
 rarity = 3
 effect_type = 18
 effect_value = 1

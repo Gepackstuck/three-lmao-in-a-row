@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_piece_seed"
 display_name = "Семя фишки"
-description = "Добавляет новую фишку в пустую клетку."
+description = "Добавляет новую фишку в пустую клетку"
 shard_type = 5
 effect_value = 1
 secondary_value = -1

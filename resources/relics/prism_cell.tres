@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"prism_cell"
 display_name = "Радужная призма"
-description = "Радужные клетки дают ещё +1 к множителю."
+description = "Радужные клетки дают ещё +1 к множителю"
 rarity = 2
 effect_type = 16
 effect_value = 1

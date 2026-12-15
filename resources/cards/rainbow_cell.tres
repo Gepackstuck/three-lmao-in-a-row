@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"rainbow_cell"
 display_name = "Радужная клетка"
-description = "Группа 3+ любого цвета: +5 силы и 1 радужная клетка (+1 к множителю при матче)."
+description = "За совпадение 3+ фишек любого цвета\n+5 силы\nДелает 1 случайную клетку радужной: она даёт +1 к множителю совпадения"
 color = -2
 tier = 0
 effect_type = &"spawn_rainbow_cells"

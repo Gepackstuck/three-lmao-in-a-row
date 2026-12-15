@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"red_orb"
 display_name = "Красный шар"
-description = "Группа 3+ красных: +1 к множителю."
+description = "За совпадение 3+ красных фишек\n+1 к множителю"
 color = 0
 tier = 0
 effect_type = &"none"

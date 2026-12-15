@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"positive_card"
 display_name = "Случайная карта"
-description = "+1 случайная карта в колоду."
+description = "+1 случайная карта в колоду"
 side_effect_type = 1
 value = 1
 weight = 4.0

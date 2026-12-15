@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"iron_ingot"
 display_name = "Железный слиток"
-description = "Каждый матч на каскаде 2+ даёт +15 силы."
+description = "Каждое совпадение после падения фишек в этом же ходу даёт +15 силы"
 rarity = 2
 effect_type = 10
 effect_value = 15

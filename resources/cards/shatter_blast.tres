@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"shatter_blast"
 display_name = "Осколочный взрыв"
-description = "Группа 3+ зелёных: +25 силы и 1 бомба на поле."
+description = "За совпадение 4+ зелёных фишек\n+25 силы\nСтавит 1 бомбу на случайную клетку: при очистке взрывает область 3×3"
 color = 2
 tier = 1
 effect_type = &"spawn_bomb_cells"

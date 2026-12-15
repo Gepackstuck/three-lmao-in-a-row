@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"blue_freeze_resistance"
 display_name = "Синяя броня"
-description = "3+ синих карт: синие фишки нельзя заморозить."
+description = "3+ синих карт: синие фишки нельзя заморозить"
 mutation_type = 2
 trigger_color = 1
 trigger_count = 3
 effect_value = 0
-discovery_hint = "Синие фишки иногда игнорируют заморозку."
+discovery_hint = "Синие фишки иногда игнорируют заморозку"

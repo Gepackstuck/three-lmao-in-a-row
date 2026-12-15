@@ -121,7 +121,7 @@ func _ready() -> void:
 	_endless_button = Button.new()
 	_endless_button.toggle_mode = true
 	_endless_button.text = "БЕСКОНЕЧНЫЙ РЕЖИМ: ВЫКЛ"
-	_endless_button.tooltip_text = "После 12-го этажа забег продолжится с растущей целью."
+	_endless_button.tooltip_text = "После 12-го этажа забег продолжится с растущей целью"
 	_endless_button.custom_minimum_size = Vector2(250.0, 38.0)
 	UiStyle.style_secondary_button(_endless_button, 13)
 	_endless_button.toggled.connect(_on_endless_toggled)
@@ -513,10 +513,10 @@ func _deck_status_text(deck_id: StringName, unlocked: bool) -> String:
 		var index := RunSetupCatalog.deck_index(deck_id)
 		if index > 0:
 			var previous_id: StringName = decks[index - 1].get("id", &"base")
-			return "ЗАКРЫТО: ПРОЙДИ КОЛОДУ %s ХОТЯ БЫ НА A0." % str(
+			return "ЗАКРЫТО: ПРОЙДИ КОЛОДУ %s ХОТЯ БЫ НА A0" % str(
 				decks[index - 1].get("title", str(previous_id))
 			)
-		return "ЗАКРЫТО."
+		return "ЗАКРЫТО"
 	if _meta == null:
 		return ""
 	var cleared := int(_meta.deck_cleared_level(deck_id))
@@ -525,7 +525,7 @@ func _deck_status_text(deck_id: StringName, unlocked: bool) -> String:
 			cleared,
 			UiStyle.format_number(_deck_best_score(deck_id)),
 		]
-	return "НЕ ПРОЙДЕНА: ПОБЕДИ НА СТАВКЕ A0, ЧТОБЫ ОТКРЫТЬ СЛЕДУЮЩУЮ КОЛОДУ."
+	return "НЕ ПРОЙДЕНА: ПОБЕДИ НА СТАВКЕ A0, ЧТОБЫ ОТКРЫТЬ СЛЕДУЮЩУЮ КОЛОДУ"
 
 
 func _stake_status_text(
@@ -537,8 +537,8 @@ func _stake_status_text(
 	if unlocked:
 		return ""
 	if not deck_unlocked:
-		return "СНАЧАЛА ОТКРОЙ КОЛОДУ."
-	return "ЗАКРЫТО: ПРОЙДИ СТАВКУ A%d НА КОЛОДЕ %s." % [
+		return "СНАЧАЛА ОТКРОЙ КОЛОДУ"
+	return "ЗАКРЫТО: ПРОЙДИ СТАВКУ A%d НА КОЛОДЕ %s" % [
 		maxi(level - 1, 0),
 		str(RunSetupCatalog.deck_by_id(deck_id).get("title", "")),
 	]

@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"neutral_shuffle"
 display_name = "Случайная рокировка"
-description = "Две случайные фишки меняются местами."
+description = "Две случайные фишки меняются местами"
 side_effect_type = 6
 value = 1
 weight = 8.0

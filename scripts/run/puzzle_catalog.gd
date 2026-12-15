@@ -6,7 +6,7 @@ const PUZZLES: Array[Dictionary] = [
 	{
 		"id": &"first_steps",
 		"title": "ПЕРВЫЙ ШАГ",
-		"description": "Разомнись на маленьком поле: набери цель за 4 хода.",
+		"description": "Разомнись на маленьком поле: набери цель за 4 хода",
 		"target_score": 220,
 		"turn_limit": 4,
 		"deck": [&"red_orb", &"blue_ice", &"green_growth"],
@@ -18,7 +18,7 @@ const PUZZLES: Array[Dictionary] = [
 	{
 		"id": &"golden_vein",
 		"title": "ЗОЛОТАЯ ЖИЛА",
-		"description": "Золотые клетки дают золото, но очки всё равно нужно набрать за 5 ходов.",
+		"description": "Золотые клетки дают золото, но очки всё равно нужно набрать за 5 ходов",
 		"target_score": 480,
 		"turn_limit": 5,
 		"deck": [&"gold_fever", &"yellow_spark", &"golden_touch"],
@@ -31,7 +31,7 @@ const PUZZLES: Array[Dictionary] = [
 	{
 		"id": &"bomb_timer",
 		"title": "БОМБА С ТАЙМЕРОМ",
-		"description": "Взрывай бомбы 3x3 и успей добрать цель за 4 хода.",
+		"description": "Взрывай бомбы 3x3 и успей добрать цель за 4 хода",
 		"target_score": 520,
 		"turn_limit": 4,
 		"deck": [&"bomb_shell", &"orange_ram", &"rainbow_cell"],
@@ -44,7 +44,7 @@ const PUZZLES: Array[Dictionary] = [
 	{
 		"id": &"glass_edge",
 		"title": "СТЕКЛЯННЫЙ ПРЕДЕЛ",
-		"description": "Стеклянные клетки удваивают очки, но ломаются после матча. Цель за 5 ходов.",
+		"description": "Стеклянные клетки удваивают очки, но ломаются после матча; Цель за 5 ходов",
 		"target_score": 720,
 		"turn_limit": 5,
 		"deck": [&"glass_edge", &"rainbow_weave", &"blue_storm"],
@@ -57,7 +57,7 @@ const PUZZLES: Array[Dictionary] = [
 	{
 		"id": &"gambler_trial",
 		"title": "ИСПЫТАНИЕ ШУЛЕРА",
-		"description": "Рискованный джекпот против четырёх ходов: набери 900 очков.",
+		"description": "Рискованный джекпот против четырёх ходов: набери 900 очков",
 		"target_score": 900,
 		"turn_limit": 4,
 		"deck": [&"cursed_jackpot", &"red_orb", &"glass_cannon"],

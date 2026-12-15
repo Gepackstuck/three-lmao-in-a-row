@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"shuffle_board"
 display_name = "Переполох"
-description = "Поле перемешивается в новую играбельную раскладку."
+description = "Поле перемешивается в новую играбельную раскладку"
 explosion_type = 7
 weight = 1.0

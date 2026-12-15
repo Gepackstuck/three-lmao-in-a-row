@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"glass_cutter"
 display_name = "Стеклорез"
-description = "Стеклянные клетки дают +15 силы при очистке."
+description = "Стеклянные клетки дают +15 силы при очистке"
 rarity = 1
 effect_type = 17
 effect_value = 15

@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"blast_core"
 display_name = "Взрывное ядро"
-description = "Каждый взрыв бомбы даёт +80 очков."
+description = "Каждый взрыв бомбы даёт +80 очков"
 rarity = 2
 effect_type = 15
 effect_value = 80

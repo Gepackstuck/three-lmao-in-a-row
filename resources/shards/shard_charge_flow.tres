@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_charge_flow"
 display_name = "Приток заряда"
-description = "Каждый ход даёт +1 заряд рычага."
+description = "Каждый ход даёт +1 заряд рычага"
 shard_type = 3
 effect_value = 1
 secondary_value = -1

@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"negative_block_two"
 display_name = "Двойной зажим"
-description = "Две случайные клетки блокируются на 1 ход."
+description = "Две случайные клетки блокируются на 1 ход"
 side_effect_type = 5
 value = 2
 weight = 3.0

@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"orange_spawn_on_match"
 display_name = "Оранжевое размножение"
-description = "При 2+ оранжевых картах оранжевый матч добавляет 1 фишку в пустую клетку."
+description = "При 2+ оранжевых картах оранжевый матч добавляет 1 фишку в пустую клетку"
 mutation_type = 4
 trigger_color = 5
 trigger_count = 2
 effect_value = 1
-discovery_hint = "Оранжевые матчи иногда оставляют после себя лишнюю фишку."
+discovery_hint = "Оранжевые матчи иногда оставляют после себя лишнюю фишку"

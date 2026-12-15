@@ -19,9 +19,9 @@ const UPGRADE_NAMES := {
 	"shop_discount": "Скидка в магазине",
 }
 const UPGRADE_DESCRIPTIONS := {
-	"start_gold": "+10 золота на старте забега за каждый уровень.",
-	"extra_gravity_charge": "+1 к максимуму зарядов рычага за каждый уровень.",
-	"shop_discount": "Цены в магазине ниже на 5% за каждый уровень.",
+	"start_gold": "+10 золота на старте забега за каждый уровень",
+	"extra_gravity_charge": "+1 к максимуму зарядов рычага за каждый уровень",
+	"shop_discount": "Цены в магазине ниже на 5% за каждый уровень",
 }
 const ASCENSION_MAX_LEVEL := 7
 const UPGRADE_MAX_LEVELS := {
@@ -145,9 +145,9 @@ func show_workshop(meta, muted: bool = false) -> void:
 	_ascension_is_unlocked = bool(meta.ascension_unlocked())
 	_ascension_value.text = "%d / %d" % [_current_ascension, ASCENSION_MAX_LEVEL]
 	if _ascension_is_unlocked:
-		_ascension_label.text = "СТАВКА ПО УМОЛЧАНИЮ: A%d. ЧЕМ ВЫШЕ СТАВКА, ТЕМ СЛОЖНЕЕ: РАСТЁТ ЦЕЛЬ И ДОБАВЛЯЮТСЯ ШТРАФЫ КОЛОДЫ. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % [_current_ascension, int(meta.best_run_score)]
+		_ascension_label.text = "СТАВКА ПО УМОЛЧАНИЮ: A%d; ЧЕМ ВЫШЕ СТАВКА, ТЕМ СЛОЖНЕЕ: РАСТЁТ ЦЕЛЬ И ДОБАВЛЯЮТСЯ ШТРАФЫ КОЛОДЫ; ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % [_current_ascension, int(meta.best_run_score)]
 	else:
-		_ascension_label.text = "СТАВКИ ОТКРЫВАЮТСЯ ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ СТАВКЕ КОЛОДЫ. ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % int(meta.best_run_score)
+		_ascension_label.text = "СТАВКИ ОТКРЫВАЮТСЯ ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ СТАВКЕ КОЛОДЫ; ЛУЧШИЙ РЕЗУЛЬТАТ: %d ОЧКОВ" % int(meta.best_run_score)
 	_ascension_minus.disabled = not _ascension_is_unlocked or _current_ascension <= 0
 	_ascension_plus.disabled = not _ascension_is_unlocked or _current_ascension >= ASCENSION_MAX_LEVEL
 	visible = true

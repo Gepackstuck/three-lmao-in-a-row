@@ -4,6 +4,7 @@ Run from the repository root. No external packages or downloaded assets required
 from pathlib import Path
 import math
 import random
+import re
 
 PALETTES = {'red': '#e65760', 'blue': '#539ed1', 'green': '#65aa75', 'yellow': '#dfaf49', 'purple': '#9b7dc2', 'orange': '#dd8350'}
 INK = '#242135'
@@ -31,7 +32,7 @@ def motif(key, accent):
     if key == 'glacier':
         return poly('13,137 55,49 86,82 113,23 184,138',accent)+poly('55,49 67,110 35,94')+poly('113,23 135,122 93,78')+path('M13 137 L184 138 L144 166 L94 198 L48 171 Z',accent)+path('M33 153 L162 153 M66 171 L134 171','none',PAPER,3)
     if key == 'prism':
-        return poly('97,39 43,170 158,170',accent)+poly('97,39 97,150 43,170')+path('M3 96 L84 110','none',PAPER,5)+''.join(path(f'M104 114 L197 {128+j*12}','none',c,5) for j,c in enumerate(['#ed7774','#e4bc62','#7dc88e','#71b9d5','#b193d2']))+path('M97 39 L97 150 L158 170','none',INK,3)
+        return poly('97,39 43,170 158,170',accent)+poly('97,39 97,150 43,170')+path('M3 96 L84 110','none',PAPER,5)+''.join(path(f'M104 114 L197 {128+j*12}','none',c,5) for j,c in enumerate(['#ed7774','#e4bc62','#7dc88e','#71b9d5','#b193d2'] if accent == '#9b87be' else [accent]*5))+path('M97 39 L97 150 L158 170','none',INK,3)
     if key == 'edge':
         return poly('103,20 61,132 102,161 141,132',accent)+poly('103,20 103,145 61,132')+path('M100 156 L100 197 M75 180 L125 180','none',PAPER,9)+poly('29,136 47,112 45,151',accent)+poly('160,164 176,136 180,182',accent)
     if key == 'spark':
@@ -120,12 +121,17 @@ def motif(key, accent):
     if key=='frenzy':
         return path('M26 70 L69 83 L99 37 L126 82 L176 68 L157 157 L101 190 L44 158 Z',accent)+poly('54,108 86,118 67,136',INK)+poly('145,108 113,118 132,136',INK)+path('M70 157 L84 148 L100 159 L115 148 L131 157','none',PAPER,5)
     # Rainbow bridge/cell: an architectural illustration, with distinct arches.
-    return path('M25 184 L25 102 Q100 -12 175 102 L175 184 L147 184 L147 111 Q100 37 53 111 L53 184 Z',accent)+''.join(path(f'M{38+i*8} 177 L{38+i*8} 106 Q100 {10+i*13} {162-i*8} 106 L{162-i*8} 177','none',c,5) for i,c in enumerate(['#ed7774','#e4bc62','#7dc88e','#71b9d5','#b193d2']))+path('M16 191 L184 191','none',PAPER,5)
+    return path('M25 184 L25 102 Q100 -12 175 102 L175 184 L147 184 L147 111 Q100 37 53 111 L53 184 Z',accent)+''.join(path(f'M{38+i*8} 177 L{38+i*8} 106 Q100 {10+i*13} {162-i*8} 106 L{162-i*8} 177','none',c,5) for i,c in enumerate(['#ed7774','#e4bc62','#7dc88e','#71b9d5','#b193d2'] if accent == '#9b87be' else [accent]*5))+path('M16 191 L184 191','none',PAPER,5)
 
 SPECIAL={'chromatic_bomb':'bomb','gold_fever':'fever','golden_touch':'touch','bomb_shell':'shell','rainbow_cell':'cell','rainbow_weave':'weave','glass_edge':'edge','glass_cannon':'cannon','fragile_genius':'genius','shatter_blast':'blast','gilded_vein':'vein','molten_core':'core','cursed_jackpot':'jackpot'}
 for src in sorted(Path('resources/cards').glob('*.tres')):
     card=src.stem
-    accent=PALETTES.get(card.split('_')[0], '#9b87be')
+    # These cards have dedicated illustrations maintained separately.
+    if card in {'thermal_reactor', 'ice_bank', 'condenser', 'red_overload', 'blessed_jackpot'}:
+        continue
+    # Gameplay color is authoritative, including cards without a color in their name.
+    color=int(re.search(r'^color = (-?\d+)$', src.read_text(), re.M)[1])
+    accent=list(PALETTES.values())[color] if color >= 0 else '#9b87be'
     key=SPECIAL.get(card,card.split('_')[-1])
     rng=random.Random(card)
     lines=''
@@ -143,4 +149,4 @@ for src in sorted(Path('resources/cards').glob('*.tres')):
 <path d="M10 25 L10 10 L25 10 M175 10 L190 10 L190 25 M190 195 L190 210 L175 210 M25 210 L10 210 L10 195" fill="none" stroke="{PAPER}" stroke-width="2"/>
 </svg>'''
     Path(f'assets/cards/{card}.svg').write_text(image)
-print('Created 51 card illustrations')
+print('Created card illustrations from gameplay colors')

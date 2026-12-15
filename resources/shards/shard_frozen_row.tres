@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_frozen_row"
 display_name = "Мёрзлая линия"
-description = "Четвёртый ряд не падает, пока осколок активен."
+description = "Четвёртый ряд не падает, пока осколок активен"
 shard_type = 2
 effect_value = 3
 secondary_value = -1

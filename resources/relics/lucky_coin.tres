@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"lucky_coin"
 display_name = "Счастливая монета"
-description = "В начале забега +20 золота."
+description = "В начале забега +20 золота"
 rarity = 1
 effect_type = 11
 effect_value = 20

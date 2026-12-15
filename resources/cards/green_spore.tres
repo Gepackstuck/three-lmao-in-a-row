@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_spore"
 display_name = "Зелёная спора"
-description = "Группа 3+ зелёных: +5 силы и +1 к множителю."
+description = "За совпадение 3+ зелёных фишек\n+5 силы, +1 к множителю"
 color = 2
 tier = 0
 effect_type = &"none"

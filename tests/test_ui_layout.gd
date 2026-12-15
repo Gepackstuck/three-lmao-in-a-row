@@ -103,6 +103,8 @@ func _run() -> void:
 	_check(_find_button(relic_offer_view, "КУПИТЬ 18") != null and not _find_button(relic_offer_view, "КУПИТЬ 18").disabled, "full deck still allows buying a relic")
 	_check(_find_button(card_offer_view, "ЗАКРЕПИТЬ") != null, "shop offers expose the pin button again")
 	var card: CardView = shop._deck_row.get_child(0)
+	_check(card._face.get_node("FlipCard").tooltip_text.is_empty(), "card face has no hover tooltip")
+	_check(_find_button(card_offer_view, "ЗАКРЕПИТЬ").tooltip_text.is_empty(), "card action has no hover tooltip")
 	var card_size := card.get_combined_minimum_size()
 	card.flip()
 	await create_timer(.4).timeout

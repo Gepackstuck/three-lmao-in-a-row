@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_bolt"
 display_name = "Жёлтая молния"
-description = "Группа 4+ жёлтых: +50 силы и очищает весь столбец."
+description = "За совпадение 4+ жёлтых фишек\n+50 силы\nУбирает фишки из столбца, в котором больше всего фишек этого совпадения"
 color = 3
 tier = 1
 effect_type = &"clear_column"

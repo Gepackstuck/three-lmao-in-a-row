@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"yellow_glow"
 display_name = "Жёлтое свечение"
-description = "Жёлтый матч группы 4+ даёт +15 силы."
+description = "За совпадение 4+ жёлтых фишек: +15 силы"
 rarity = 1
 effect_type = 9
 effect_value = 15

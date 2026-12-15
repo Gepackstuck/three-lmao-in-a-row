@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"drain_charge"
 display_name = "Утечка заряда"
-description = "Игрок теряет 1 заряд рычага, если он есть."
+description = "Игрок теряет 1 заряд рычага, если он есть"
 explosion_type = 5
 weight = 1.0

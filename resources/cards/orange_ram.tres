@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"orange_ram"
 display_name = "Оранжевый таран"
-description = "Группа 3+ оранжевых: +10 силы и убирает 2 случайные фишки."
+description = "За совпадение 3+ оранжевых фишек\n+10 силы\nУбирает до 2 случайных фишек с поля"
 color = 5
 tier = 0
 effect_type = &"remove_random"

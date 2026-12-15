@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"color_swap"
 display_name = "Цветовой сдвиг"
-description = "Все фишки одного случайного цвета превращаются в другой цвет."
+description = "Все фишки одного случайного цвета превращаются в другой цвет"
 explosion_type = 0
 weight = 1.0

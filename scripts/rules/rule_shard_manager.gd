@@ -262,7 +262,7 @@ func _explode(shard: RuleShardResource) -> ExplosionResult:
 		effect = _pick_random_explosion()
 	if effect == null:
 		result.explosion_name = "Пустой взрыв"
-		result.description = "Пул взрывов пуст."
+		result.description = "Пул взрывов пуст"
 		return result
 	result.explosion_id = effect.id
 	result.explosion_name = effect.display_name

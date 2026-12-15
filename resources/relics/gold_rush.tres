@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"gold_rush"
 display_name = "Золотая лихорадка"
-description = "Золотые клетки дают ещё +3 золота при очистке."
+description = "Золотые клетки дают ещё +3 золота при очистке"
 rarity = 3
 effect_type = 14
 effect_value = 3

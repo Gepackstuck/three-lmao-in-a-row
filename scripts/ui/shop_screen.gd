@@ -98,7 +98,7 @@ func _ready() -> void:
 	hint_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 8))
 	sidebar.add_child(hint_panel)
 	_hint_label = ColorText.make_label(
-		"СЛОТЫ КАРТ ОГРАНИЧЕНЫ.\nПОКУПАЙ, ПРОДАВАЙ И МЕНЯЙ ПОРЯДОК КАРТ, ЧТОБЫ СОБРАТЬ БИЛД.",
+		"СЛОТЫ КАРТ ОГРАНИЧЕНЫ\nПОКУПАЙ, ПРОДАВАЙ И МЕНЯЙ ПОРЯДОК КАРТ, ЧТОБЫ СОБРАТЬ БИЛД",
 		10,
 		UiStyle.COLOR_MUTED
 	)
@@ -140,7 +140,7 @@ func _ready() -> void:
 	main.add_child(deck_header_row)
 	_deck_header_label = UiStyle.make_label("ТВОЯ КОЛОДА", 15, UiStyle.COLOR_YELLOW)
 	deck_header_row.add_child(_deck_header_label)
-	var deck_hint := UiStyle.make_label("Наведи: эффект · Перетащи: порядок", 11, UiStyle.COLOR_MUTED)
+	var deck_hint := UiStyle.make_label("Наведи: эффект / Перетащи: порядок", 11, UiStyle.COLOR_MUTED)
 	deck_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deck_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	deck_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -201,12 +201,12 @@ func show_shop(
 	if deck_entries.size() >= _deck_limit:
 		ColorText.set_plain_text(
 			_hint_label,
-			"СЛОТЫ КАРТ ЗАНЯТЫ (%d/%d).\nНОВЫЕ КАРТЫ КУПИТЬ НЕЛЬЗЯ.\nРЕЛИКВИИ И УЛУЧШЕНИЯ ДОСТУПНЫ." % [deck_entries.size(), _deck_limit]
+			"СЛОТЫ КАРТ ЗАНЯТЫ (%d/%d)\nНОВЫЕ КАРТЫ КУПИТЬ НЕЛЬЗЯ\nРЕЛИКВИИ И УЛУЧШЕНИЯ ДОСТУПНЫ" % [deck_entries.size(), _deck_limit]
 		)
 	else:
 		ColorText.set_plain_text(
 			_hint_label,
-			"СЛОТЫ КАРТ: %d/%d.\nКАРТЫ ЗАНИМАЮТ СЛОТ, РЕЛИКВИИ - НЕТ." % [deck_entries.size(), _deck_limit]
+			"СЛОТЫ КАРТ: %d/%d\nКАРТЫ ЗАНИМАЮТ СЛОТ, РЕЛИКВИИ - НЕТ" % [deck_entries.size(), _deck_limit]
 		)
 	ColorText.set_plain_text(_deck_summary_label, deck_summary_text)
 	_cleanup_entries = cleanup_entries

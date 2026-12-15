@@ -422,7 +422,7 @@ func test_reward_screen_build_clarity_analysis() -> void:
 	red_offer.type = RewardOffer.Type.CARD
 	red_offer.id = &"red_orb"
 	var red_text := RewardScreen.offer_synergy_text(red_offer, three_colors)
-	assert_true(red_text.contains("УСИЛИВАЕТ ОСНОВНОЙ ЦВЕТ"))
+	assert_equal(red_text, "")
 	assert_true(RewardScreen.offer_strengthens_main_color(red_offer, three_colors))
 	var blue_offer := RewardOffer.new()
 	blue_offer.type = RewardOffer.Type.CARD
@@ -431,11 +431,22 @@ func test_reward_screen_build_clarity_analysis() -> void:
 	var rainbow_offer := RewardOffer.new()
 	rainbow_offer.type = RewardOffer.Type.CARD
 	rainbow_offer.id = &"rainbow_cell"
-	assert_true(RewardScreen.offer_synergy_text(rainbow_offer, three_colors).contains("РАДУЖНАЯ"))
+	assert_equal(RewardScreen.offer_synergy_text(rainbow_offer, three_colors), "")
 	var relic_offer := RewardOffer.new()
 	relic_offer.type = RewardOffer.Type.RELIC
 	relic_offer.id = &"gold_magnet"
-	assert_true(RewardScreen.offer_synergy_text(relic_offer, three_colors).contains("ОСНОВНОЙ ЦВЕТ"))
+	assert_equal(RewardScreen.offer_synergy_text(relic_offer, three_colors), "")
+	var blue_majority: Array[StringName] = [&"red_orb", &"blue_ice", &"blue_ice"]
+	assert_equal(RewardScreen.offer_synergy_text(red_offer, blue_majority), "ОСНОВНОЙ ЦВЕТ СТАНЕТ: КРАСНЫЙ")
+	assert_equal(RewardScreen.offer_synergy_text(blue_offer, blue_majority), "")
+	var upgrade_offer := RewardOffer.new()
+	upgrade_offer.type = RewardOffer.Type.UPGRADE
+	upgrade_offer.payload = {"from": "blue_ice", "to": "blue_glacier", "remove_card": "blue_ice"}
+	assert_equal(RewardScreen.offer_synergy_text(upgrade_offer, blue_majority), "ОСНОВНОЙ ЦВЕТ СТАНЕТ: КРАСНЫЙ")
+	assert_true(RewardScreen.impact_text(blue_offer, blue_majority).contains("СОВПАДЕНИЕ 3"))
+	upgrade_offer.payload = {"from": "blue_ice", "to": "blue_glacier"}
+	assert_equal(RewardScreen.offer_synergy_text(upgrade_offer, blue_majority), "")
+	assert_true(RewardScreen.impact_text(upgrade_offer, blue_majority).contains("СОВПАДЕНИЕ 4"))
 
 
 func test_color_set_and_alternation_bonuses() -> void:
@@ -503,3 +514,17 @@ func test_deep_cascades_cool_down_and_floor_scale() -> void:
 	assert_true(is_equal_approx(DeckManager.cascade_score_scale(1), 1.0))
 	assert_true(is_equal_approx(DeckManager.cascade_score_scale(12), 0.3))
 	assert_true(is_equal_approx(DeckManager.cascade_score_scale(64), 0.3))
+
+
+func test_card_descriptions_and_art_match_gameplay() -> void:
+	var palettes := ["#e65760", "#539ed1", "#65aa75", "#dfaf49", "#9b7dc2", "#dd8350"]
+	var custom_art := [&"thermal_reactor", &"ice_bank", &"condenser", &"red_overload", &"blessed_jackpot"]
+	for card in CardCatalog.all_cards():
+		assert_false(card.description.contains("."), String(card.id) + " description has no dots")
+		assert_false(card.description.contains("фишки нельзя двигать"), "frost does not block movement")
+		if card.color >= 0 and not card.id in custom_art:
+			var art := FileAccess.get_file_as_string("res://assets/cards/%s.svg" % card.id)
+			assert_true(art.contains(palettes[card.color]), String(card.id) + " art uses gameplay color")
+			assert_false(art.contains("#9b87be"), String(card.id) + " art has no fallback purple")
+	assert_true(CardCatalog.get_card(&"purple_surge").description.contains("после падения"))
+	assert_false(CardCatalog.get_card(&"purple_surge").description.contains("за каждый шаг"))

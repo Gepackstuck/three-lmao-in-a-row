@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"negative_gravity_flip"
 display_name = "Гравитационный пинок"
-description = "Гравитация принудительно поворачивается на 180 ГРАД.."
+description = "Гравитация принудительно поворачивается на 180 ГРАД"
 side_effect_type = 4
 value = 2
 weight = 3.0

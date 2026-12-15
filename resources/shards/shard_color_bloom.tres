@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_color_bloom"
 display_name = "Цветочный перелив"
-description = "Красные фишки превращаются в синие, пока осколок активен."
+description = "Красные фишки превращаются в синие, пока осколок активен"
 shard_type = 1
 effect_value = 0
 secondary_value = 1

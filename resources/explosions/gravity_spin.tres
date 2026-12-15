@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"gravity_spin"
 display_name = "Кувырок гравитации"
-description = "Гравитация поворачивается на 90 ГРАД. в случайную сторону."
+description = "Гравитация поворачивается на 90 ГРАД; в случайную сторону"
 explosion_type = 1
 weight = 1.0

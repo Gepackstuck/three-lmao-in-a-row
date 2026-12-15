@@ -245,37 +245,38 @@ static func offer_strengthens_main_color(
 
 
 static func offer_synergy_text(offer: RewardOffer, deck_ids: Array[StringName]) -> String:
-	if offer == null:
+	if offer == null or offer.type == RewardOffer.Type.RELIC:
 		return ""
-	var summary := deck_color_summary(deck_ids)
-	var main_color := int(summary.get("color", -1))
-	var main_name := str(summary.get("name", ""))
-	var counts: Dictionary = summary.get("counts", {})
-	if offer.type == RewardOffer.Type.RELIC:
-		if main_color < 0:
-			return "ОСНОВНОГО ЦВЕТА ПОКА НЕТ"
-		return "НЕ МЕНЯЕТ ЦВЕТ / ОСНОВНОЙ ЦВЕТ: %s" % main_name
-	var target_color := offer_target_color(offer)
-	if target_color == CardResource.ANY_COLOR:
-		return "РАДУЖНАЯ КАРТА: РАБОТАЕТ С ЛЮБЫМ ЦВЕТОМ"
-	if target_color < 0:
+	var after_deck: Array[StringName] = deck_ids.duplicate()
+	if offer.type == RewardOffer.Type.CARD:
+		if CardCatalog.get_card(offer.id) == null:
+			return ""
+		after_deck.append(offer.id)
+	elif offer.type == RewardOffer.Type.UPGRADE:
+		var from_id := StringName(str(offer.payload.get("from", "")))
+		var to_id := StringName(str(offer.payload.get("to", "")))
+		var index := after_deck.find(from_id)
+		if index < 0 or CardCatalog.get_card(to_id) == null:
+			return ""
+		after_deck[index] = to_id
+		var remove_id := StringName(str(offer.payload.get("remove_card", "")))
+		if remove_id != &"" and after_deck.size() > 1:
+			after_deck.erase(remove_id)
+	else:
 		return ""
-	var color_name := _color_name(target_color)
-	var target_count := int(counts.get(target_color, 0))
-	if target_color == main_color:
-		return "УСИЛИВАЕТ ОСНОВНОЙ ЦВЕТ: %s (%d)" % [color_name, target_count]
-	if target_count > 0:
-		if main_color >= 0:
-			return "ЦВЕТ %s: %d В КОЛОДЕ / ОСНОВНОЙ: %s" % [color_name, target_count, main_name]
-		return "ЦВЕТ %s: %d В КОЛОДЕ" % [color_name, target_count]
-	return "НОВЫЙ ЦВЕТ: %s / ТЕКУЩИХ ЦВЕТОВ: %d" % [color_name, counts.size()]
+	var before := deck_color_summary(deck_ids)
+	var after := deck_color_summary(after_deck)
+	if int(before.get("color", -1)) == int(after.get("color", -1)):
+		return ""
+	var names := ["КРАСНЫЙ", "СИНИЙ", "ЗЕЛЁНЫЙ", "ЖЁЛТЫЙ", "ФИОЛЕТОВЫЙ", "ОРАНЖЕВЫЙ"]
+	return "ОСНОВНОЙ ЦВЕТ СТАНЕТ: %s" % names[int(after["color"])]
 
 
 static func impact_text(offer: RewardOffer, deck_ids: Array[StringName]) -> String:
 	if offer == null:
 		return ""
 	if offer.type == RewardOffer.Type.RELIC:
-		return "РАБОТАЕТ ВЕСЬ ЗАБЕГ"
+		return ""
 	if offer.type != RewardOffer.Type.CARD and offer.type != RewardOffer.Type.UPGRADE:
 		return ""
 	var probe_deck: Array[StringName] = []
@@ -312,23 +313,22 @@ static func impact_text(offer: RewardOffer, deck_ids: Array[StringName]) -> Stri
 					after_state.deck.remove_at(card_index)
 					break
 	if target_color < 0:
-		var any_card := CardCatalog.get_card(offer.id)
-		if offer.type == RewardOffer.Type.CARD and any_card != null \
-				and any_card.color == CardResource.ANY_COLOR:
-			return "АКТИВИРУЕТ ВСЕ КАРТЫ КОЛОДЫ"
 		return ""
-	var before_score := _typical_match_score(before_state, target_color)
-	var after_score := _typical_match_score(after_state, target_color)
+	var target_card := CardCatalog.get_card(offer.id if offer.type == RewardOffer.Type.CARD else StringName(str(offer.payload.get("to", ""))))
+	var match_size := 3 + target_card.tier
+	var before_score := _typical_match_score(before_state, target_color, match_size)
+	var after_score := _typical_match_score(after_state, target_color, match_size)
 	if before_score == after_score:
-		return "ДОБАВИТ НОВЫЙ ЭФФЕКТ В КОЛОДУ"
-	return "ПРИМЕР ГРУППЫ 3: СЕЙЧАС %d ОЧКОВ, СТАНЕТ %d" % [before_score, after_score]
+		return ""
+	return "СОВПАДЕНИЕ %d: %d → %d ОЧКОВ" % [match_size, before_score, after_score]
 
 
-static func _typical_match_score(state: RunState, piece_type: int) -> int:
+static func _typical_match_score(state: RunState, piece_type: int, match_size: int = 3) -> int:
 	var group := MatchThreeLogic.MatchGroup.new()
 	group.piece_type = piece_type
-	group.cells = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)]
-	group.tier = MatchThreeLogic.Tier.BASE
+	for index in match_size:
+		group.cells.append(Vector2i(index, 0))
+	group.tier = match_size - 3
 	var deck_manager := DeckManager.new(null, null, state, EventRNG.new(0, 1))
 	var preview := deck_manager.preview_match_group(group)
 	return int(preview.get("score", 0))

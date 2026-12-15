@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_vine"
 display_name = "Зелёная лоза"
-description = "Группа 4+ зелёных: +25 силы. На каскаде со 2-го шага: ещё +2 к множителю."
+description = "За совпадение 4+ зелёных фишек\n+25 силы\nЕсли фишки совпали после падения в этом же ходу: ещё +2 к множителю"
 color = 2
 tier = 1
 effect_type = &"none"

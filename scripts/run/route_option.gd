@@ -54,7 +54,7 @@ static func generate_options(
 		boss.boss_color = int(picked.get("color", -1))
 		boss.boss_param = int(picked.get("param", 0))
 		boss.boss_description = _boss_threat_text(picked)
-		boss.description = "Цель x%.2f. Пропустить босса нельзя. Угроза: %s" % [
+		boss.description = "Цель x%.2f; Пропустить босса нельзя; Угроза: %s" % [
 			FloorGenerator.BOSS_TARGET_MULTIPLIER,
 			boss.boss_description,
 		]
@@ -67,7 +67,7 @@ static func generate_options(
 	normal.target_floor = next_floor
 	normal.skipped_floor = next_floor
 	normal.title = "ЭТАЖ %d" % next_floor
-	normal.description = "Обычный этаж: стандартная цель и награда."
+	normal.description = "Обычный этаж: стандартная цель и награда"
 	normal.preview_target = normal_target
 	normal.target_growth_percent = 0
 	options.append(normal)
@@ -80,7 +80,7 @@ static func generate_options(
 		elite.title = "МИНИ-БОСС"
 		elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
 		elite.target_growth_percent = _growth_percent(elite.preview_target, normal_target)
-		elite.description = "Мини-босс: цель выше на %d%%, на этаж добавится случайное проклятие и второе правило. За прохождение ты получишь +%d золота и гарантированную реликвию." % [elite.target_growth_percent, elite.elite_gold_bonus]
+		elite.description = "Мини-босс: цель выше на %d%%, на этаж добавится случайное проклятие и второе правило; За прохождение ты получишь +%d золота и гарантированную реликвию" % [elite.target_growth_percent, elite.elite_gold_bonus]
 		options.append(elite)
 	if next_floor + 1 <= max_floors and not _is_boss_floor(next_floor + 1):
 		var skip := RouteOption.new()
@@ -89,14 +89,14 @@ static func generate_options(
 		skip.target_floor = next_floor + 1
 		skip.skipped_gold_loss = FloorGenerator.BASE_CLEAR_GOLD + next_floor * FloorGenerator.CLEAR_GOLD_PER_FLOOR
 		skip.title = "ПРОПУСТИТЬ ЭТАЖ %d" % next_floor
-		skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж. Спешка: следующий этаж -1 ход. Сразу переходишь на этаж %d." % [next_floor, skip.target_floor]
+		skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж; Спешка: следующий этаж -1 ход; Сразу переходишь на этаж %d" % [next_floor, skip.target_floor]
 		skip.skip_penalty_text = "СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД"
 		var skip_multiplier := 1.0
 		skip.preview_target = _target_for(skip.target_floor, skip_multiplier, target_multiplier)
 		skip.target_growth_percent = _growth_percent(skip.preview_target, normal_target)
 		_assign_tag(skip, seed_value, next_floor)
 		if skip.tag_id == TAG_TURN:
-			skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж. Сразу переходишь на этаж %d." % [next_floor, skip.target_floor]
+			skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж; Сразу переходишь на этаж %d" % [next_floor, skip.target_floor]
 			skip.skip_penalty_text = ""
 		options.append(skip)
 	return options
@@ -108,17 +108,17 @@ static func _boss_threat_text(boss: Dictionary) -> String:
 	if mechanic == BossCatalog.MECHANIC_BAN_COLOR:
 		var color := int(boss.get("color", -1))
 		if color >= 0:
-			text += " Цвет: %s." % _color_name(color)
+			text += " Цвет: %s" % _color_name(color)
 	elif mechanic == BossCatalog.MECHANIC_FREEZE_ROW:
-		text += " Ряд: %d." % int(boss.get("param", 0))
+		text += " Ряд: %d" % int(boss.get("param", 0))
 	elif mechanic == BossCatalog.MECHANIC_FREEZE_CELLS:
-		text += " Клеток: %d." % int(boss.get("param", 0))
+		text += " Клеток: %d" % int(boss.get("param", 0))
 	elif mechanic == BossCatalog.MECHANIC_TURN_TAX:
-		text += " Штраф: -%d ход." % int(boss.get("param", 1))
+		text += " Штраф: -%d ход" % int(boss.get("param", 1))
 	elif mechanic == BossCatalog.MECHANIC_GRAVITY_SHIFT:
-		text += " Период: каждый %d-й ход." % int(boss.get("param", 2))
+		text += " Период: каждый %d-й ход" % int(boss.get("param", 2))
 	elif mechanic == BossCatalog.MECHANIC_CHARGE_DRAIN:
-		text += " Сжигает %d заряд за ход." % int(boss.get("param", 1))
+		text += " Сжигает %d заряд за ход" % int(boss.get("param", 1))
 	return text
 
 
@@ -168,20 +168,20 @@ static func _assign_tag(option: RouteOption, seed_value: int, floor_number: int)
 			var gold_value := 20 + 3 * floor_number
 			option.tag_id = TAG_GOLD
 			option.tag_title = "+%d ЗОЛОТА" % gold_value
-			option.tag_description = "Сразу +%d золота в казну." % gold_value
+			option.tag_description = "Сразу +%d золота в казну" % gold_value
 			option.value = gold_value
 		1:
 			option.tag_id = TAG_TURN
 			option.tag_title = "+1 ХОД"
-			option.tag_description = "Спешка не действует: следующий этаж начнётся с +1 ходом."
+			option.tag_description = "Спешка не действует: следующий этаж начнётся с +1 ходом"
 			option.value = 1
 		2:
 			option.tag_id = TAG_UPGRADE
 			option.tag_title = "УЛУЧШЕНИЕ КАРТЫ"
-			option.tag_description = "На следующем этаже выбери карту из колоды для бесплатного улучшения."
+			option.tag_description = "На следующем этаже выбери карту из колоды для бесплатного улучшения"
 			option.value = 1
 		_:
 			option.tag_id = TAG_CASCADE
 			option.tag_title = "БЕСПЛАТНЫЙ РЫЧАГ"
-			option.tag_description = "Следующий этаж: +1 бесплатный поворот рычага без затрат зарядов."
+			option.tag_description = "Следующий этаж: +1 бесплатный поворот рычага без затрат зарядов"
 			option.value = 1

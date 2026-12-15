@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"chromatic_bomb"
 display_name = "Разноцветная бомба"
-description = "Любая группа 5+ фишек: +30 силы, +3 к множителю и убирает 2 случайные фишки."
+description = "За совпадение 5+ фишек любого цвета\n+30 силы, +3 к множителю\nУбирает до 2 случайных фишек с поля"
 color = -2
 tier = 2
 effect_type = &"remove_random"

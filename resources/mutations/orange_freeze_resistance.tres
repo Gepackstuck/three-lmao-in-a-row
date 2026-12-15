@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"orange_freeze_resistance"
 display_name = "Оранжевый жар"
-description = "3+ оранжевых карт: оранжевые фишки нельзя заморозить."
+description = "3+ оранжевых карт: оранжевые фишки нельзя заморозить"
 mutation_type = 2
 trigger_color = 5
 trigger_count = 3
 effect_value = 0
-discovery_hint = "Оранжевые фишки иногда не замерзают."
+discovery_hint = "Оранжевые фишки иногда не замерзают"

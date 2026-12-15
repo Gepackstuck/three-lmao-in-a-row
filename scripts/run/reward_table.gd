@@ -107,7 +107,7 @@ func generate_options(
 		reserve.id = RewardOffer.GOLD_ID
 		reserve.value = 12 + floor_number * 2 + fallback_index * 4
 		reserve.display_name = "Золотой резерв"
-		reserve.description = "+%d золота. Колода и реликвии заполнены — награда остаётся полезной." % reserve.value
+		reserve.description = "+%d золота; Колода и реликвии заполнены — награда остаётся полезной" % reserve.value
 		reserve.rarity = RewardOffer.Rarity.COMMON
 		offers.append(reserve)
 	if floor_type == FloorData.FloorType.BOSS or floor_type == FloorData.FloorType.ELITE:
@@ -141,7 +141,7 @@ static func _apply_compound_variants(
 			break
 		offer.payload["remove_card"] = String(remove_id)
 		offer.display_name = "Улучшение + чистка"
-		offer.description = "Улучшить %s до %s и убрать %s." % [
+		offer.description = "Улучшить %s до %s и убрать %s" % [
 			from_card.display_name,
 			to_card.display_name,
 			remove_card.display_name,

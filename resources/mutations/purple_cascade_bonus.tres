@@ -6,9 +6,9 @@
 script = ExtResource("1_mutation")
 id = &"purple_cascade_bonus"
 display_name = "Фиолетовый резонанс"
-description = "3+ фиолетовых карт: каждый каскад глубиной 2+ даёт +1 заряд рычага."
+description = "3+ фиолетовых карт: каждый каскад глубиной 2+ даёт +1 заряд рычага"
 mutation_type = 3
 trigger_color = 4
 trigger_count = 3
 effect_value = 1
-discovery_hint = "Фиолетовые карты иногда возвращают заряд рычага на каскадах."
+discovery_hint = "Фиолетовые карты иногда возвращают заряд рычага на каскадах"

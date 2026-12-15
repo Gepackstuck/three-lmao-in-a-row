@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"blessing_turn"
 display_name = "Просторный этаж"
-description = "Благословение: этот этаж начинается с +1 дополнительным ходом."
+description = "Благословение: этот этаж начинается с +1 дополнительным ходом"
 effect_type = 10
 effect_value = 1
 color = -1

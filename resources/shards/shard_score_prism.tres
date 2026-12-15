@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_score_prism"
 display_name = "Тройная призма"
-description = "Очки за матчи умножаются на 3."
+description = "Очки за матчи умножаются на 3"
 shard_type = 4
 effect_value = 3
 secondary_value = -1

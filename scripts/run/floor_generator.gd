@@ -229,7 +229,7 @@ static func _prepare_modifiers(
 		var copy: Resource = modifier.duplicate(true)
 		if copy is FloorModifier:
 			var goal: FloorModifier = copy
-			goal.description = "Соберите %d %s фишек за этаж: +%d очков." % [
+			goal.description = "Соберите %d %s фишек за этаж: +%d очков" % [
 				goal.effect_value,
 				_color_plural_name(goal.color),
 				color_goal_bonus(floor_number),

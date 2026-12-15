@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"green_garden"
 display_name = "Вечный сад"
-description = "Каждый зелёный матч даёт +15 силы."
+description = "За совпадение зелёных фишек: +15 силы"
 rarity = 2
 effect_type = 9
 effect_value = 15

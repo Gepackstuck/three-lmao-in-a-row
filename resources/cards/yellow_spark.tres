@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_spark"
 display_name = "Жёлтая искра"
-description = "Группа 3+ жёлтых: +20 силы."
+description = "За совпадение 3+ жёлтых фишек\n+20 силы"
 color = 3
 tier = 0
 effect_type = &"none"

@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"red_pulse"
 display_name = "Красный пульс"
-description = "Красный матч группы 4+ даёт +1 к множителю."
+description = "За совпадение 4+ красных фишек: +1 к множителю"
 rarity = 1
 effect_type = 8
 effect_value = 1

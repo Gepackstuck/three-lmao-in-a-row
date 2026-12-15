@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"haggler"
 display_name = "Торгаш"
-description = "Цены в магазине ниже на 20%."
+description = "Цены в магазине ниже на 20%"
 rarity = 2
 effect_type = 12
 effect_value = 20

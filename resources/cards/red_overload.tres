@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"red_overload"
 display_name = "Красный сверхлазер"
-description = "Группа 4+ красных: +3 к множителю и очищает весь ряд."
+description = "За совпадение 4+ красных фишек\n+3 к множителю\nУбирает фишки из ряда, в котором больше всего фишек этого совпадения"
 color = 0
 tier = 1
 offer_rarity = 2

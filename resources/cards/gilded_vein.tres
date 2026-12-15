@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"gilded_vein"
 display_name = "Золотая жила"
-description = "Группа 3+ жёлтых: +15 силы, +2 к множителю и 1 золотая клетка."
+description = "За совпадение 4+ жёлтых фишек\n+15 силы, +2 к множителю\nДелает 1 случайную клетку золотой: она даёт 3 золота при очистке"
 color = 3
 tier = 1
 effect_type = &"spawn_gold_cells"

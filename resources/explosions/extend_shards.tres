@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"extend_shards"
 display_name = "Цепная реакция"
-description = "Все активные осколки получают +1 ход."
+description = "Все активные осколки получают +1 ход"
 explosion_type = 4
 weight = 1.0

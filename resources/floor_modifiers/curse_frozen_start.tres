@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"curse_frozen_start"
 display_name = "Морозный старт"
-description = "Благословение: 4 случайные клетки покрыты инеем и дают +20 очков при сборе."
+description = "Благословение: 4 случайные клетки покрыты инеем и дают +20 очков при сборе"
 effect_type = 11
 effect_value = 4
 color = -1

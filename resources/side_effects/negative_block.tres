@@ -6,7 +6,7 @@
 script = ExtResource("1_side")
 id = &"negative_block"
 display_name = "Заклинившая клетка"
-description = "Случайная клетка блокируется на 1 ход."
+description = "Случайная клетка блокируется на 1 ход"
 side_effect_type = 5
 value = 1
 weight = 6.0

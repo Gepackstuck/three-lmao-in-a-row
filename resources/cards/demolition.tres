@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"demolition"
 display_name = "Снос"
-description = "Группа 3+ оранжевых: +20 силы, +1 к множителю и 2 бомбы."
+description = "За совпадение 4+ оранжевых фишек\n+20 силы, +1 к множителю\nСтавит до 2 бомб на случайные клетки: при очистке взрывают область 3×3"
 color = 5
 tier = 1
 effect_type = &"spawn_bomb_cells"

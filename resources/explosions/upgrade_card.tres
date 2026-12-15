@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"upgrade_card"
 display_name = "Эволюция"
-description = "Случайная подходящая карта в колоде усиливается."
+description = "Случайная подходящая карта в колоде усиливается"
 explosion_type = 6
 weight = 1.0

@@ -131,7 +131,7 @@ func _rebuild_stats() -> void:
 	var upgrade_levels := 0
 	for upgrade_id in ["start_gold", "extra_gravity_charge", "shop_discount"]:
 		upgrade_levels += int(meta.upgrade_level(upgrade_id))
-	_totals_label.text = "ЭТАЖЕЙ ПРОЙДЕНО: %d / ЗОЛОТА СОБРАНО: %s / УЛУЧШЕНИЙ КУПЛЕНО: %d / МАКС. КОЛОДА: %d / МАКС. РЕЛИКВИЙ: %d" % [
+	_totals_label.text = "ЭТАЖЕЙ ПРОЙДЕНО: %d / ЗОЛОТА СОБРАНО: %s / УЛУЧШЕНИЙ КУПЛЕНО: %d / МАКС; КОЛОДА: %d / МАКС; РЕЛИКВИЙ: %d" % [
 		int(meta.total_floors_cleared),
 		UiStyle.format_number(int(meta.total_gold)),
 		upgrade_levels,

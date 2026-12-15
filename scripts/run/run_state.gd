@@ -500,7 +500,7 @@ func engine_status_text() -> String:
 			lines.append("ЛЕДЯНОЙ БАНК %d: +%d СИЛЫ" % [index + 1, int(card_progress[index].get("ice_chips", 0))])
 		elif deck[index] == &"condenser":
 			var reserve := int(card_progress[index].get("reserve", 0))
-			lines.append("КОНДЕНСАТОР %d: %d/12 · РАЗРЯД ×%.2f" % [index + 1, reserve, 1.0 + 0.25 * float(reserve)])
+			lines.append("КОНДЕНСАТОР %d: %d/12 / РАЗРЯД ×%.2f" % [index + 1, reserve, 1.0 + 0.25 * float(reserve)])
 	if discharge_multiplier > 1.0:
 		lines.append("АКТИВНЫЙ РАЗРЯД ×%.2f" % discharge_multiplier)
 	return "\n".join(lines)

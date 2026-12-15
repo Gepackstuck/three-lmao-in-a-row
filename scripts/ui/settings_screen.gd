@@ -7,11 +7,11 @@ signal fullscreen_toggled
 signal closed
 
 const SETTING_ROWS: Array[Dictionary] = [
-	{"key": "master_volume", "title": "ОБЩАЯ ГРОМКОСТЬ", "description": "Громкость всех звуков игры."},
-	{"key": "music_volume", "title": "МУЗЫКА", "description": "Громкость фоновой музыки."},
-	{"key": "sfx_volume", "title": "ЭФФЕКТЫ", "description": "Громкость звуков матчей, карт и интерфейса."},
-	{"key": "screen_shake", "title": "ТРЯСКА КАМЕРЫ", "description": "Сила тряски при матчах, рычаге и взрывах."},
-	{"key": "fx_intensity", "title": "СИЛА ЭФФЕКТОВ", "description": "Яркость вспышек, варпа и количество частиц."},
+	{"key": "master_volume", "title": "ОБЩАЯ ГРОМКОСТЬ", "description": "Громкость всех звуков игры"},
+	{"key": "music_volume", "title": "МУЗЫКА", "description": "Громкость фоновой музыки"},
+	{"key": "sfx_volume", "title": "ЭФФЕКТЫ", "description": "Громкость звуков матчей, карт и интерфейса"},
+	{"key": "screen_shake", "title": "ТРЯСКА КАМЕРЫ", "description": "Сила тряски при матчах, рычаге и взрывах"},
+	{"key": "fx_intensity", "title": "СИЛА ЭФФЕКТОВ", "description": "Яркость вспышек, варпа и количество частиц"},
 ]
 
 var _currency_label: Label

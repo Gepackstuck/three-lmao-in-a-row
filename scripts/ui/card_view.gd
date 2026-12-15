@@ -152,7 +152,6 @@ func setup(data: Dictionary) -> CardView:
 		flip_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	flip_button.focus_mode = Control.FOCUS_NONE
 	flip_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	flip_button.tooltip_text = title + "\nНаведи, чтобы прочитать эффект\nНажми, чтобы закрепить описание"
 	flip_button.pressed.connect(flip)
 	flip_button.set_drag_forwarding(_get_drag_data, _can_drop_data, _drop_data)
 	flip_button.gui_input.connect(func(event: InputEvent) -> void:
@@ -263,7 +262,6 @@ func _build_action_button(action: Dictionary, compact_button: bool) -> Button:
 	button.text = str(action.get("text", ""))
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
-	button.tooltip_text = str(action.get("tooltip", ""))
 	var font_size := int(action.get("font_size", 11 if _compact else 14))
 	UiStyle.style_button(button, font_size, action.get("accent", _accent))
 	if compact_button:

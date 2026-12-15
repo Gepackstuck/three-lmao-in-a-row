@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"orange_spark"
 display_name = "Оранжевый запал"
-description = "Каждый оранжевый матч даёт +1 к множителю."
+description = "За совпадение оранжевых фишек: +1 к множителю"
 rarity = 2
 effect_type = 8
 effect_value = 1

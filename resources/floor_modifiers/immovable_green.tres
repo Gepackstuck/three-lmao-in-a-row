@@ -6,7 +6,7 @@
 script = ExtResource("1_modifier")
 id = &"immovable_green"
 display_name = "Зелёный иней"
-description = "Стартовые зелёные фишки покрыты инеем: +20 очков, когда группа очищает их клетки."
+description = "Стартовые зелёные фишки покрыты инеем: +20 очков, когда группа очищает их клетки"
 effect_type = 1
 effect_value = 0
 color = 2

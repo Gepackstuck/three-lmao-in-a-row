@@ -17,22 +17,22 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"base",
 			"title": "БАЗОВАЯ",
-			"description": "По одной карте стартовых цветов: множитель, иней и рост.",
+			"description": "По одной карте стартовых цветов: множитель, иней и рост",
 			"cards": [&"red_orb", &"blue_ice", &"green_growth"],
 			"accent": Color(0.58, 0.86, 1.0, 1.0),
 			"passive_title": "ГИБКОСТЬ",
-			"passive_description": "Первый реролл магазина на каждом этаже бесплатный и +15 золота на старте.",
+			"passive_description": "Первый реролл магазина на каждом этаже бесплатный и +15 золота на старте",
 			"bonuses": {"free_rerolls": 1, "gold": 15},
 			"stake_rule": {},
 		},
 		{
 			"id": &"red",
 			"title": "КРАСНЫЙ АЗАРТ",
-			"description": "Два красных шара и синий лёд: быстрее растёт множитель, меньше контроля.",
+			"description": "Два красных шара и синий лёд: быстрее растёт множитель, меньше контроля",
 			"cards": [&"red_orb", &"red_orb", &"blue_ice"],
 			"accent": Color(1.0, 0.35, 0.42, 1.0),
 			"passive_title": "АЗАРТ",
-			"passive_description": "+1 к максимуму зарядов рычага.",
+			"passive_description": "+1 к максимуму зарядов рычага",
 			"bonuses": {"gravity_charges": 1},
 			"stake_rule": {
 				"target_step": 0.09,
@@ -42,11 +42,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"ice",
 			"title": "ЛЕДЯНОЙ КОНТРОЛЬ",
-			"description": "Два синих льда и зелёный рост: иней на клетках, сила и новые фишки.",
+			"description": "Два синих льда и зелёный рост: иней на клетках, сила и новые фишки",
 			"cards": [&"blue_ice", &"blue_ice", &"green_growth"],
 			"accent": Color(0.36, 0.78, 1.0, 1.0),
 			"passive_title": "ХОЛОДНЫЙ РАСЧЁТ",
-			"passive_description": "Иней приносит +50 очков вместо +20.",
+			"passive_description": "Иней приносит +50 очков вместо +20",
 			"bonuses": {"ice_break_bonus": 30},
 			"stake_rule": {
 				"target_step": 0.07,
@@ -56,11 +56,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"growth",
 			"title": "ЗЕЛЁНЫЙ РОСТ",
-			"description": "Два зелёных роста и красный шар: больше новых фишек и шансов на каскады.",
+			"description": "Два зелёных роста и красный шар: больше новых фишек и шансов на каскады",
 			"cards": [&"green_growth", &"green_growth", &"red_orb"],
 			"accent": Color(0.35, 0.9, 0.45, 1.0),
 			"passive_title": "РАЗРАСТАНИЕ",
-			"passive_description": "Каждый каскад со 2-го шага даёт +15 очков.",
+			"passive_description": "Каждый каскад со 2-го шага даёт +15 очков",
 			"bonuses": {"cascade_score": 15},
 			"stake_rule": {
 				"target_step": 0.08,
@@ -70,11 +70,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"yellow",
 			"title": "ЖЁЛТЫЙ ПРОРЫВ",
-			"description": "Жёлтые искра и монета плюс красный шар: много силы и бонус за каждую жёлтую карту.",
+			"description": "Жёлтые искра и монета плюс красный шар: много силы и бонус за каждую жёлтую карту",
 			"cards": [&"yellow_spark", &"yellow_coin", &"red_orb"],
 			"accent": Color(1.0, 0.82, 0.28, 1.0),
 			"passive_title": "ЗОЛОТОЙ ЗАПАС",
-			"passive_description": "+20 золота на старте.",
+			"passive_description": "+20 золота на старте",
 			"bonuses": {"gold": 20},
 			"stake_rule": {
 				"target_step": 0.08,
@@ -86,11 +86,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"purple",
 			"title": "ФИОЛЕТОВЫЙ КОНТУР",
-			"description": "Фиолетовые вихрь и батарея: заряд рычага и множитель за счёт контроля темпа.",
+			"description": "Фиолетовые вихрь и батарея: заряд рычага и множитель за счёт контроля темпа",
 			"cards": [&"purple_vortex", &"purple_battery", &"blue_ice"],
 			"accent": Color(0.7, 0.45, 1.0, 1.0),
 			"passive_title": "КОНТУР",
-			"passive_description": "Каждый каскад со 2-го шага даёт +1 заряд рычага.",
+			"passive_description": "Каждый каскад со 2-го шага даёт +1 заряд рычага",
 			"bonuses": {"cascade_charge": 1},
 			"stake_rule": {
 				"target_step": 0.07,
@@ -100,11 +100,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"orange",
 			"title": "ОРАНЖЕВЫЙ ШТУРМ",
-			"description": "Оранжевые таран и бочка плюс зелёный рост: убирают лишние фишки и ускоряют каскады.",
+			"description": "Оранжевые таран и бочка плюс зелёный рост: убирают лишние фишки и ускоряют каскады",
 			"cards": [&"orange_ram", &"orange_barrel", &"green_growth"],
 			"accent": Color(1.0, 0.52, 0.2, 1.0),
 			"passive_title": "ШТУРМ",
-			"passive_description": "Первый этаж каждого акта начинается с +1 ходом.",
+			"passive_description": "Первый этаж каждого акта начинается с +1 ходом",
 			"bonuses": {"turns": 1},
 			"stake_rule": {
 				"target_step": 0.11,
@@ -114,11 +114,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"gambler",
 			"title": "ШУЛЕР",
-			"description": "Два красных шара и жёлтая монета: ставка на жирные комбо за счёт одного хода.",
+			"description": "Два красных шара и жёлтая монета: ставка на жирные комбо за счёт одного хода",
 			"cards": [&"red_orb", &"red_orb", &"yellow_coin"],
 			"accent": Color(1.0, 0.3, 0.55, 1.0),
 			"passive_title": "ВА-БАНК",
-			"passive_description": "Комбо-бонус за ход удваивается, но на каждом этаже на 1 ход меньше.",
+			"passive_description": "Комбо-бонус за ход удваивается, но на каждом этаже на 1 ход меньше",
 			"bonuses": {"combo_multiplier": 2, "turn_modifier": -1},
 			"stake_rule": {
 				"target_step": 0.09,
@@ -128,11 +128,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"mechanic",
 			"title": "МЕХАНИК",
-			"description": "Синий лёд, фиолетовый вихрь и красный шар: рычаг и контроль поля.",
+			"description": "Синий лёд, фиолетовый вихрь и красный шар: рычаг и контроль поля",
 			"cards": [&"blue_ice", &"purple_vortex", &"red_orb"],
 			"accent": Color(0.42, 0.72, 1.0, 1.0),
 			"passive_title": "ПРОФИЛАКТИКА",
-			"passive_description": "Каждый 2-й этаж начинается с дополнительным бесплатным рычагом.",
+			"passive_description": "Каждый 2-й этаж начинается с дополнительным бесплатным рычагом",
 			"bonuses": {"free_lever_interval": 2},
 			"stake_rule": {
 				"target_step": 0.08,
@@ -142,11 +142,11 @@ static func all_decks() -> Array[Dictionary]:
 		{
 			"id": &"collector",
 			"title": "КОЛЛЕКЦИОНЕР",
-			"description": "Старт с двумя случайными картами, но каждый этаж требует больше очков.",
+			"description": "Старт с двумя случайными картами, но каждый этаж требует больше очков",
 			"cards": [&"red_orb", &"blue_ice", &"green_growth"],
 			"accent": Color(0.62, 0.92, 0.62, 1.0),
 			"passive_title": "ТРОФЕИ",
-			"passive_description": "Старт с 2 дополнительными случайными картами, но цель этажей выше на 5%.",
+			"passive_description": "Старт с 2 дополнительными случайными картами, но цель этажей выше на 5%",
 			"bonuses": {"starting_random_cards": 2, "target_percent": 5},
 			"stake_rule": {
 				"target_step": 0.08,
@@ -161,49 +161,49 @@ static func all_stakes() -> Array[Dictionary]:
 		{
 			"level": 0,
 			"title": "РАЗМИНКА",
-			"description": "Базовые правила колоды без дополнительных штрафов.",
+			"description": "Базовые правила колоды без дополнительных штрафов",
 			"accent": Color(0.58, 0.86, 1.0, 1.0),
 		},
 		{
 			"level": 1,
 			"title": "СТАВКА I",
-			"description": "Первый шаг сложности с правилами конкретной колоды.",
+			"description": "Первый шаг сложности с правилами конкретной колоды",
 			"accent": Color(0.66, 0.96, 0.7, 1.0),
 		},
 		{
 			"level": 2,
 			"title": "СТАВКА II",
-			"description": "Цель растёт, начинают подключаться штрафы колоды.",
+			"description": "Цель растёт, начинают подключаться штрафы колоды",
 			"accent": Color(1.0, 0.81, 0.46, 1.0),
 		},
 		{
 			"level": 3,
 			"title": "СТАВКА III",
-			"description": "Штрафы колоды усиливаются, растёт цена ошибки.",
+			"description": "Штрафы колоды усиливаются, растёт цена ошибки",
 			"accent": Color(1.0, 0.62, 0.36, 1.0),
 		},
 		{
 			"level": 4,
 			"title": "СТАВКА IV",
-			"description": "Жёсткие ограничения и повышенная цель.",
+			"description": "Жёсткие ограничения и повышенная цель",
 			"accent": Color(1.0, 0.52, 0.84, 1.0),
 		},
 		{
 			"level": 5,
 			"title": "СТАВКА V",
-			"description": "Опасные штрафы и урезанные ресурсы.",
+			"description": "Опасные штрафы и урезанные ресурсы",
 			"accent": Color(1.0, 0.35, 0.42, 1.0),
 		},
 		{
 			"level": 6,
 			"title": "СТАВКА VI",
-			"description": "Максимальное давление целей и ресурсов.",
+			"description": "Максимальное давление целей и ресурсов",
 			"accent": Color(1.0, 0.3, 0.55, 1.0),
 		},
 		{
 			"level": 7,
 			"title": "СТАВКА VII",
-			"description": "Финальная сложность колоды: все её штрафы на максимуме.",
+			"description": "Финальная сложность колоды: все её штрафы на максимуме",
 			"accent": Color(0.95, 0.2, 0.32, 1.0),
 		},
 	]
@@ -281,7 +281,7 @@ static func stake_effects_for(deck_id: StringName, level: int) -> Dictionary:
 static func stake_rule_text(deck_id: StringName, level: int) -> String:
 	var clamped := clampi(level, 0, max_stake_level())
 	if clamped == 0:
-		return "СТАВКА A0: БАЗОВЫЕ ПРАВИЛА КОЛОДЫ."
+		return "СТАВКА A0: БАЗОВЫЕ ПРАВИЛА КОЛОДЫ"
 	var effects := stake_effects_for(deck_id, clamped)
 	var parts: Array[String] = []
 	parts.append("ЦЕЛЬ +%d%%" % int(effects.get("target_bonus_percent", 0)))

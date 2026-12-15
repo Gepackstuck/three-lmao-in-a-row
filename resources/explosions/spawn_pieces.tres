@@ -6,6 +6,6 @@
 script = ExtResource("1_explosion")
 id = &"spawn_pieces"
 display_name = "Зарождение"
-description = "Добавляет 2-3 новые фишки в случайные пустые клетки."
+description = "Добавляет 2-3 новые фишки в случайные пустые клетки"
 explosion_type = 3
 weight = 1.0

@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_bloom"
 display_name = "Зелёный взрыв"
-description = "Группа 4+ зелёных: +25 силы. С жёлтой картой в колоде: ещё +15 силы."
+description = "За совпадение 4+ зелёных фишек\n+25 силы\nЕсли в колоде есть карта жёлтого цвета: ещё +15 силы"
 color = 2
 tier = 1
 effect_type = &"none"

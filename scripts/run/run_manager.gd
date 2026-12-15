@@ -744,5 +744,5 @@ func refresh_reward_availability() -> void:
 			compensation.id = RewardOffer.GOLD_ID
 			compensation.value = 12 + _current_floor.floor_number
 			compensation.display_name = "Золотой резерв"
-			compensation.description = "+%d золота. Колода заполнена — награда остаётся полезной." % compensation.value
+			compensation.description = "+%d золота; Колода заполнена — награда остаётся полезной" % compensation.value
 			_current_floor.reward_options[index] = compensation

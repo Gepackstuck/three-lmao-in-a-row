@@ -7,7 +7,7 @@
 script = ExtResource("1_shard")
 id = &"shard_score_lens"
 display_name = "Двойная линза"
-description = "Очки за матчи умножаются на 2."
+description = "Очки за матчи умножаются на 2"
 shard_type = 4
 effect_value = 2
 secondary_value = -1
