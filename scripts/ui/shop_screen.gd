@@ -29,6 +29,7 @@ var _deck_limit := RunState.MAX_DECK_SIZE
 var _reroll_button: Button
 var _continue_button: Button
 var _offers_header_label: Label
+var _hint_label: RichTextLabel
 
 
 func _ready() -> void:
@@ -41,26 +42,26 @@ func _ready() -> void:
 	root.add_child(UiStyle.make_dim_rect())
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	root.add_child(margin)
 	var center := CenterContainer.new()
 	margin.add_child(center)
 	_panel = PanelContainer.new()
 	_panel.custom_minimum_size = Vector2(1160.0, 0.0)
-	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 18, 14))
+	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_CYAN, 18, 12))
 	center.add_child(_panel)
 	var columns := HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 12)
 	var layout := VBoxContainer.new()
-	layout.add_theme_constant_override("separation", 14)
+	layout.add_theme_constant_override("separation", 8)
 	_panel.add_child(layout)
 	layout.add_child(columns)
 	var sidebar := VBoxContainer.new()
 	sidebar.custom_minimum_size = Vector2(226.0, 0.0)
-	sidebar.add_theme_constant_override("separation", 7)
+	sidebar.add_theme_constant_override("separation", 5)
 	columns.add_child(sidebar)
 	var sign_panel := PanelContainer.new()
 	sign_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_YELLOW, 8))
@@ -90,16 +91,20 @@ func _ready() -> void:
 	_slots_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	deck_box.add_child(_slots_label)
 	_deck_summary_label = ColorText.make_label("", 11, UiStyle.COLOR_MUTED)
+	_deck_summary_label.custom_minimum_size = Vector2(190.0, 0.0)
+	_deck_summary_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	deck_box.add_child(_deck_summary_label)
 	var hint_panel := PanelContainer.new()
 	hint_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 8))
 	sidebar.add_child(hint_panel)
-	var hint_label := ColorText.make_label(
-		"СЛОТЫ КОЛОДЫ ОГРАНИЧЕНЫ.\nПОКУПАЙ, ПРОДАВАЙ И МЕНЯЙ ПОРЯДОК КАРТ, ЧТОБЫ СОБРАТЬ БИЛД.",
-		11,
+	_hint_label = ColorText.make_label(
+		"СЛОТЫ КАРТ ОГРАНИЧЕНЫ.\nПОКУПАЙ, ПРОДАВАЙ И МЕНЯЙ ПОРЯДОК КАРТ, ЧТОБЫ СОБРАТЬ БИЛД.",
+		10,
 		UiStyle.COLOR_MUTED
 	)
-	hint_panel.add_child(hint_label)
+	_hint_label.custom_minimum_size = Vector2(190.0, 0.0)
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_panel.add_child(_hint_label)
 	var sidebar_spacer := Control.new()
 	sidebar_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sidebar.add_child(sidebar_spacer)
@@ -119,10 +124,10 @@ func _ready() -> void:
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_theme_constant_override("separation", 6)
 	columns.add_child(main)
-	_offers_header_label = UiStyle.make_label("ТОВАРЫ", 15, UiStyle.COLOR_CYAN)
+	_offers_header_label = UiStyle.make_label("ТОВАРЫ: КАРТЫ, РЕЛИКВИИ И УЛУЧШЕНИЯ", 14, UiStyle.COLOR_CYAN)
 	main.add_child(_offers_header_label)
 	_offers_row = HBoxContainer.new()
-	_offers_row.custom_minimum_size.y = 330.0
+	_offers_row.custom_minimum_size.y = 292.0
 	_offers_row.add_theme_constant_override("separation", 10)
 	_offers_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	main.add_child(_offers_row)
@@ -141,7 +146,7 @@ func _ready() -> void:
 	deck_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	deck_header_row.add_child(deck_hint)
 	_deck_scroll = ScrollContainer.new()
-	_deck_scroll.custom_minimum_size = Vector2(0.0, 316.0)
+	_deck_scroll.custom_minimum_size = Vector2(0.0, 224.0)
 	_deck_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_deck_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_deck_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -159,15 +164,15 @@ func _ready() -> void:
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 16)
 	layout.add_child(footer)
-	_reroll_button.custom_minimum_size = Vector2(304, 48)
+	_reroll_button.custom_minimum_size = Vector2(304, 42)
 	footer.add_child(_reroll_button)
 	var footer_spacer := Control.new()
 	footer_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(footer_spacer)
-	_continue_button.custom_minimum_size = Vector2(304, 48)
+	_continue_button.custom_minimum_size = Vector2(304, 42)
 	UiStyle.style_button(_continue_button, 18, UiStyle.COLOR_YELLOW)
 	footer.add_child(_continue_button)
-	UiStyle.attach_viewport_fit(_panel, 12.0)
+	UiStyle.attach_viewport_fit(_panel, 10.0)
 
 
 func show_shop(
@@ -178,17 +183,31 @@ func show_shop(
 	reroll_cost: int = REROLL_COST,
 	cleanup_entries: Array[Dictionary] = [],
 	deck_entries: Array[Dictionary] = [],
-	deck_limit: int = RunState.MAX_DECK_SIZE
+	deck_limit: int = RunState.MAX_DECK_SIZE,
+	header_title: String = "МАГАЗИН",
+	continue_text: String = "СЛЕДУЮЩИЙ ЭТАЖ"
 ) -> void:
 	var first_open := not visible
 	_deck_limit = deck_limit
+	_title_label.text = header_title
+	_continue_button.text = continue_text
 	_gold_label.text = "ЗОЛОТО: %d" % gold
-	_slots_label.text = "КОЛОДА: %d / %d" % [deck_entries.size(), _deck_limit]
+	_slots_label.text = "КАРТЫ: %d / %d" % [deck_entries.size(), _deck_limit]
 	_slots_label.add_theme_color_override(
 		"font_color",
 		UiStyle.COLOR_PINK if deck_entries.size() >= _deck_limit else UiStyle.COLOR_CYAN
 	)
-	_deck_header_label.text = "ТВОЯ КОЛОДА (%d / %d)" % [deck_entries.size(), _deck_limit]
+	_deck_header_label.text = "ТВОЯ КОЛОДА КАРТ (%d / %d)" % [deck_entries.size(), _deck_limit]
+	if deck_entries.size() >= _deck_limit:
+		ColorText.set_plain_text(
+			_hint_label,
+			"СЛОТЫ КАРТ ЗАНЯТЫ (%d/%d).\nНОВЫЕ КАРТЫ КУПИТЬ НЕЛЬЗЯ.\nРЕЛИКВИИ И УЛУЧШЕНИЯ ДОСТУПНЫ." % [deck_entries.size(), _deck_limit]
+		)
+	else:
+		ColorText.set_plain_text(
+			_hint_label,
+			"СЛОТЫ КАРТ: %d/%d.\nКАРТЫ ЗАНИМАЮТ СЛОТ, РЕЛИКВИИ - НЕТ." % [deck_entries.size(), _deck_limit]
+		)
 	ColorText.set_plain_text(_deck_summary_label, deck_summary_text)
 	_cleanup_entries = cleanup_entries
 	_deck_entries = deck_entries
@@ -257,7 +276,7 @@ func _build_deck_card(entry: Dictionary) -> CardView:
 	view.setup({
 		"compact": true,
 		"width": 132.0,
-		"height": 204.0,
+		"height": 178.0,
 		"drag_index": index,
 		"drag_group": "shop_deck",
 		"kind": "КАРТА",
@@ -270,7 +289,7 @@ func _build_deck_card(entry: Dictionary) -> CardView:
 		"name_color": entry.get("name_color", accent.lightened(0.25)),
 		"badges": str(entry.get("badges", "")),
 		"description": str(entry.get("description", "")),
-		"art_height": 100.0,
+		"art_height": 78.0,
 		"actions": actions,
 	})
 	view.reorder_requested.connect(_on_move_pressed)
@@ -324,8 +343,9 @@ func _build_offer_card(entry: Dictionary, index: int) -> CardView:
 	if synergy.contains("ОСНОВНОЙ ЦВЕТ") or synergy.contains("УСИЛИВАЕТ"):
 		synergy_color = UiStyle.COLOR_YELLOW
 	var view := CardView.new()
-	view.custom_minimum_size = Vector2(208.0, 330.0)
 	view.setup({
+		"width": 208.0,
+		"height": 286.0,
 		"kind": str(entry.get("kind", "ТОВАР")),
 		"title": str(entry.get("name", "")),
 		"card_id": entry.get("art_id", card_id if card_id != &"" else StringName(str(entry.get("name", "")))),

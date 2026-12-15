@@ -665,5 +665,4 @@ func _add_score(points: int) -> void:
 
 
 static func cascade_score_scale(depth: int) -> float:
-	# Reward chains without an unbounded exponential score loop.
-	return 1.0 + 0.1 * float(clampi(depth - 1, 0, 10))
+	return maxf(0.3, 1.0 - 0.12 * float(maxi(depth - 1, 0)))

@@ -176,7 +176,7 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	var generator := FloorGenerator.new()
 	var first := generator.generate(12345, 1, _fresh_state())
 	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
-	assert_equal(first.target_score, 200)
+	assert_equal(first.target_score, 220)
 	assert_equal(first.turn_limit, FloorGenerator.turn_limit_for_floor(1))
 	assert_equal(first.turn_limit, 5)
 	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
@@ -198,10 +198,10 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 func test_hard_difficulty_curve_values() -> void:
 	var generator := FloorGenerator.new()
 	var guaranteed_targets := {
-		1: 200,
-		4: 480,
-		8: 1310,
-		12: 2720,
+		1: 220,
+		4: 620,
+		8: 1830,
+		12: 3920,
 	}
 	for floor_number in guaranteed_targets.keys():
 		var data := generator.generate(12345, floor_number, _fresh_state())
@@ -220,10 +220,10 @@ func test_hard_difficulty_curve_values() -> void:
 					and data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
 				expected_turn_limit = maxi(expected_turn_limit - data.boss_param, 2)
 			assert_equal(data.turn_limit, expected_turn_limit)
-	assert_equal(FloorGenerator.base_target_for_floor(1), 200.0)
-	assert_equal(FloorGenerator.base_target_for_floor(2), 268.0)
-	assert_equal(FloorGenerator.base_target_for_floor(3), 364.0)
-	assert_equal(FloorGenerator.base_target_for_floor(6), 820.0)
+	assert_equal(FloorGenerator.base_target_for_floor(1), 220.0)
+	assert_equal(FloorGenerator.base_target_for_floor(2), 300.0)
+	assert_equal(FloorGenerator.base_target_for_floor(3), 420.0)
+	assert_equal(FloorGenerator.base_target_for_floor(6), 1020.0)
 	assert_equal(FloorGenerator.turn_limit_for_floor(1), 5)
 	assert_equal(FloorGenerator.turn_limit_for_floor(2), 5)
 	assert_equal(FloorGenerator.turn_limit_for_floor(3), 6)

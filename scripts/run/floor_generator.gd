@@ -5,11 +5,11 @@ const FloorSolvabilityValidator := preload("res://scripts/run/floor_solvability_
 
 const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
-const ELITE_TARGET_MULTIPLIER := 1.12
-const BOSS_TARGET_MULTIPLIER := 1.15
-const BASE_TARGET := 200
-const TARGET_PER_FLOOR := 54
-const TARGET_QUADRATIC := 14
+const ELITE_TARGET_MULTIPLIER := 1.15
+const BOSS_TARGET_MULTIPLIER := 1.25
+const BASE_TARGET := 220
+const TARGET_PER_FLOOR := 60
+const TARGET_QUADRATIC := 20
 const BASE_CLEAR_GOLD := 6
 const CLEAR_GOLD_PER_FLOOR := 1
 const ELITE_CLEAR_GOLD_BONUS := 20

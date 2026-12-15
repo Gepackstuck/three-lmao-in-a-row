@@ -25,8 +25,6 @@ const HOVER_MARKER_Y := TILE_TOP_Y + 0.06
 const TABLE_ROTATION_DURATION := 0.46
 const SWEEP_OFF_DISTANCE := 5.4
 const SWEEP_OFF_DURATION := 0.34
-const FROZEN_SHELL_SIZE := Vector3(1.04, 1.02, 1.04)
-const FROZEN_LABEL_HEIGHT := 1.34
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
 const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd")
@@ -41,11 +39,8 @@ var _status_root: Node3D
 var _status_markers: Dictionary = {}
 var _frozen_material: StandardMaterial3D
 var _blocked_material: StandardMaterial3D
-var _ice_shell_material: StandardMaterial3D
 var _status_mesh: BoxMesh
-var _ice_shell_mesh: BoxMesh
-var _frozen_markers: Array[Dictionary] = []
-var _frozen_anim_time := 0.0
+var _marker_anim_time := 0.0
 var _special_markers: Array[Dictionary] = []
 var _special_materials: Dictionary = {}
 var _special_overlay_mesh: BoxMesh
@@ -161,31 +156,18 @@ func _process(delta: float) -> void:
 				var special_mesh: MeshInstance3D = special_mesh_value
 				if is_instance_valid(special_mesh):
 					var phase := float(special_marker.get("phase", 0.0))
-					var pulse := 1.0 + sin(_frozen_anim_time * 3.8 + phase) * 0.045
+					var pulse := 1.0 + sin(_marker_anim_time * 3.8 + phase) * 0.045
 					special_mesh.scale = Vector3(pulse, 1.0, pulse)
 			var special_label_value: Variant = special_marker.get("label", null)
 			if special_label_value is Label3D:
 				var special_label: Label3D = special_label_value
 				if is_instance_valid(special_label):
 					special_label.position.y = 1.32 \
-						+ sin(_frozen_anim_time * 2.9 + float(special_marker.get("phase", 0.0))) * 0.045
-	if _frozen_markers.is_empty() and _special_markers.is_empty():
-		_frozen_anim_time += delta
+						+ sin(_marker_anim_time * 2.9 + float(special_marker.get("phase", 0.0))) * 0.045
+	if _special_markers.is_empty():
+		_marker_anim_time += delta
 		return
-	_frozen_anim_time += delta
-	for frozen_marker in _frozen_markers:
-		var shell_value: Variant = frozen_marker.get("shell", null)
-		var label_value: Variant = frozen_marker.get("label", null)
-		var phase := float(frozen_marker.get("phase", 0.0))
-		if shell_value is MeshInstance3D:
-			var shell: MeshInstance3D = shell_value
-			if is_instance_valid(shell):
-				var shell_pulse := 1.0 + sin(_frozen_anim_time * 4.4 + phase) * 0.022
-				shell.scale = Vector3(shell_pulse, shell_pulse, shell_pulse)
-		if label_value is Label3D:
-			var label: Label3D = label_value
-			if is_instance_valid(label):
-				label.position.y = FROZEN_LABEL_HEIGHT + sin(_frozen_anim_time * 3.1 + phase) * 0.045
+	_marker_anim_time += delta
 
 
 func get_piece_count() -> int:
@@ -459,7 +441,6 @@ func set_floor_visual_state(
 func refresh_status_markers() -> void:
 	if _status_root == null:
 		return
-	_clear_frozen_markers()
 	_clear_special_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
@@ -482,10 +463,9 @@ func refresh_status_markers() -> void:
 		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
 		_status_root.add_child(marker)
 		_status_markers[cell] = marker
-		if is_frozen:
-			_add_frozen_marker(cell)
 	for cell in _piece_nodes.keys():
 		var piece: PieceVisual = _piece_nodes[cell]
+		piece.set_frozen(_grid.is_frozen(cell))
 		piece.set_special_kind(_grid.get_special_cell_kind(cell))
 	var special_cells: Dictionary = _grid.get_special_cells()
 	for cell_key in special_cells.keys():
@@ -609,57 +589,6 @@ func _ensure_rule_resources() -> void:
 	_ban_ring_material.emission = Color(1.0, 0.12, 0.24)
 	_ban_ring_material.emission_energy_multiplier = 1.1
 	_ban_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-
-func _add_frozen_marker(cell: Vector2i) -> void:
-	var shell := MeshInstance3D.new()
-	shell.name = "FrozenShell"
-	shell.mesh = _ice_shell_mesh
-	shell.material_override = _ice_shell_material
-	shell.position = cell_to_world(cell, _grid_size, PIECE_REST_Y + 0.02)
-	_status_root.add_child(shell)
-	var label := Label3D.new()
-	label.name = "FrozenTurnsLabel"
-	label.text = _frozen_label_text(_grid.get_frozen_turns(cell))
-	label.font_size = 38
-	label.pixel_size = 0.0055
-	label.modulate = Color(0.82, 0.97, 1.0, 1.0)
-	label.outline_modulate = Color(0.02, 0.09, 0.26, 1.0)
-	label.outline_size = 12
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.position = cell_to_world(cell, _grid_size, FROZEN_LABEL_HEIGHT)
-	_status_root.add_child(label)
-	_frozen_markers.append({
-		"shell": shell,
-		"label": label,
-		"phase": float(cell.x * 1.3 + cell.y * 1.9),
-	})
-
-
-func _clear_frozen_markers() -> void:
-	for frozen_marker in _frozen_markers:
-		var shell_value: Variant = frozen_marker.get("shell", null)
-		if shell_value is MeshInstance3D:
-			var shell: MeshInstance3D = shell_value
-			if is_instance_valid(shell):
-				if shell.get_parent() == _status_root:
-					_status_root.remove_child(shell)
-				shell.queue_free()
-		var label_value: Variant = frozen_marker.get("label", null)
-		if label_value is Label3D:
-			var label: Label3D = label_value
-			if is_instance_valid(label):
-				if label.get_parent() == _status_root:
-					_status_root.remove_child(label)
-				label.queue_free()
-	_frozen_markers.clear()
-
-
-static func _frozen_label_text(turns: int) -> String:
-	if turns >= 100:
-		return "ИНЕЙ"
-	return "ИНЕЙ %d" % maxi(turns, 1)
 
 
 func get_table_yaw() -> float:
@@ -1018,7 +947,6 @@ func _clear_pieces() -> void:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
 	_piece_nodes.clear()
-	_clear_frozen_markers()
 	_clear_special_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
@@ -1090,25 +1018,12 @@ func _ensure_status_resources() -> void:
 	_status_mesh = BoxMesh.new()
 	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
 	_frozen_material = StandardMaterial3D.new()
-	_frozen_material.albedo_color = Color(0.1, 0.85, 1.0, 0.68)
+	_frozen_material.albedo_color = Color(0.42, 0.76, 1.0, 0.22)
 	_frozen_material.emission_enabled = true
-	_frozen_material.emission = Color(0.2, 0.75, 1.0)
-	_frozen_material.emission_energy_multiplier = 0.8
+	_frozen_material.emission = Color(0.24, 0.62, 1.0)
+	_frozen_material.emission_energy_multiplier = 0.18
 	_frozen_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_frozen_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ice_shell_mesh = BoxMesh.new()
-	_ice_shell_mesh.size = FROZEN_SHELL_SIZE
-	_ice_shell_material = StandardMaterial3D.new()
-	_ice_shell_material.albedo_color = Color(0.55, 0.92, 1.0, 0.26)
-	_ice_shell_material.emission_enabled = true
-	_ice_shell_material.emission = Color(0.28, 0.78, 1.0)
-	_ice_shell_material.emission_energy_multiplier = 0.7
-	_ice_shell_material.roughness = 0.08
-	_ice_shell_material.metallic = 0.15
-	_ice_shell_material.rim_enabled = true
-	_ice_shell_material.rim = 0.85
-	_ice_shell_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ice_shell_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_blocked_material = StandardMaterial3D.new()
 	_blocked_material.albedo_color = Color(1.0, 0.15, 0.3, 0.5)
 	_blocked_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

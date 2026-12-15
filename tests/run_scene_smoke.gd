@@ -186,11 +186,11 @@ func _run() -> void:
 	grid.freeze_cell(frozen_cell, 2)
 	board_visual.refresh_status_markers()
 	_check(not grid.is_immovable(frozen_cell), "frost does not block movement")
-	var frozen_label: Label3D = board_visual.find_child("FrozenTurnsLabel", true, false)
-	_check(frozen_label != null, "frosted cell gets a visible frost label")
-	if frozen_label != null:
-		_check(frozen_label.text == "ИНЕЙ 2", "frost label shows remaining turns")
-	_check(board_visual.find_child("FrozenShell", true, false) != null, "frosted cell gets a frost shell")
+	var frozen_piece: PieceVisual = board_visual._piece_nodes[frozen_cell]
+	_check(frozen_piece.is_frozen(), "frosted piece gets an icy frozen look")
+	_check(board_visual._status_markers.has(frozen_cell), "frosted cell keeps subtle ice under the piece")
+	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost has no noisy frame shell")
+	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no per-cell text labels")
 	board_input.hover_changed.emit(frozen_cell)
 	await process_frame
 	_check(hud._formula_label.text.contains("ИНЕЙ"), "hovering frosted cell explains frost in HUD")
@@ -199,8 +199,9 @@ func _run() -> void:
 	_check(not hud._formula_label.text.contains("ДЕЙСТВУЕТ ХОДОВ"), "frost hint clears after leaving cell")
 	grid.from_rows(grid.to_rows())
 	await process_frame
-	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost shells clear when the grid resets")
-	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost labels clear when the grid resets")
+	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost has no frame shells after reset")
+	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no labels after reset")
+	_check(not board_visual._piece_nodes[frozen_cell].is_frozen(), "frozen look clears when the grid resets")
 
 	var initial_rows := grid.to_rows()
 	var swap := _find_available_swap(grid)
@@ -548,6 +549,7 @@ func _run() -> void:
 	}], 20, true, "ТВОЯ КОЛОДА: КРАСНЫЕ 1", 5)
 	_check(shop.visible, "shop screen shows")
 	_check(shop._offers_row.get_child_count() == 1, "shop screen renders offers")
+	_check(_contains_label_text(shop._offers_row, "КАРТА"), "shop offer clearly marks cards")
 	_check(not shop._reroll_button.disabled, "shop reroll can be enabled")
 	shop.queue_free()
 	await process_frame

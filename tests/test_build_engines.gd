@@ -20,7 +20,7 @@ func test_reactor_depth_reset_and_duplicates() -> void:
 	assert_equal(score(deck, red, 3)["engine_scale"], 1.0)
 	assert_true(is_equal_approx(score(deck, red, 4)["engine_scale"], 1.15))
 	assert_true(is_equal_approx(score(deck, red, 10)["mult"], 4.1))
-	assert_equal(score(deck, red, 10)["score"], 233, "fractional mult and cascade scale round down once per stage")
+	assert_equal(score(deck, red, 10)["score"], 36, "reactor multiplies cooled cascade score once per stage")
 	assert_equal(score(deck, red, 1)["score"], 60, "next turn does not inherit depth")
 	state.add_card(&"thermal_reactor")
 	assert_true(is_equal_approx(score(deck, red, 4)["engine_scale"], 1.15 * 1.15))

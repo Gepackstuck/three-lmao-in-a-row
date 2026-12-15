@@ -57,6 +57,7 @@ const FACE_TILT_DEGREES := 18.0
 static var _palette_colors: Dictionary = {}
 static var _mesh_cache: Dictionary = {}
 static var _material_cache: Dictionary = {}
+static var _frozen_material_cache: Dictionary = {}
 static var _outline_material: ShaderMaterial
 static var _match_outline_material: ShaderMaterial
 static var _eye_white_mesh: SphereMesh
@@ -91,6 +92,7 @@ var _bob_phase := 0.0
 var _match_outline: MeshInstance3D
 var _special_ring: MeshInstance3D
 var _special_kind: StringName = &""
+var _frozen := false
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var _outline_instance: MeshInstance3D = $Outline
@@ -197,7 +199,7 @@ func initialize(
 	UiStyle.clear_children(_details)
 	PieceMeshes.add_details(_details, piece_type)
 	_mesh_instance.mesh = mesh
-	_mesh_instance.material_override = _material_for(piece_type)
+	_mesh_instance.material_override = _active_material_for(piece_type)
 	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
 	var seated_y := -.45 - mesh.get_aabb().position.y
 	_mesh_instance.position.y = seated_y
@@ -209,6 +211,24 @@ func initialize(
 	_update_match_outline(mesh)
 	_set_flash(0.0)
 	_set_glow(0.0)
+
+
+func set_frozen(frozen: bool) -> void:
+	if _frozen == frozen:
+		return
+	_frozen = frozen
+	if _mesh_instance != null and COLORS.has(piece_type):
+		_mesh_instance.material_override = _active_material_for(piece_type)
+
+
+func is_frozen() -> bool:
+	return _frozen
+
+
+func _active_material_for(type_value: int) -> ShaderMaterial:
+	if _frozen:
+		return _frozen_material_for(type_value)
+	return _material_for(type_value)
 
 
 func set_piece_type(new_type: int) -> void:
@@ -226,7 +246,7 @@ func set_piece_type(new_type: int) -> void:
 	UiStyle.clear_children(_details)
 	PieceMeshes.add_details(_details, piece_type)
 	_mesh_instance.mesh = mesh
-	_mesh_instance.material_override = _material_for(piece_type)
+	_mesh_instance.material_override = _active_material_for(piece_type)
 	_mesh_instance.rotation = Vector3(0.0, _mesh_yaw(piece_type), 0.0)
 	var seated_y := -.45 - mesh.get_aabb().position.y
 	_mesh_instance.position.y = seated_y
@@ -724,6 +744,7 @@ func stop_animation() -> void:
 static func set_palette(palette_id: String) -> void:
 	_palette_colors = CosmeticCatalog.palette_colors(palette_id)
 	_material_cache.clear()
+	_frozen_material_cache.clear()
 
 
 static func color_for(type_value: int) -> Color:
@@ -737,7 +758,7 @@ static func color_for(type_value: int) -> Color:
 func refresh_palette() -> void:
 	if _mesh_instance == null or not COLORS.has(piece_type):
 		return
-	_mesh_instance.material_override = _material_for(piece_type)
+	_mesh_instance.material_override = _active_material_for(piece_type)
 
 
 func _kill_tween() -> void:
@@ -936,4 +957,19 @@ static func _material_for(type_value: int) -> ShaderMaterial:
 	material.set_shader_parameter(&"ink_color", Color(0.025, 0.012, 0.045))
 	material.set_shader_parameter(&"metalness", .55 if type_value == GridManager.PieceType.YELLOW else .22)
 	_material_cache[type_value] = material
+	return material
+
+
+static func _frozen_material_for(type_value: int) -> ShaderMaterial:
+	if _frozen_material_cache.has(type_value):
+		return _frozen_material_cache[type_value]
+	var material := ShaderMaterial.new()
+	material.shader = PIECE_SHADER
+	var icy_base := color_for(type_value).lerp(Color(0.72, 0.93, 1.0), 0.52).lightened(0.1)
+	material.set_shader_parameter(&"base_color", icy_base)
+	material.set_shader_parameter(&"shade_color", Color(0.12, 0.28, 0.48))
+	material.set_shader_parameter(&"rim_color", Color(0.9, 0.98, 1.0))
+	material.set_shader_parameter(&"ink_color", Color(0.04, 0.08, 0.2))
+	material.set_shader_parameter(&"metalness", 0.38)
+	_frozen_material_cache[type_value] = material
 	return material

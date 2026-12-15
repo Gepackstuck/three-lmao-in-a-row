@@ -703,7 +703,7 @@ func _load_saved_run() -> bool:
 	if _run_manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
 		_modal_open = true
 		if _run_manager.is_reward_chosen():
-			if _floor_data != null and _floor_data.floor_type == FloorData.FloorType.BOSS:
+			if _floor_data != null and (_floor_data.floor_type == FloorData.FloorType.BOSS or _is_pre_boss_shop_floor()):
 				if _shop_offers.is_empty() and not data.has("shop_offers"):
 					_shop_offers = _build_shop_offers_for_reroll(_shop_reroll_count)
 				_update_input_state()
@@ -719,6 +719,9 @@ func _load_saved_run() -> bool:
 				_show_reward_screen()
 			elif DilemmaCatalog.should_offer(_run_state.run_seed, _floor_data.floor_number):
 				_show_dilemma()
+			elif _is_pre_boss_shop_floor():
+				_run_manager.mark_reward_skipped()
+				_open_shop()
 			else:
 				_run_manager.mark_reward_skipped()
 				_open_route_screen()
@@ -1062,6 +1065,11 @@ func _show_post_floor_flow() -> void:
 	elif _run_state != null \
 			and DilemmaCatalog.should_offer(_run_state.run_seed, _floor_data.floor_number):
 		_show_dilemma()
+	elif _is_pre_boss_shop_floor():
+		if _run_manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
+			_run_manager.mark_reward_skipped()
+		if _run_manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
+			_open_shop()
 	else:
 		if _run_manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
 			_run_manager.mark_reward_skipped()
@@ -1142,7 +1150,7 @@ func _on_reward_chosen(index: int) -> void:
 		_hud.show_message("ЦЕНА СДЕЛКИ: СЛЕДУЮЩИЙ ЭТАЖ - %s" % RewardTable.curse_description(StringName(chosen_curse)), 3.0)
 	_sfx.play_card_pick()
 	_save_active_run()
-	if _floor_data != null and _floor_data.floor_type == FloorData.FloorType.BOSS:
+	if _floor_data != null and (_floor_data.floor_type == FloorData.FloorType.BOSS or _is_pre_boss_shop_floor()):
 		_open_shop()
 	else:
 		_open_route_screen()
@@ -2585,7 +2593,9 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 			await _wait_scoring_delay(0.18, cascade_speed)
 		if not extra_cleared.is_empty():
 			await _board_visual.animate_clear(extra_cleared, cascade_speed)
-		var combo_bonus := _combo_score_bonus(matches.size(), step_colors.size())
+		var combo_bonus := floori(
+			float(_combo_score_bonus(matches.size(), step_colors.size())) * DeckManager.cascade_score_scale(cascade_depth)
+		)
 		var ice_bonus_value := 20
 		if _run_state != null:
 			ice_bonus_value += _run_state.ice_break_bonus_extra
@@ -3000,7 +3010,9 @@ func _animate_group_score_logs(
 	if int(score_data.get("glass_scale", 1)) > 1:
 		score_notes.append("СТЕКЛО ×2")
 	if cascade_scale > 1.0:
-		score_notes.append("ПЕРЕГРЕВ ×%.2f" % cascade_scale)
+		score_notes.append("РАЗГОН ×%.2f" % cascade_scale)
+	elif cascade_scale < 1.0:
+		score_notes.append("ОСТЫВАНИЕ ×%.2f" % cascade_scale)
 	if not score_notes.is_empty():
 		formula_text += "\n" + " · ".join(score_notes)
 	_fx.float_text_at_world(center, formula_text, center_color, 30, 0.98, 92.0)
@@ -3116,6 +3128,13 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 		]
 		if bool(score_data.get("banned", false)):
 			formula_text += " (ТАБУ -50%)"
+	elif cascade_scale < 1:
+		formula_text = "СИЛА %d x МНОЖИТЕЛЬ %d x ОСТЫВАНИЕ %.2f = %d" % [
+			chips,
+			mult,
+			cascade_scale,
+			score,
+		]
 	_fx.float_text_at_world(center, formula_text, center_color, 30, 0.98, 92.0)
 	if score > 0:
 		_fx.spawn_ring(center, center_color, 0.85 if score < 300 else 1.25, 0.26)
@@ -3500,6 +3519,17 @@ func _on_journal_closed() -> void:
 	_update_input_state()
 
 
+func _is_pre_boss_shop_floor() -> bool:
+	if _floor_data == null or _run_manager == null:
+		return false
+	if _floor_data.floor_type == FloorData.FloorType.BOSS:
+		return false
+	var next_floor := _floor_data.floor_number + 1
+	if next_floor > _run_manager.max_floors:
+		return false
+	return next_floor % FloorGenerator.BOSS_FLOOR_INTERVAL == 0
+
+
 func _open_shop() -> void:
 	if _run_state == null or _floor_data == null:
 		return
@@ -3589,6 +3619,8 @@ func _refresh_shop_screen() -> void:
 		var price := _discounted_shop_price(offer)
 		entries.append(_build_shop_offer_entry(offer, price, _is_offer_pinned(offer)))
 	var reroll_cost := 0 if _shop_free_rerolls_left > 0 else ShopScreen.REROLL_COST
+	var header_title := "МАГАЗИН ПЕРЕД БОССОМ" if _is_pre_boss_shop_floor() else "МАГАЗИН"
+	var continue_text := "К БОССУ" if _is_pre_boss_shop_floor() else "СЛЕДУЮЩИЙ ЭТАЖ"
 	_shop_screen.show_shop(
 		entries,
 		_run_state.gold,
@@ -3597,7 +3629,9 @@ func _refresh_shop_screen() -> void:
 		reroll_cost,
 		_build_cleanup_entries(),
 		_build_deck_entries(),
-		RunState.MAX_DECK_SIZE
+		RunState.MAX_DECK_SIZE,
+		header_title,
+		continue_text
 	)
 
 
@@ -3835,23 +3869,16 @@ func _build_deck_summary_text() -> String:
 		if counts.has(piece_type):
 			parts.append("%s %d" % [RewardScreen._color_name(piece_type), int(counts[piece_type])])
 	var main_color := int(analysis.get("color", -1))
-	var summary := "ТВОЯ КОЛОДА: " + ", ".join(parts)
+	var summary := "ЦВЕТА: " + " · ".join(parts)
 	if main_color >= 0:
-		summary = "ОСНОВНОЙ ЦВЕТ: %s (%d) / %s" % [
+		summary = "ОСНОВНОЙ ЦВЕТ: %s (%d)\n%s" % [
 			str(analysis.get("name", "")),
 			int(analysis.get("count", 0)),
 			summary,
 		]
 	var warning := str(analysis.get("warning", ""))
 	if not warning.is_empty():
-		summary += " / " + warning
-	summary = "КОЛОДА %d / %d / %s" % [
-		_run_state.deck.size(),
-		RunState.MAX_DECK_SIZE,
-		summary,
-	]
-	if _run_state.is_deck_full():
-		summary += " / КОЛОДА ПОЛНА (%d): ПРОДАЙ ИЛИ УЛУЧШИ КАРТУ" % RunState.MAX_DECK_SIZE
+		summary += "\n" + warning
 	return summary
 
 

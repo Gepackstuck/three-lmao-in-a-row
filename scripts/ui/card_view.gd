@@ -63,6 +63,35 @@ func setup(data: Dictionary) -> CardView:
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.add_child(_front)
 	var ink := Color("252139")
+	var kind_text := str(data.get("kind", ""))
+	if not kind_text.is_empty():
+		var kind_panel := PanelContainer.new()
+		kind_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var kind_style := StyleBoxFlat.new()
+		kind_style.bg_color = Color(0.08, 0.07, 0.16, 0.94)
+		kind_style.border_color = Color(_accent.r, _accent.g, _accent.b, 0.85)
+		kind_style.border_width_left = 2
+		kind_style.border_width_right = 2
+		kind_style.border_width_top = 1
+		kind_style.border_width_bottom = 1
+		kind_style.corner_radius_top_left = 5
+		kind_style.corner_radius_top_right = 5
+		kind_style.corner_radius_bottom_left = 5
+		kind_style.corner_radius_bottom_right = 5
+		kind_style.content_margin_left = 4.0
+		kind_style.content_margin_right = 4.0
+		kind_style.content_margin_top = 1.0
+		kind_style.content_margin_bottom = 1.0
+		kind_panel.add_theme_stylebox_override("panel", kind_style)
+		var kind_size := 8 if _narrow else (8 if _compact else 10)
+		var kind_label := UiStyle.make_label(kind_text, kind_size, _accent.lightened(0.5))
+		kind_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		kind_label.add_theme_constant_override("outline_size", 0)
+		kind_label.add_theme_constant_override("shadow_offset_x", 0)
+		kind_label.add_theme_constant_override("shadow_offset_y", 0)
+		kind_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.0))
+		kind_panel.add_child(kind_label)
+		_front.add_child(kind_panel)
 	var title := str(data.get("title", "КАРТА"))
 	_title = title
 	var heading_size := 9 if _narrow else (10 if small else (11 if _compact else 14))
@@ -88,7 +117,12 @@ func setup(data: Dictionary) -> CardView:
 	_back.visible = false
 	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_face.add_child(_back)
-	var back_title := UiStyle.make_label("ЭФФЕКТ КАРТЫ", 9 if _narrow else (10 if _compact else 14), ink)
+	var back_caption := "ЭФФЕКТ КАРТЫ"
+	if kind_text.contains("РЕЛИКВИЯ"):
+		back_caption = "ЭФФЕКТ РЕЛИКВИИ"
+	elif kind_text.contains("УЛУЧШЕНИЕ"):
+		back_caption = "УЛУЧШЕНИЕ КАРТЫ"
+	var back_title := UiStyle.make_label(back_caption, 9 if _narrow else (10 if _compact else 14), ink)
 	back_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	back_title.clip_text = true
 	back_title.add_theme_constant_override("outline_size", 0)

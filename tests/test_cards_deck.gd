@@ -245,7 +245,7 @@ func test_stone_heart_relic_adds_flat_mult_and_banned_color_scores_half() -> voi
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
 	assert_equal(scores, [50])
 	manager.resolve_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE), 2)
-	assert_equal(scores, [50, 110])
+	assert_equal(scores, [50, 88])
 	manager.banned_color = GridManager.PieceType.YELLOW
 	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.YELLOW, MatchThreeLogic.Tier.BASE))
 	assert_equal(preview["score"], 25)
@@ -274,7 +274,7 @@ func test_new_card_scaling_cascade_synergy_and_blocked_group() -> void:
 	])
 	mirror_manager.resolve_match_group(four_group)
 	mirror_manager.resolve_match_group(four_group, 2)
-	assert_equal(mirror_scores, [180, 264])
+	assert_equal(mirror_scores, [180, 211])
 	var tide_state := RunState.new()
 	tide_state.deck = [&"blue_tide", &"purple_vortex", &"purple_maelstrom"]
 	var tide_scores: Array[int] = []
@@ -457,7 +457,7 @@ func test_weak_group_scale_scores_fraction_without_blocking() -> void:
 	assert_equal(scores, [25])
 
 
-func test_deep_cascades_reward_groups_and_cap_growth() -> void:
+func test_deep_cascades_cool_down_and_floor_scale() -> void:
 	var state := RunState.new()
 	state.deck = [&"red_orb"]
 	var scores: Array[int] = []
@@ -465,8 +465,11 @@ func test_deep_cascades_reward_groups_and_cap_growth() -> void:
 	var group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
 	for depth in [1, 2, 5, 11, 64, 128]:
 		manager.resolve_match_group(group, depth)
-	assert_true(scores[1] > scores[0])
-	assert_true(scores[2] > scores[1])
-	assert_equal(scores[3], scores[0] * 2)
+	assert_true(scores[1] < scores[0])
+	assert_true(scores[2] < scores[1])
+	assert_true(scores[3] < scores[2])
 	assert_equal(scores[4], scores[3])
 	assert_equal(scores[5], scores[3])
+	assert_true(is_equal_approx(DeckManager.cascade_score_scale(1), 1.0))
+	assert_true(is_equal_approx(DeckManager.cascade_score_scale(12), 0.3))
+	assert_true(is_equal_approx(DeckManager.cascade_score_scale(64), 0.3))

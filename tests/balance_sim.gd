@@ -363,6 +363,12 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 			elif trace_this:
 				print("  dilemma: none")
 			manager.mark_reward_skipped()
+			var is_pre_boss := data.floor_number + 1 <= FloorGenerator.FINAL_FLOOR \
+				and (data.floor_number + 1) % FloorGenerator.BOSS_FLOOR_INTERVAL == 0
+			if is_pre_boss and manager.get_phase() == RunManagerScript.RunPhase.REWARD_PICK:
+				var pre_boss_gold := state.gold
+				_shop_phase(manager, reward_table, state, data)
+				_gold_spent_sum += maxi(pre_boss_gold - state.gold, 0)
 		var options: Array[RouteOption] = manager.get_route_options()
 		if options.is_empty():
 			break
@@ -861,7 +867,9 @@ func _resolve_cascades(
 			var specials: Dictionary = match_specials[match_index] \
 				if match_index < match_specials.size() else {}
 			deck.resolve_match_group(match_group, cascade_depth, true, specials)
-		var combo_bonus := state.combo_score_bonus(matches.size(), step_colors.size())
+		var combo_bonus := floori(
+			float(state.combo_score_bonus(matches.size(), step_colors.size())) * DeckManager.cascade_score_scale(cascade_depth)
+		)
 		if combo_bonus > 0:
 			manager.add_score(combo_bonus)
 		if frozen_cleared > 0:

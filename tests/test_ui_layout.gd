@@ -80,6 +80,8 @@ func _run() -> void:
 	setup.hide_screen()
 	shop.show_shop(offers, 100, true, "КОЛОДА ПОЛНА: ПРОДАЙ КАРТУ", 5, [], deck_entries)
 	await _settle()
+	_check(shop._hint_label.text.contains("СЛОТЫ КАРТ ЗАНЯТЫ"), "full shop explains cards cannot be bought")
+	_check(shop._hint_label.text.contains("РЕЛИКВИИ"), "full shop explains relics remain available")
 	var card: CardView = shop._deck_row.get_child(0)
 	var card_size := card.get_combined_minimum_size()
 	card.flip()
