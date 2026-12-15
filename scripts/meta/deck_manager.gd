@@ -29,6 +29,10 @@ func _init(
 	_event_rng = event_rng if event_rng != null else EventRNG.new(0, 1)
 	_score_callback = score_callback
 	_mutation_manager = mutation_manager
+	if _grid != null and _run_state != null:
+		var callback := Callable(_run_state, "record_frozen_clear")
+		if not _grid.frozen_piece_cleared.is_connected(callback):
+			_grid.frozen_piece_cleared.connect(callback)
 
 
 static func base_chips_for(match_group: MatchThreeLogic.MatchGroup) -> int:
@@ -40,7 +44,7 @@ static func base_chips_for(match_group: MatchThreeLogic.MatchGroup) -> int:
 	return chips
 
 
-func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
+func preview_match_group(match_group: MatchThreeLogic.MatchGroup, cascade_step: int = 1) -> Dictionary:
 	if match_group == null:
 		return {
 			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
@@ -53,22 +57,27 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 			"chips": 0, "mult": 0, "score": 0, "card_ids": [], "card_count": 0,
 			"cards": [], "banned": false, "blocked": true,
 		}
-	var deck_cards := _current_deck_cards()
+	var preview_ice := 0
+	if _grid != null:
+		for cell in match_group.cells:
+			if _grid.is_frozen(cell):
+				preview_ice += 1
+	var deck_cards := _current_deck_cards(preview_ice)
 	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
 	var group_size := match_group.cells.size()
 	var special_counts := _special_counts_for_group(match_group)
 	var rainbow_count := int(special_counts.get("rainbow", 0))
 	var glass_count := int(special_counts.get("glass", 0))
-	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state, 1)
+	var total_chips := base_chips_for(match_group) + RelicEffects.flat_chips_bonus(_run_state, cascade_step)
 	total_chips += RelicEffects.color_chips_bonus(_run_state, match_group.piece_type, group_size)
 	total_chips += glass_count * RelicEffects.glass_cell_bonus(_run_state)
-	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state, 1)
+	var total_mult := 1 + RelicEffects.global_mult_bonus(_run_state, cascade_step)
 	total_mult += RelicEffects.color_mult_bonus(_run_state, match_group.piece_type, group_size)
 	total_mult += rainbow_count * (1 + RelicEffects.rainbow_cell_bonus(_run_state))
 	var card_ids: Array[StringName] = []
 	var cards: Array[Dictionary] = []
 	for card in activations:
-		var contribution := _card_contribution(card, match_group, 1, deck_cards)
+		var contribution := _card_contribution(card, match_group, cascade_step, deck_cards)
 		var card_chips := int(contribution["chips"])
 		var card_mult := int(contribution["mult"])
 		total_chips += card_chips
@@ -87,16 +96,20 @@ func preview_match_group(match_group: MatchThreeLogic.MatchGroup) -> Dictionary:
 	var alternation_bonus := _alternation_bonus(activations)
 	total_chips += int(alternation_bonus.get("chips", 0))
 	total_mult += int(alternation_bonus.get("mult", 0))
-	var total_score := total_chips * total_mult
+	var engine_scale := _run_state.engine_score_multiplier(cascade_step) if _run_state != null else 1.0
+	var effective_mult := float(total_mult) * engine_scale
+	var total_score := floori(float(total_chips) * effective_mult + 0.0000001)
 	if glass_count > 0:
 		total_score *= 2
 	if banned:
 		total_score = floori(float(total_score) * 0.5)
 	if weak_group and weak_group_score_scale > 0.0:
 		total_score = floori(float(total_score) * weak_group_score_scale)
+	total_score = floori(float(total_score) * cascade_score_scale(cascade_step))
 	return {
 		"chips": total_chips,
-		"mult": total_mult,
+		"mult": effective_mult,
+		"engine_scale": engine_scale,
 		"score": total_score,
 		"card_ids": card_ids,
 		"card_count": activations.size(),
@@ -194,7 +207,20 @@ func resolve_match_group(
 			"chips": alternation_chips,
 			"mult": alternation_mult,
 		})
-	var total_score := total_chips * total_mult
+	var engine_scale := _run_state.engine_score_multiplier(cascade_step) if _run_state != null else 1.0
+	var effective_mult := float(total_mult) * engine_scale
+	if engine_scale > 1.0:
+		if cascade_step >= 4:
+			_run_state.sync_card_progress()
+			for index in _run_state.deck.size():
+				if _run_state.deck[index] == &"thermal_reactor":
+					var progress: Dictionary = _run_state.card_progress[index]
+					progress["peak_wave"] = maxi(int(progress.get("peak_wave", 0)), cascade_step)
+					progress["amplified_groups"] = int(progress.get("amplified_groups", 0)) + 1
+		log.append({"event": "engine_multiplier", "factor": engine_scale, "mult": effective_mult,
+			"thermal": _run_state.deck.has(&"thermal_reactor"),
+			"discharge": _run_state.discharge_multiplier})
+	var total_score := floori(float(total_chips) * effective_mult + 0.0000001)
 	if glass_count > 0:
 		total_score *= 2
 	if banned:
@@ -214,7 +240,8 @@ func resolve_match_group(
 		"base_chips": base_chips,
 		"base_mult": base_mult,
 		"chips": total_chips,
-		"mult": total_mult,
+		"mult": effective_mult,
+		"engine_scale": engine_scale,
 		"score": total_score,
 		"banned": banned,
 		"blocked": false,
@@ -314,10 +341,21 @@ static func _alternation_bonus(activations: Array[CardResource]) -> Dictionary:
 	}
 
 
-func _current_deck_cards() -> Array[CardResource]:
+func _current_deck_cards(preview_ice: int = 0) -> Array[CardResource]:
 	if _run_state == null:
 		return []
-	return CardCatalog.cards_for_ids(_run_state.deck)
+	if _run_state.deck.has(&"ice_bank"):
+		_run_state.sync_card_progress()
+	var cards: Array[CardResource] = []
+	for index in _run_state.deck.size():
+		var card := CardCatalog.get_card(_run_state.deck[index])
+		if card == null:
+			continue
+		if card.id == &"ice_bank":
+			card = card.duplicate() as CardResource
+			card.chips_bonus += int(_run_state.card_progress[index].get("ice_chips", 0)) + preview_ice * 2
+		cards.append(card)
+	return cards
 
 
 func _card_matches(card: CardResource, match_group: MatchThreeLogic.MatchGroup) -> bool:

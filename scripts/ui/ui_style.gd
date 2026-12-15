@@ -269,3 +269,9 @@ static func attach_glass_trim(panel: Control, accent: Color) -> void:
 	trim.name = "GlassTrim"
 	trim.accent = accent
 	panel.add_child(trim)
+
+
+static func format_multiplier(value: float) -> String:
+	if is_equal_approx(value, roundf(value)):
+		return format_number(int(value))
+	return ("%.2f" % value).trim_suffix("0").trim_suffix("0").trim_suffix(".")

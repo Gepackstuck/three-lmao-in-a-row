@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"ice_bank"
+display_name = "Ледяной банк"
+description = "Группа 3+ синих: +10 силы и весь накопленный запас. Каждая реально разбитая замороженная фишка даёт карте +2 силы до конца забега. Продажа теряет запас."
+color = 1
+tier = 0
+offer_rarity = 1
+effect_type = &"ice_bank"
+chips_bonus = 10
+mult_bonus = 0
+icon = "res://assets/cards/ice_bank.svg"

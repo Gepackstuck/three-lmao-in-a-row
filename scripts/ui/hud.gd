@@ -75,6 +75,10 @@ var _last_turns_signature := ""
 var _last_rules_signature := ""
 var _last_deck_signature := ""
 var _right_panel: PanelContainer
+var _engine_status: RichTextLabel
+var _hand_card_width := 132.0
+var _last_card_ids: Array[StringName] = []
+var _last_relic_ids: Array[StringName] = []
 var _right_box: VBoxContainer
 var _surface: Control
 var _target_label: Label
@@ -283,7 +287,7 @@ func update_timer(_seconds_left: float, _running: bool) -> void:
 	pass
 
 
-func show_formula(chips: int, mult: int, score: int, card_count: int = 0) -> void:
+func show_formula(chips: int, mult: float, score: int, card_count: int = 0) -> void:
 	if _formula_label == null:
 		return
 	if score <= 0:
@@ -292,8 +296,8 @@ func show_formula(chips: int, mult: int, score: int, card_count: int = 0) -> voi
 		var card_note := ""
 		if card_count > 0:
 			card_note = " / КАРТ: %d" % card_count
-		var relation := "=" if chips * mult == score else "→"
-		_last_formula_text = "%s × %s %s +%s%s" % [UiStyle.format_number(chips), UiStyle.format_number(mult), relation, UiStyle.format_number(score), card_note]
+		var relation := "=" if is_equal_approx(float(chips) * mult, float(score)) else "→"
+		_last_formula_text = "%s × %s %s +%s%s" % [UiStyle.format_number(chips), UiStyle.format_multiplier(mult), relation, UiStyle.format_number(score), card_note]
 	_formula_label.tooltip_text = _last_formula_text
 	_last_formula_color = COLOR_CYAN
 	_info_active = false
@@ -497,7 +501,9 @@ func _rule_accent(modifier: FloorModifier) -> Color:
 func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> void:
 	if _deck_content == null:
 		return
-	var deck_signature := str(card_ids) + "|" + str(relic_ids)
+	_last_card_ids = card_ids.duplicate()
+	_last_relic_ids = relic_ids.duplicate()
+	var deck_signature := str(card_ids) + "|" + str(relic_ids) + "|" + str(_hand_card_width)
 	if deck_signature == _last_deck_signature:
 		return
 	_last_deck_signature = deck_signature
@@ -545,7 +551,7 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> v
 			hand.add_child(_build_card_row(card, 1))
 	for index in range(card_ids.size(), RunState.MAX_DECK_SIZE):
 		var slot := PanelContainer.new()
-		slot.custom_minimum_size = Vector2(112, 154)
+		slot.custom_minimum_size = Vector2(_hand_card_width, 154)
 		var style := _make_panel_style(Color(0.45, 0.42, 0.64, 0.36), 8, 6)
 		style.bg_color = Color(0.06, 0.055, 0.12, 0.36)
 		style.shadow_size = 0
@@ -586,7 +592,9 @@ func _fit_relics_scroll() -> void:
 	if not is_inside_tree() or _relics_scroll == null or _relics_flow == null or _right_panel == null:
 		return
 	var content_height := _relics_flow.get_combined_minimum_size().y
-	var max_height := maxf(_right_panel.size.y * 0.5, 80.0)
+	var rail_height := _surface.size.y - 32.0
+	var other_height := _right_box.get_combined_minimum_size().y - _relics_scroll.get_combined_minimum_size().y
+	var max_height := maxf(26.0, minf(rail_height * 0.5, rail_height - other_height - 24.0))
 	var target_height := clampf(content_height + 4.0, 26.0, max_height)
 	if not is_equal_approx(_relics_scroll.custom_minimum_size.y, target_height):
 		_relics_scroll.custom_minimum_size.y = target_height
@@ -860,6 +868,9 @@ func _build_right_panel() -> void:
 	_right_panel.add_child(_right_box)
 	_right_box.add_child(_make_label("ЭФФЕКТЫ ЭТАЖА", 14, COLOR_CYAN))
 	_add_rail_divider(_right_box)
+	_engine_status = ColorText.make_label("", 12, COLOR_WHITE)
+	_engine_status.visible = false
+	_right_box.add_child(_engine_status)
 
 
 func _build_rules_strip() -> void:
@@ -1072,9 +1083,13 @@ func _layout_overlays() -> void:
 	_run_panel.position = Vector2(16, 16)
 	_run_panel.size = Vector2(HudLayout.RAIL_WIDTH, extent.y - 32)
 	_side_panel.position = Vector2(HudLayout.HAND_LEFT, 16)
-	_side_panel.size = Vector2(extent.x - HudLayout.HAND_LEFT - 16, HudLayout.HAND_HEIGHT)
-	_right_panel.position = Vector2(extent.x - HudLayout.RIGHT_WIDTH - 16, HudLayout.BOARD_TOP)
-	_right_panel.size = Vector2(HudLayout.RIGHT_WIDTH, extent.y - HudLayout.BOARD_TOP - 16)
+	_side_panel.size = Vector2(extent.x - HudLayout.HAND_LEFT - HudLayout.RIGHT_WIDTH - 48, HudLayout.HAND_HEIGHT)
+	var card_width := clampf((_side_panel.size.x - 54.0) / 6.0, 80.0, 132.0)
+	if not is_equal_approx(card_width, _hand_card_width):
+		_hand_card_width = card_width
+		update_deck.call_deferred(_last_card_ids, _last_relic_ids)
+	_right_panel.position = Vector2(extent.x - HudLayout.RIGHT_WIDTH - 16, 16)
+	_right_panel.size = Vector2(HudLayout.RIGHT_WIDTH, extent.y - 32)
 	_toast.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_toast.position = Vector2(HudLayout.HAND_LEFT + 32, HudLayout.BOARD_TOP + 4)
 	_toast.size = Vector2(maxf(extent.x - HudLayout.HAND_LEFT - HudLayout.RIGHT_WIDTH - 96, 200), 42)
@@ -1147,11 +1162,12 @@ func _set_aim_mode(active: bool) -> void:
 		_deck_dock.visible = not active
 
 
-func set_score_numbers(chips: int, mult: int) -> void:
+func set_score_numbers(chips: int, mult: float) -> void:
 	if _chips_label != null:
 		_set_number(_chips_label, maxi(chips, 0), 26)
 	if _mult_label != null:
-		_set_number(_mult_label, maxi(mult, 1), 26)
+		_mult_label.text = UiStyle.format_multiplier(maxf(mult, 1.0))
+		_mult_label.add_theme_font_size_override("font_size", 26 if _mult_label.text.length() < 7 else 20)
 
 
 func reset_score_numbers() -> void:
@@ -1168,7 +1184,7 @@ func _build_card_row(card: CardResource, count: int) -> CardView:
 	card_view.setup({
 		"compact": true,
 		"small": true,
-		"width": 132.0,
+		"width": _hand_card_width,
 		"expand": false,
 		"kind": "КАРТА",
 		"title": card.display_name,
@@ -1326,3 +1342,11 @@ func set_effect_intensity(value: float) -> void:
 func _apply_combo_heat() -> void:
 	for fire_material in _heat_materials:
 		fire_material.set_shader_parameter("heat", _combo_heat * _heat_scale)
+
+
+func update_engines(state: RunState) -> void:
+	if _engine_status == null or state == null:
+		return
+	var status := state.engine_status_text()
+	_engine_status.visible = not status.is_empty()
+	_engine_status.text = "[color=#ffc264]ДВИГАТЕЛИ СБОРКИ[/color]\n" + status

@@ -4,6 +4,8 @@ extends RefCounted
 signal piece_changed(position: Vector2i, previous_type: int, current_type: int)
 signal cell_status_changed(position: Vector2i)
 signal grid_reset()
+# Emitted only for a real deletion, before frozen metadata is removed.
+signal frozen_piece_cleared(position: Vector2i)
 
 enum PieceType { RED, BLUE, GREEN, YELLOW, PURPLE, ORANGE }
 
@@ -61,6 +63,8 @@ func set_piece(position: Vector2i, piece_type: int) -> bool:
 		return true
 	_cells[position.y][position.x] = piece_type
 	if piece_type == EMPTY:
+		if previous_type != EMPTY and is_frozen(position):
+			frozen_piece_cleared.emit(position)
 		_clear_status(position)
 	piece_changed.emit(position, previous_type, piece_type)
 	return true

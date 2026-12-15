@@ -14,6 +14,9 @@ var gold: int = 0
 var gravity_charges: int = DEFAULT_GRAVITY_CHARGES
 var max_gravity_charges: int = DEFAULT_GRAVITY_CHARGES
 var deck: Array[StringName] = []
+# Per-slot data follows the physical card through reordering/removal and saves.
+var card_progress: Array[Dictionary] = []
+var discharge_multiplier := 1.0
 var relic_ids: Array[StringName] = []
 var shard_ids: Array[StringName] = []
 var unlocked_cards: Array[StringName] = []
@@ -111,9 +114,11 @@ func is_dead() -> bool:
 
 
 func add_card(card_id: StringName) -> bool:
+	sync_card_progress()
 	if card_id == &"" or is_deck_full():
 		return false
 	deck.append(card_id)
+	card_progress.append({"id": String(card_id)})
 	return true
 
 
@@ -122,38 +127,48 @@ func is_deck_full() -> bool:
 
 
 func replace_card(from_id: StringName, to_id: StringName) -> bool:
+	sync_card_progress()
 	if to_id == &"":
 		return false
 	var index := deck.find(from_id)
 	if index < 0:
 		return false
 	deck[index] = to_id
+	card_progress[index] = {"id": String(to_id)}
 	return true
 
 
 func remove_card(card_id: StringName) -> bool:
+	sync_card_progress()
 	var index := deck.find(card_id)
 	if index < 0:
 		return false
 	deck.remove_at(index)
+	card_progress.remove_at(index)
 	return true
 
 
 func remove_card_at(index: int) -> StringName:
+	sync_card_progress()
 	if index < 0 or index >= deck.size():
 		return &""
 	var card_id := deck[index]
 	deck.remove_at(index)
+	card_progress.remove_at(index)
 	return card_id
 
 
 func move_card(from_index: int, to_index: int) -> bool:
+	sync_card_progress()
 	if from_index < 0 or from_index >= deck.size():
 		return false
 	if to_index < 0 or to_index >= deck.size():
 		return false
 	if from_index == to_index:
 		return false
+	var progress := card_progress[from_index]
+	card_progress.remove_at(from_index)
+	card_progress.insert(to_index, progress)
 	var card_id := deck[from_index]
 	deck.remove_at(from_index)
 	deck.insert(to_index, card_id)
@@ -161,6 +176,7 @@ func move_card(from_index: int, to_index: int) -> bool:
 
 
 func merge_cards(from_id: StringName, to_id: StringName) -> bool:
+	sync_card_progress()
 	if to_id == &"":
 		return false
 	var first_index := deck.find(from_id)
@@ -170,6 +186,8 @@ func merge_cards(from_id: StringName, to_id: StringName) -> bool:
 	if second_index < 0:
 		return false
 	deck[first_index] = to_id
+	card_progress[first_index] = {"id": String(to_id)}
+	card_progress.remove_at(second_index)
 	deck.remove_at(second_index)
 	return true
 
@@ -201,6 +219,14 @@ func add_gravity_charges(amount: int) -> int:
 		return 0
 	var previous := gravity_charges
 	gravity_charges = mini(gravity_charges + amount, max_gravity_charges)
+	var overflow := maxi(amount - (gravity_charges - previous), 0)
+	if overflow > 0:
+		sync_card_progress()
+		for index in deck.size():
+			if deck[index] == &"condenser":
+				var previous_reserve := int(card_progress[index].get("reserve", 0))
+				card_progress[index]["reserve"] = mini(previous_reserve + overflow, 12)
+				card_progress[index]["charged_total"] = int(card_progress[index].get("charged_total", 0)) + int(card_progress[index]["reserve"]) - previous_reserve
 	return gravity_charges - previous
 
 
@@ -221,6 +247,7 @@ func drain_gravity_charges(amount: int) -> int:
 
 
 func to_dict() -> Dictionary:
+	sync_card_progress()
 	return {
 		"seed": run_seed,
 		"floor_number": floor_number,
@@ -231,6 +258,8 @@ func to_dict() -> Dictionary:
 		"gravity_charges": gravity_charges,
 		"max_gravity_charges": max_gravity_charges,
 		"deck": _ids_to_strings(deck),
+		"card_progress": card_progress.duplicate(true),
+		"discharge_multiplier": discharge_multiplier,
 		"relic_ids": _ids_to_strings(relic_ids),
 		"shard_ids": _ids_to_strings(shard_ids),
 		"unlocked_cards": _ids_to_strings(unlocked_cards),
@@ -281,6 +310,8 @@ func restore_from_dict(data: Dictionary) -> void:
 	gravity_charges = restored.gravity_charges
 	max_gravity_charges = restored.max_gravity_charges
 	deck = restored.deck
+	card_progress = restored.card_progress
+	discharge_multiplier = restored.discharge_multiplier
 	relic_ids = restored.relic_ids
 	shard_ids = restored.shard_ids
 	unlocked_cards = restored.unlocked_cards
@@ -337,6 +368,12 @@ static func from_dict(data: Dictionary) -> RunState:
 		state.max_gravity_charges
 	)
 	state.deck = _strings_to_ids(data.get("deck", []))
+	var raw_progress: Variant = data.get("card_progress", [])
+	if raw_progress is Array:
+		for entry in raw_progress:
+			state.card_progress.append(entry.duplicate(true) if entry is Dictionary else {})
+	state.sync_card_progress()
+	state.discharge_multiplier = clampf(float(data.get("discharge_multiplier", 1.0)), 1.0, 4096.0)
 	state.relic_ids = _strings_to_ids(data.get("relic_ids", []))
 	state.shard_ids = _strings_to_ids(data.get("shard_ids", []))
 	state.unlocked_cards = _strings_to_ids(data.get("unlocked_cards", []))
@@ -408,3 +445,77 @@ static func _strings_to_ids(raw: Variant) -> Array[StringName]:
 				continue
 			result.append(StringName(text))
 	return result
+
+
+func sync_card_progress() -> void:
+	card_progress.resize(deck.size())
+	for index in deck.size():
+		var entry: Dictionary = card_progress[index] if card_progress[index] != null else {}
+		if str(entry.get("id", "")) != String(deck[index]):
+			entry = {"id": String(deck[index])}
+		entry["ice_chips"] = maxi(int(entry.get("ice_chips", 0)), 0)
+		entry["reserve"] = clampi(int(entry.get("reserve", 0)), 0, 12)
+		card_progress[index] = entry
+
+
+func record_frozen_clear(_position: Vector2i) -> void:
+	sync_card_progress()
+	for index in deck.size():
+		if deck[index] == &"ice_bank":
+			card_progress[index]["ice_chips"] = int(card_progress[index].get("ice_chips", 0)) + 2
+
+
+func begin_engine_turn() -> void:
+	discharge_multiplier = 1.0
+
+
+func discharge_condenser() -> float:
+	# Called only AFTER an allowed lever activation. Does not grant another use.
+	sync_card_progress()
+	discharge_multiplier = 1.0
+	for index in deck.size():
+		if deck[index] != &"condenser":
+			continue
+		var reserve := int(card_progress[index].get("reserve", 0))
+		if reserve > 0:
+			card_progress[index]["discharges"] = int(card_progress[index].get("discharges", 0)) + 1
+			card_progress[index]["spent_total"] = int(card_progress[index].get("spent_total", 0)) + reserve
+		discharge_multiplier *= 1.0 + 0.25 * float(reserve)
+		card_progress[index]["reserve"] = 0
+	return discharge_multiplier
+
+
+func engine_status_text() -> String:
+	sync_card_progress()
+	var lines: Array[String] = []
+	for index in deck.size():
+		if deck[index] == &"thermal_reactor":
+			lines.append("РЕАКТОР: ×1 + 0.15 ЗА ВОЛНУ С 4-Й")
+		elif deck[index] == &"ice_bank":
+			lines.append("ЛЕДЯНОЙ БАНК %d: +%d СИЛЫ" % [index + 1, int(card_progress[index].get("ice_chips", 0))])
+		elif deck[index] == &"condenser":
+			var reserve := int(card_progress[index].get("reserve", 0))
+			lines.append("КОНДЕНСАТОР %d: %d/12 · РАЗРЯД ×%.2f" % [index + 1, reserve, 1.0 + 0.25 * float(reserve)])
+	if discharge_multiplier > 1.0:
+		lines.append("АКТИВНЫЙ РАЗРЯД ×%.2f" % discharge_multiplier)
+	return "\n".join(lines)
+
+
+func engine_score_multiplier(cascade_step: int) -> float:
+	var factor := discharge_multiplier if deck.has(&"condenser") else 1.0
+	var heat := 1.0 + 0.15 * float(maxi(cascade_step - 3, 0))
+	for card_id in deck:
+		if card_id == &"thermal_reactor":
+			factor *= heat
+	return factor
+
+
+func condenser_reserve_total() -> int:
+	if not deck.has(&"condenser"):
+		return 0
+	sync_card_progress()
+	var total := 0
+	for index in deck.size():
+		if deck[index] == &"condenser":
+			total += int(card_progress[index].get("reserve", 0))
+	return total

@@ -6,7 +6,7 @@ const RAIL_WIDTH := 264.0
 const HAND_LEFT := 296.0
 const HAND_HEIGHT := 198.0
 const BOARD_TOP := 230.0
-const RIGHT_WIDTH := 224.0
+const RIGHT_WIDTH := 296.0
 const LEVER_CLEARANCE := 96.0
 
 static func ui_scale(viewport_size: Vector2) -> float:

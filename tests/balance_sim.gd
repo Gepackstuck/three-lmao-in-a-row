@@ -418,6 +418,7 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 		"cascade_cap_hits": _cascade_cap_hits, "best_turn": _best_turn,
 		"final_deck": result.final_state.get("deck", []) if result != null else [],
 		"final_relics": result.final_state.get("relic_ids", []) if result != null else [],
+		"final_engines": result.final_state.get("card_progress", []) if result != null else [],
 	})
 	if _records != null:
 		_records.store_line(JSON.stringify(outcome))
@@ -556,6 +557,7 @@ func _play_floor(
 	var turns_played := 0
 	while manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE and turns_played < max_turns:
 		turns_played += 1
+		state.begin_engine_turn()
 		if PuzzleStateValidator.is_soft_locked(grid):
 			var repair := PuzzleStateValidator.find_repair_change(grid)
 			if not repair.is_empty():
@@ -566,6 +568,8 @@ func _play_floor(
 		if lever_uses_left > 0 and (state.gravity_charges > 0 or state.free_rotations_remaining > 0):
 			var turns_left: int = manager.get_turn_limit() - manager.get_turns_used()
 			want_lever = best.is_empty() or (turns_left <= 1 and manager.get_floor_score() < manager.get_target_score())
+			if state.condenser_reserve_total() >= 4 and _agent == "greedy":
+				want_lever = want_lever or (manager.get_target_score() - manager.get_floor_score() > int(best.get("score", 0)) * 2)
 		var used_lever := false
 		if want_lever and not lever_blocked:
 			used_lever = _use_lever(manager, state, grid, gravity, logic, deck, event_rng, cascade_bonus, color_goal_state)
@@ -586,7 +590,8 @@ func _play_floor(
 			_max_turn_score = turn_score
 			_best_turn = {"floor": data.floor_number, "turn": turns_played,
 				"points": turn_score, "target": manager.get_target_score(),
-				"deck": state.deck.duplicate(), "relics": state.relic_ids.duplicate()}
+				"deck": state.deck.duplicate(), "relics": state.relic_ids.duplicate(), "engines": state.card_progress.duplicate(true), "discharge": state.discharge_multiplier}
+		state.begin_engine_turn()
 		grid.tick_cell_statuses()
 		manager.finish_turn()
 		if manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE:
@@ -713,7 +718,7 @@ func _find_best_swap(grid: GridManager, deck: DeckManager) -> Dictionary:
 				grid.swap(from, to)
 				if score > best_score:
 					best_score = score
-					best = {"from": from, "to": to}
+					best = {"from": from, "to": to, "score": score}
 	return best
 
 
@@ -757,6 +762,7 @@ func _use_lever(
 		state.free_rotations_remaining = maxi(state.free_rotations_remaining - 1, 0)
 	else:
 		state.drain_gravity_charges(1)
+	state.discharge_condenser()
 	gravity.clear_bottom_edge(grid)
 	gravity.apply_gravity_to_grid(grid)
 	logic.refill(grid)

@@ -40,7 +40,7 @@ func _find_log(logs: Array[Dictionary], event_name: String) -> Dictionary:
 
 func test_card_catalog_and_match_lookup() -> void:
 	var cards := CardCatalog.all_cards()
-	assert_equal(cards.size(), 51)
+	assert_equal(cards.size(), 54)
 	var ids: Array[StringName] = []
 	for card in cards:
 		assert_false(card.id == &"")
@@ -48,7 +48,7 @@ func test_card_catalog_and_match_lookup() -> void:
 		assert_false(card.effect_type == &"")
 		assert_false(ids.has(card.id))
 		ids.append(card.id)
-		assert_true(card.chips_bonus > 0 or card.mult_bonus > 0 or card.effect_type == &"activate_all")
+		assert_true(card.chips_bonus > 0 or card.mult_bonus > 0 or card.effect_type == &"activate_all" or card.effect_type == &"thermal_reactor")
 	assert_equal(CardCatalog.card_for_match(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE).id, &"red_orb")
 	assert_equal(CardCatalog.get_card(&"missing"), null)
 

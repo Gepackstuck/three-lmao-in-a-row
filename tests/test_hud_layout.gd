@@ -43,6 +43,12 @@ func run() -> void:
 	check(hud._card_copies[&"red_orb"].size() == 2, "duplicates keep independent cards")
 	hud.pulse_cards([&"red_orb"])
 	await settle()
+	state.deck = [&"thermal_reactor", &"ice_bank", &"condenser", &"blue_ice", &"red_orb", &"purple_vortex"]
+	state.sync_card_progress()
+	state.card_progress[1]["ice_chips"] = 48
+	state.card_progress[2]["reserve"] = 7
+	main._refresh_all_hud()
+	check(hud._engine_status.text.contains("+48") and hud._engine_status.text.contains("7/12"), "engine progress is visible")
 	var modifiers: Array[FloorModifier] = []
 	for path in ["res://resources/floor_modifiers/goal_red_30.tres", "res://resources/floor_modifiers/curse_frozen_start.tres"]:
 		if ResourceLoader.exists(path): modifiers.append(load(path))
@@ -54,6 +60,12 @@ func run() -> void:
 		in_view(hud._run_panel, "rail at %s " % size)
 		in_view(hud._side_panel, "hand at %s " % size)
 		in_view(hud._right_panel, "effects at %s " % size)
+		var rail_rect := hud._run_panel.get_global_rect()
+		var effect_rect := hud._right_panel.get_global_rect()
+		check(is_equal_approx(hud._run_panel.position.y, hud._right_panel.position.y) and is_equal_approx(hud._run_panel.size.y, hud._right_panel.size.y), "right rail spans same full height as left")
+		check(effect_rect.size.x > rail_rect.size.x, "right rail is wider than left")
+		var last_card: Control = hud._deck_content.get_child(0).get_child(5)
+		check(last_card.get_global_rect().end.x <= hud._deck_scroll.get_global_rect().end.x + 1, "all six cards fit without horizontal scrolling")
 		check(not hud._right_panel.get_global_rect().intersects(hud._run_panel.get_global_rect()) and not hud._right_panel.get_global_rect().intersects(hud._side_panel.get_global_rect()), "effect rail does not intersect other panels")
 		in_view(hud._rotate_button, "lever at %s " % size)
 		in_view(hud._menu_button, "menu at %s " % size)
@@ -97,6 +109,15 @@ func run() -> void:
 	check(hud._rotate_button.disabled and hud._rotate_button.text == "НЕТ ЗАРЯДОВ", "no-charge state explained")
 	hud.update_gravity(GravityController.Direction.DOWN, 3, 5, true)
 	check(hud._rotate_button.disabled and hud._rotate_button.text == "ИДЁТ КАСКАД", "resolving state explained")
+	# Stress the longest rail: six engines, all relics, small viewport.
+	view.size = Vector2i(960, 540)
+	state.deck = [&"thermal_reactor", &"thermal_reactor", &"ice_bank", &"ice_bank", &"condenser", &"condenser"]
+	state.relic_ids.clear()
+	for relic in RelicEffects.all_relics(): state.relic_ids.append(relic.id)
+	main._refresh_all_hud()
+	await settle()
+	in_view(hud._right_panel, "six engines and all relics remain bounded ")
+	check(hud._right_panel.size.y <= hud._surface.size.y - 32 + 1, "engine and relic lists never grow rail beyond viewport")
 	main.queue_free()
 	await process_frame
 	view.queue_free()

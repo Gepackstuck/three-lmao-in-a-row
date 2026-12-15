@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TEST_SUITES: Array[GDScript] = [
+	preload("res://tests/test_build_engines.gd"),
 	preload("res://tests/test_grid_manager.gd"),
 	preload("res://tests/test_gravity_controller.gd"),
 	preload("res://tests/test_match_three_logic.gd"),

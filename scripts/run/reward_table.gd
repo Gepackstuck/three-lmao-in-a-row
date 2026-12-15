@@ -267,6 +267,8 @@ static func card_sell_price(card_id: StringName, floor_number: int) -> int:
 		offer.rarity = RewardOffer.Rarity.UNCOMMON
 	elif card.tier == CardResource.TierValue.RARE:
 		offer.rarity = RewardOffer.Rarity.RARE
+	if card.offer_rarity >= 0:
+		offer.rarity = clampi(card.offer_rarity, 0, 2) as RewardOffer.Rarity
 	var base_price := offer_price(offer, floor_number)
 	return maxi(1, int(floor(float(base_price) * 0.5)))
 
@@ -385,6 +387,8 @@ func _card_templates() -> Array[OfferTemplate]:
 			rarity = RewardOffer.Rarity.UNCOMMON
 		elif card.tier == CardResource.TierValue.RARE:
 			rarity = RewardOffer.Rarity.RARE
+		if card.offer_rarity >= 0:
+			rarity = clampi(card.offer_rarity, 0, 2) as RewardOffer.Rarity
 		templates.append(OfferTemplate.new(
 			RewardOffer.Type.CARD,
 			card.id,

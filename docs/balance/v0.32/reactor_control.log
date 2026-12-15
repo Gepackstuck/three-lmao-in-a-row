@@ -1,0 +1,64 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 50 runs per deck/stake, policy=normal agent=greedy seed_offset=20000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   50   45  90.0%     11.46         12     21053
+BASE             A2    |   50   37  74.0%     10.42         12     20242
+BASE             A4    |   50   34  68.0%     10.52         12     21749
+BASE             A7    |   50   16  32.0%      7.64         12     15841
+
+DEATHS BY FLOOR: { 2: 7, 4: 10, 8: 8, 12: 10, 10: 5, 6: 10, 7: 5, 9: 1, 5: 5, 11: 6, 3: 1 }
+TOP SCORES: [36911, 36610, 35047, 32632, 32490, 31760, 31720, 31552]
+DILEMMAS: { "ПОЛЕВАЯ МАСТЕРСКАЯ": 114, "ТЁМНАЯ СДЕЛКА": 69, "ЦВЕТОВОЙ КОНТРАКТ": 112, "МАСТЕР РЫЧАГА": 107, "НАЛОГОВЫЙ ИНСПЕКТОР": 106 }
+BOSS DEATHS: { "ash_mage/charge_drain": 3, "iron_warden/block_lever": 2, "color_buyer/ban_color": 4, "snow_queen/freeze_cells": 3, "carnival_king/gravity_shift": 3, "stone_judge/min_group_four": 6, "clockmaker/turn_tax": 4, "ice_director/freeze_row": 3 }
+GOLD: avg_final=70.6 avg_spent=105.0 avg_shop_purchases=3.58 avg_dilemma_spent=35.5
+
+TOP PICKS
+  gilded_pocket            56
+  echo_cascade             55
+  yellow_glow              55
+  green_garden             54
+  glass_cutter             54
+  prism_cell               54
+  orange_spark             54
+  gold_magnet              53
+  overtime                 51
+  charge_core              51
+  red_pulse                50
+  haggler                  48
+  RELIC gold_magnet        22
+  RELIC green_garden       22
+  RELIC iron_ingot         18
+  RELIC haggler            18
+  RELIC prism_cell         17
+  RELIC red_pulse          16
+  RELIC lucky_coin         16
+  RELIC echo_cascade       15
+
+CARD WIN RATES (owned at end)
+  orange_barrel            200  66.0%
+  red_frenzy               200  66.0%
+  green_vine               200  66.0%
+  orange_ram               179  63.1%
+  green_forest             163  73.6%
+  red_orb                  124  54.8%
+  red_laser                 76  84.2%
+  green_growth              37  32.4%
+  orange_avalanche          21  90.5%
+RELIC WIN RATES (owned at end)
+  red_lens                  18  83.3%
+  purple_lens               21  85.7%
+  second_wind               21  85.7%
+  rainbow_prism             22  95.5%
+  cell_alchemist            22  63.6%
+  gold_rush                 25  76.0%
+  blue_heart                40  82.5%
+  blast_core                43  76.7%
+  lucky_coin                46  78.3%
+  haggler                   48  83.3%
+  free_lever                48  81.2%
+  stone_heart               48  79.2%
+  iron_ingot                50  80.0%
+  red_pulse                 51  80.4%
+  charge_core               52  82.7%
+  overtime                  52  84.6%

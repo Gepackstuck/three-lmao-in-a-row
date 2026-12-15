@@ -88,7 +88,7 @@ def main():
     parser.add_argument('--probe-runs', type=int, default=10)
     parser.add_argument('--workers', type=int, default=8)
     parser.add_argument('--seed-offset', type=int, default=10000)
-    parser.add_argument('--suite', choices=('standard', 'ablation', 'rare_builder'), default='standard')
+    parser.add_argument('--suite', choices=('standard', 'ablation', 'rare_builder', 'engines'), default='standard')
     parser.add_argument('--summarize-only', action='store_true')
     args = parser.parse_args()
     out = args.out.resolve()
@@ -143,11 +143,34 @@ def main():
                 add(f'rare-builder-{shard}', 'normal/rare_builder',
                     [f'--runs={args.runs}', '--stakes=0,7', f'--shards={args.workers}', f'--shard={shard}'], count*20)
                 jobs[-1]['script'] = 'res://tests/balance_rare_builder.gd'
+    if args.suite == 'engines':
+        jobs.clear()
+        for shard in range(args.workers):
+            count = len(range(shard, args.runs, args.workers))
+            if count:
+                add(f'engine-matrix-{shard}', 'normal/engine_builder',
+                    [f'--runs={args.runs}', '--stakes=0,1,2,3,4,5,6,7', f'--shards={args.workers}', f'--shard={shard}'], count*80)
+                jobs[-1]['script'] = 'res://tests/balance_engine_builder.gd'
+        builds = {
+            'reactor': 'thermal_reactor,orange_barrel,orange_ram,red_frenzy,green_vine,red_orb',
+            'reactor_control': 'green_growth,orange_barrel,orange_ram,red_frenzy,green_vine,red_orb',
+            'ice_bank': 'ice_bank,blue_ice,blue_glacier,blue_storm,red_orb,purple_vortex',
+            'ice_control': 'blue_prism,blue_ice,blue_glacier,blue_storm,red_orb,purple_vortex',
+            'condenser': 'condenser,purple_vortex,purple_battery,purple_echo,purple_maelstrom,red_orb',
+            'condenser_control': 'purple_surge,purple_vortex,purple_battery,purple_echo,purple_maelstrom,red_orb',
+            'mixed': 'thermal_reactor,ice_bank,condenser,blue_ice,purple_vortex,orange_barrel',
+            'double_reactor': 'thermal_reactor,thermal_reactor,orange_barrel,red_frenzy,green_vine,red_orb',
+        }
+        for name, cards in builds.items():
+            add(name, f'forced/{name}', [f'--runs={args.probe_runs}', '--decks=base', '--stakes=0,2,4,7', f'--set-cards={cards}'], args.probe_runs*4)
+            jobs[-1]['script'] = 'res://tests/balance_engine_builder.gd'
     digest = hashlib.sha256()
     for path in sorted([*ROOT.glob('scripts/**/*.gd'), *ROOT.glob('resources/**/*.tres'), ROOT / 'tests/balance_sim.gd']):
         digest.update(str(path.relative_to(ROOT)).encode())
         digest.update(path.read_bytes())
     manifest = dict(source_sha256=digest.hexdigest(),
+                    policy_sources={str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+                                    for p in (ROOT / 'tests/balance_rare_builder.gd', ROOT / 'tests/balance_engine_builder.gd') if p.exists()},
                     rare_builder_sha256=hashlib.sha256((ROOT / 'tests/balance_rare_builder.gd').read_bytes()).hexdigest() if args.suite == 'rare_builder' else None, seed_offset=args.seed_offset, suite=args.suite, jobs=jobs,
                     note='Forced builds are injected at start; their success does not estimate natural build availability.')
     (out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardResource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/meta/card_resource.gd" id="1_card"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"thermal_reactor"
+display_name = "Тепловой реактор"
+description = "Любая группа 3+: с 4-й волны умножает множитель на ×(1 + 0.15 за каждую волну с 4-й). Сбрасывается между ходами."
+color = -2
+tier = 0
+offer_rarity = 1
+effect_type = &"thermal_reactor"
+chips_bonus = 0
+mult_bonus = 0
+icon = "res://assets/cards/thermal_reactor.svg"

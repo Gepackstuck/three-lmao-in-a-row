@@ -1,0 +1,205 @@
+{
+  "source_sha256": "915ad4f9a6d35297802245c6c9e1ed4dc4a13c1a1c7049ac416a73e64988d574",
+  "policy_sources": {
+    "tests/balance_rare_builder.gd": "472b5c8d59b2257bf9e32b10c3060af787a259af24cef9eb4e528013c32b073e",
+    "tests/balance_engine_builder.gd": "c1517a1adaf0009ae4338124a44df2164bf9858dad1074005b1a18fba3e5dc41"
+  },
+  "rare_builder_sha256": null,
+  "seed_offset": 20000,
+  "suite": "engines",
+  "jobs": [
+    {
+      "name": "engine-matrix-0",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=0"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-1",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=1"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-2",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=2"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-3",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=3"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-4",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=4"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-5",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=5"
+      ],
+      "expected": 320,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-6",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=6"
+      ],
+      "expected": 240,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "engine-matrix-7",
+      "group": "normal/engine_builder",
+      "options": [
+        "--runs=30",
+        "--stakes=0,1,2,3,4,5,6,7",
+        "--shards=8",
+        "--shard=7"
+      ],
+      "expected": 240,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "reactor",
+      "group": "forced/reactor",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=thermal_reactor,orange_barrel,orange_ram,red_frenzy,green_vine,red_orb"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "reactor_control",
+      "group": "forced/reactor_control",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=green_growth,orange_barrel,orange_ram,red_frenzy,green_vine,red_orb"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "ice_bank",
+      "group": "forced/ice_bank",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=ice_bank,blue_ice,blue_glacier,blue_storm,red_orb,purple_vortex"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "ice_control",
+      "group": "forced/ice_control",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=blue_prism,blue_ice,blue_glacier,blue_storm,red_orb,purple_vortex"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "condenser",
+      "group": "forced/condenser",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=condenser,purple_vortex,purple_battery,purple_echo,purple_maelstrom,red_orb"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "condenser_control",
+      "group": "forced/condenser_control",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=purple_surge,purple_vortex,purple_battery,purple_echo,purple_maelstrom,red_orb"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "mixed",
+      "group": "forced/mixed",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=thermal_reactor,ice_bank,condenser,blue_ice,purple_vortex,orange_barrel"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    },
+    {
+      "name": "double_reactor",
+      "group": "forced/double_reactor",
+      "options": [
+        "--runs=50",
+        "--decks=base",
+        "--stakes=0,2,4,7",
+        "--set-cards=thermal_reactor,thermal_reactor,orange_barrel,red_frenzy,green_vine,red_orb"
+      ],
+      "expected": 200,
+      "script": "res://tests/balance_engine_builder.gd"
+    }
+  ],
+  "note": "Forced builds are injected at start; their success does not estimate natural build availability."
+}

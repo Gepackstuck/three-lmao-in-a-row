@@ -10,6 +10,8 @@ enum TierValue { BASE, ENHANCED, RARE }
 @export var description: String = ""
 @export var color: int = 0
 @export var tier: int = 0
+# -1 preserves the historical rarity derived from activation tier.
+@export var offer_rarity: int = -1
 @export var effect_type: StringName = &""
 @export var effect_value: int = 0
 @export var chips_bonus: int = 0

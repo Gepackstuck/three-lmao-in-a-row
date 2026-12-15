@@ -2064,23 +2064,34 @@ func _preview_swap_score(from_cell: Vector2i, target_cell: Vector2i) -> Dictiona
 	var total_score := 0
 	var groups: Array[Dictionary] = []
 	var matched_cells: Array[Vector2i] = []
-	for match_group in matches:
+	# Use isolated scoring state, including the bank's real clear notifications.
+	var preview_state := RunState.from_dict(_run_state.to_dict())
+	preview_state.begin_engine_turn()
+	var preview_rng := EventRNG.new(preview_state.run_seed, preview_state.floor_number)
+	preview_rng.get_rng().state = _event_rng.get_rng().state
+	var preview_deck := DeckManager.new(probe, null, preview_state, preview_rng)
+	preview_deck.banned_color = _deck.banned_color
+	preview_deck.min_group_size = _deck.min_group_size
+	preview_deck.weak_group_score_scale = _deck.weak_group_score_scale
+	var specials: Array[Dictionary] = []
+	for group in matches:
+		specials.append(preview_deck._special_counts_for_group(group))
+	MatchThreeLogic.clear_matches(probe, matches)
+	for index in matches.size():
+		var match_group := matches[index]
 		matched_cells.append_array(match_group.cells)
-		var banned := _floor_banned_color >= 0 and match_group.piece_type == _floor_banned_color
-		var blocked := match_group.cells.size() < _floor_min_group_size
 		var group_score := 0
-		if not blocked:
-			group_score = DeckManager.base_chips_for(match_group)
-			if banned:
-				group_score = floori(float(group_score) * 0.5)
+		var details: Dictionary = {}
+		for entry in preview_deck.resolve_match_group(match_group, 1, false, specials[index]):
+			if entry.get("event", "") == "score_calculated":
+				details = entry
+				group_score = int(entry.get("score", 0))
 		total_score += group_score
 		groups.append({
 			"color": match_group.piece_type,
 			"color_name": RewardScreen._color_name(match_group.piece_type),
-			"cells": match_group.cells.size(),
-			"score": group_score,
-			"banned": banned,
-			"blocked": blocked,
+			"cells": match_group.cells.size(), "score": group_score,
+			"banned": details.get("banned", false), "blocked": details.get("blocked", false),
 		})
 	var current_score: int = _run_manager.get_floor_score() if _run_manager != null else 0
 	var target_score: int = _run_manager.get_target_score() if _run_manager != null else 0
@@ -2340,6 +2351,8 @@ func _on_rotate_gravity_requested() -> void:
 		state.free_rotations_remaining = maxi(state.free_rotations_remaining - 1, 0)
 	_lever_uses_left = maxi(_lever_uses_left - 1, 0)
 	_sync_state_from_gravity()
+	state.discharge_condenser()
+	_hud.update_engines(state)
 	var rotation_steps := posmod(int(_gravity.current_dir) - int(before_direction), 4)
 	if rotation_steps == 0:
 		rotation_steps = 4
@@ -2368,6 +2381,8 @@ func _on_rotate_gravity_requested() -> void:
 
 func _finish_turn_effects(before_snapshot: Dictionary) -> void:
 	_record_turn_score()
+	if _run_state != null:
+		_run_state.begin_engine_turn()
 	if _grid != null:
 		_grid.tick_cell_statuses()
 	_board_visual.refresh_status_markers()
@@ -2526,8 +2541,9 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 			group_entries.append({"logs": group_logs, "match_group": match_group})
 			for entry in group_logs:
 				if entry.get("event", "") == "score_calculated":
-					_turn_score_groups.append({"color": match_group.piece_type, "depth": cascade_depth, "chips": entry.get("chips", 0), "mult": entry.get("mult", 1), "score": entry.get("score", 0), "scale": entry.get("cascade_scale", 1.0), "banned": entry.get("banned", false), "weak_group_scale": entry.get("group_scale", 1.0), "glass_scale": entry.get("glass_scale", 1)})
+					_turn_score_groups.append({"color": match_group.piece_type, "depth": cascade_depth, "chips": entry.get("chips", 0), "mult": entry.get("mult", 1), "engine_scale": entry.get("engine_scale", 1.0), "score": entry.get("score", 0), "scale": entry.get("cascade_scale", 1.0), "banned": entry.get("banned", false), "weak_group_scale": entry.get("group_scale", 1.0), "glass_scale": entry.get("glass_scale", 1)})
 		_run_state = _run_manager.get_run_state()
+		_hud.update_engines(_run_state)
 		var diff := _diff_grid_since(pre_effect_rows)
 		_apply_visual_diff(diff)
 		var extra_cleared: Array[Vector2i] = diff["cleared_cells"]
@@ -2846,7 +2862,7 @@ func _animate_group_score_logs(
 	var base_chips := int(score_data.get("base_chips", 0))
 	var base_mult := int(score_data.get("base_mult", 1))
 	var running_chips := base_chips
-	var running_mult := base_mult
+	var running_mult := float(base_mult)
 	var score := int(score_data.get("score", 0))
 	var card_count := int(score_data.get("card_count", 0))
 	_hud.set_score_numbers(running_chips, running_mult)
@@ -2937,6 +2953,16 @@ func _animate_group_score_logs(
 			)
 			_sfx.play_score_tick(rhythm_mult > 0 and rhythm_chips == 0, step_index)
 			await _wait_scoring_delay(0.1, speed)
+		elif event_name == "engine_multiplier":
+			running_mult = float(entry.get("mult", running_mult))
+			_hud.set_score_numbers(running_chips, running_mult)
+			var engine_ids: Array[StringName] = []
+			if bool(entry.get("thermal", false)): engine_ids.append(&"thermal_reactor")
+			if float(entry.get("discharge", 1.0)) > 1.0: engine_ids.append(&"condenser")
+			_hud.pulse_cards(engine_ids)
+			_fx.float_text_at_world(center + Vector3.UP, "ДВИГАТЕЛЬ ×%.2f" % float(entry.get("factor", 1.0)), Color(1.0, 0.7, 0.32), 26, 0.85, 60.0)
+			_sfx.play_score_tick(true, step_index)
+			await _wait_scoring_delay(0.14, speed)
 		elif event_name == "card_effect":
 			var status_value: Variant = entry.get("status_cells", [])
 			if status_value is Array:
@@ -2965,7 +2991,7 @@ func _animate_group_score_logs(
 	var center_color := Color(1.0, 0.86, 0.5, 1.0)
 	if score >= 300:
 		center_color = Color(0.66, 0.96, 0.7, 1.0)
-	var formula_text := "%d × %d → +%d" % [running_chips, running_mult, score]
+	var formula_text := "%d × %s → +%d" % [running_chips, UiStyle.format_multiplier(running_mult), score]
 	var score_notes: Array[String] = []
 	if bool(score_data.get("banned", false)):
 		score_notes.append("ТАБУ ×0.5")
@@ -3142,6 +3168,8 @@ func _play_card_logs_fx(logs: Array[Dictionary], match_group: MatchThreeLogic.Ma
 
 
 func _reset_turn_combo() -> void:
+	if _run_state != null:
+		_run_state.begin_engine_turn()
 	_hud.set_combo_heat(0, 0)
 	_turn_combo_hits = 0
 	_turn_combo_colors = {}
@@ -4273,6 +4301,7 @@ func _refresh_relics_hud() -> void:
 	if _run_state == null:
 		return
 	_hud.update_deck(_run_state.deck, _run_state.relic_ids)
+	_hud.update_engines(_run_state)
 
 
 func _refresh_floor_rules_hud() -> void:
@@ -4566,4 +4595,4 @@ func _record_turn_score() -> void:
 	if file == null:
 		return
 	file.seek_end()
-	file.store_line(JSON.stringify({"version": "0.31", "seed": _run_state.run_seed, "floor": _run_state.floor_number, "turn": _run_manager.get_turns_used() + 1, "points": points, "waves": _turn_cascade_depth, "groups": _turn_score_groups, "deck": _run_state.deck, "relics": _run_state.relic_ids}))
+	file.store_line(JSON.stringify({"version": "0.32", "seed": _run_state.run_seed, "floor": _run_state.floor_number, "turn": _run_manager.get_turns_used() + 1, "points": points, "waves": _turn_cascade_depth, "groups": _turn_score_groups, "deck": _run_state.deck, "relics": _run_state.relic_ids}))
