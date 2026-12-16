@@ -43,6 +43,7 @@ var turn_limit_modifier: int = 0
 var free_lever_interval: int = 0
 var target_bonus_percent: int = 0
 var flat_turns_per_floor: int = 0
+var shop_discount_percent: int = 0
 var daily_modifier_id: StringName = &""
 var daily_modifier_title: String = ""
 var daily_modifier_description: String = ""
@@ -178,19 +179,52 @@ func move_card(from_index: int, to_index: int) -> bool:
 
 func merge_cards(from_id: StringName, to_id: StringName) -> bool:
 	sync_card_progress()
-	if to_id == &"":
+	if from_id == &"":
 		return false
-	var first_index := deck.find(from_id)
-	if first_index < 0:
+	if to_id != &"":
+		var first_index := deck.find(from_id)
+		if first_index < 0:
+			return false
+		var second_index := deck.find(from_id, first_index + 1)
+		if second_index < 0:
+			return false
+		deck[first_index] = to_id
+		card_progress[first_index] = {"id": String(to_id)}
+		card_progress.remove_at(second_index)
+		deck.remove_at(second_index)
+		return true
+	var indices := _merge_pair_indices(from_id)
+	if indices.size() < 2:
 		return false
-	var second_index := deck.find(from_id, first_index + 1)
-	if second_index < 0:
-		return false
-	deck[first_index] = to_id
-	card_progress[first_index] = {"id": String(to_id)}
-	card_progress.remove_at(second_index)
-	deck.remove_at(second_index)
+	var first := indices[0]
+	var second := indices[1]
+	var merged: Dictionary = card_progress[first].duplicate(true)
+	merged["id"] = String(from_id)
+	merged["merge_level"] = int(merged.get("merge_level", 0)) + 1
+	card_progress[first] = merged
+	card_progress.remove_at(second)
+	deck.remove_at(second)
 	return true
+
+
+func has_merge_pair(card_id: StringName) -> bool:
+	sync_card_progress()
+	return _merge_pair_indices(card_id).size() >= 2
+
+
+func _merge_pair_indices(card_id: StringName) -> Array[int]:
+	var indices: Array[int] = []
+	var first_by_level: Dictionary = {}
+	for index in deck.size():
+		if deck[index] != card_id:
+			continue
+		var level := int(card_progress[index].get("merge_level", 0))
+		if first_by_level.has(level):
+			indices.append(int(first_by_level[level]))
+			indices.append(index)
+			return indices
+		first_by_level[level] = index
+	return indices
 
 
 func add_shard(shard_id: StringName) -> bool:
@@ -290,6 +324,7 @@ func to_dict() -> Dictionary:
 		"free_lever_interval": free_lever_interval,
 		"target_bonus_percent": target_bonus_percent,
 		"flat_turns_per_floor": flat_turns_per_floor,
+		"shop_discount_percent": shop_discount_percent,
 		"daily_modifier_id": String(daily_modifier_id),
 		"daily_modifier_title": daily_modifier_title,
 		"daily_modifier_description": daily_modifier_description,
@@ -342,6 +377,7 @@ func restore_from_dict(data: Dictionary) -> void:
 	free_lever_interval = restored.free_lever_interval
 	target_bonus_percent = restored.target_bonus_percent
 	flat_turns_per_floor = restored.flat_turns_per_floor
+	shop_discount_percent = restored.shop_discount_percent
 	daily_modifier_id = restored.daily_modifier_id
 	daily_modifier_title = restored.daily_modifier_title
 	daily_modifier_description = restored.daily_modifier_description
@@ -406,6 +442,7 @@ static func from_dict(data: Dictionary) -> RunState:
 	state.free_lever_interval = maxi(int(data.get("free_lever_interval", 0)), 0)
 	state.target_bonus_percent = clampi(int(data.get("target_bonus_percent", 0)), 0, 100)
 	state.flat_turns_per_floor = clampi(int(data.get("flat_turns_per_floor", 0)), 0, 4)
+	state.shop_discount_percent = clampi(int(data.get("shop_discount_percent", 0)), 0, 50)
 	var daily_id_text := str(data.get("daily_modifier_id", ""))
 	state.daily_modifier_id = StringName(daily_id_text) if not daily_id_text.is_empty() else &""
 	state.daily_modifier_title = str(data.get("daily_modifier_title", ""))
@@ -460,6 +497,7 @@ func sync_card_progress() -> void:
 			entry = {"id": String(deck[index])}
 		entry["ice_chips"] = maxi(int(entry.get("ice_chips", 0)), 0)
 		entry["reserve"] = clampi(int(entry.get("reserve", 0)), 0, 12)
+		entry["merge_level"] = maxi(int(entry.get("merge_level", 0)), 0)
 		card_progress[index] = entry
 
 

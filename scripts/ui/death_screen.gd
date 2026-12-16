@@ -16,6 +16,10 @@ var _relic_flow: HFlowContainer
 var _summary_scroll: ScrollContainer
 var _workshop_button: Button
 var _continue_endless_button: Button
+var _seed_label: Label
+var _copy_seed_button: Button
+var _seed_copied_label: Label
+var _run_seed := 0
 
 
 func _ready() -> void:
@@ -43,6 +47,22 @@ func _ready() -> void:
 	_body_label = UiStyle.make_label("", 16, UiStyle.COLOR_WHITE)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_body_label)
+	var seed_row := HBoxContainer.new()
+	seed_row.add_theme_constant_override("separation", 8)
+	box.add_child(seed_row)
+	_seed_label = UiStyle.make_label("СИД: 0", 14, UiStyle.COLOR_CYAN)
+	_seed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_seed_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	seed_row.add_child(_seed_label)
+	_seed_copied_label = UiStyle.make_label("", 12, UiStyle.COLOR_GREEN)
+	_seed_copied_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	seed_row.add_child(_seed_copied_label)
+	_copy_seed_button = Button.new()
+	_copy_seed_button.text = "КОПИРОВАТЬ СИД"
+	_copy_seed_button.custom_minimum_size = Vector2(180.0, 0.0)
+	UiStyle.style_secondary_button(_copy_seed_button, 14)
+	_copy_seed_button.pressed.connect(_on_copy_seed_pressed)
+	seed_row.add_child(_copy_seed_button)
 	_summary_scroll = ScrollContainer.new()
 	_summary_scroll.custom_minimum_size = Vector2(0.0, 150.0)
 	_summary_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -139,6 +159,13 @@ func show_result(result: RunResult) -> void:
 		lines.append("СТАРТОВАЯ КОЛОДА: %s" % str(starter.get("title", "")))
 	lines.append("СИД: %d" % result.run_seed)
 	_body_label.text = "\n".join(lines)
+	_run_seed = result.run_seed
+	if _seed_label != null:
+		_seed_label.text = "СИД ЗАБЕГА: %d" % _run_seed
+	if _seed_copied_label != null:
+		_seed_copied_label.text = ""
+	if _copy_seed_button != null:
+		_copy_seed_button.text = "КОПИРОВАТЬ СИД"
 	_rebuild_collection_summary(result)
 	_continue_endless_button.visible = result.victory and not result.is_puzzle
 	visible = true
@@ -207,11 +234,22 @@ func _build_card_chip(card: CardResource, count: int) -> PanelContainer:
 
 
 func _build_relic_chip(relic: RelicResource) -> PanelContainer:
+	var accent := UiStyle.relic_accent(relic, UiStyle.COLOR_CYAN)
 	var chip := PanelContainer.new()
-	chip.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_CYAN, 7))
+	chip.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 7))
 	chip.tooltip_text = relic.description
-	chip.add_child(UiStyle.make_label(relic.display_name.to_upper(), 12, UiStyle.COLOR_CYAN))
+	chip.add_child(UiStyle.make_label(relic.display_name.to_upper(), 12, accent))
 	return chip
+
+
+func copy_seed() -> void:
+	DisplayServer.clipboard_set(str(_run_seed))
+	if _seed_copied_label != null:
+		_seed_copied_label.text = "СКОПИРОВАНО"
+
+
+func _on_copy_seed_pressed() -> void:
+	copy_seed()
 
 
 func hide_screen() -> void:

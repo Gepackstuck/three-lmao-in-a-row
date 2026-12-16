@@ -310,6 +310,7 @@ func _run() -> void:
 	if run_manager.get_phase() == run_manager.RunPhase.FLOOR_ACTIVE:
 		_check_board_stable(main.get_grid(), board_visual, "floor 2 board")
 		_check(main._lever_uses_left == main._lever_uses_max and main._lever_uses_left > 0, "new floor resets lever pulls")
+		_check(main._undo_uses_left == 1, "undo uses persist across floors")
 		var floor_two_gravity: GravityController = main.get_gravity()
 		var floor_two_direction := floor_two_gravity.current_dir
 		var expected_yaw := BoardVisual.table_yaw_for_gravity(floor_two_direction)
@@ -355,7 +356,29 @@ func _run() -> void:
 		pin_button.pressed.emit()
 		await process_frame
 		_check(main._pinned_shop_offers.size() == 1, "pin button stores the pinned offer")
-		_check(_find_button_with_text(shop_screen._offers_row, "ОТКРЕПИТЬ") != null, "pinned offer switches to unpin label")
+		var unpin_button := _find_button_with_text(shop_screen._offers_row, "ОТКРЕПИТЬ")
+		_check(unpin_button != null, "pinned offer switches to unpin label")
+		if unpin_button != null:
+			unpin_button.pressed.emit()
+			await process_frame
+			_check(main._pinned_shop_offers.is_empty(), "unpin button removes pinned offer")
+			_check(_find_button_with_text(shop_screen._offers_row, "ЗАКРЕПИТЬ") != null, "offer can be pinned again after unpin")
+			_find_button_with_text(shop_screen._offers_row, "ЗАКРЕПИТЬ").pressed.emit()
+			await process_frame
+	var smoke_state: RunState = run_manager.get_run_state()
+	smoke_state.add_card(&"green_forest")
+	smoke_state.add_card(&"green_forest")
+	main._refresh_shop_screen()
+	await process_frame
+	var merge_label := "СЛИТЬ %d" % main._cleanup_price(main.CLEANUP_MERGE_BASE_PRICE)
+	var merge_button := _find_button_with_text(shop_screen._deck_row, merge_label)
+	_check(merge_button != null, "duplicate cards without unique upgrade expose merge action")
+	if merge_button != null:
+		merge_button.pressed.emit()
+		await process_frame
+		var merged_index := smoke_state.deck.find(&"green_forest")
+		_check(smoke_state.deck.count(&"green_forest") == 1, "merge combines duplicate cards")
+		_check(merged_index >= 0 and int(smoke_state.card_progress[merged_index].get("merge_level", 0)) == 1, "merge marks merged card bonus level")
 	var gold_before_buy: int = run_manager.get_run_state().gold
 	shop_screen.buy_requested.emit(0)
 	await process_frame
@@ -414,6 +437,11 @@ func _run() -> void:
 	_check(run_manager.get_run_state() == null, "run state is cleared after death")
 	_check(death_screen._body_label.text.contains("МЕСТО В РЕЙТИНГЕ"), "death screen shows leaderboard rank")
 	_check(death_screen._body_label.text.contains("СИД:"), "death screen shows run seed")
+	_check(death_screen._copy_seed_button != null and death_screen._seed_label.text.contains(str(death_screen._run_seed)), "death screen shows copyable seed")
+	death_screen.copy_seed()
+	if DisplayServer.get_name() != "headless":
+		_check(DisplayServer.clipboard_get() == str(death_screen._run_seed), "death screen copies seed to clipboard")
+	_check(death_screen._seed_copied_label.text == "СКОПИРОВАНО", "death screen confirms copied seed")
 	_check(death_screen._deck_flow.get_child_count() > 0, "death screen renders colored deck chips")
 	_check(death_screen._relic_flow.get_child_count() > 0, "death screen renders relic chips")
 	_check(meta.leaderboard.size() == 1, "meta stores finished run in leaderboard")
@@ -429,6 +457,19 @@ func _run() -> void:
 	await process_frame
 	_check(leaderboard_screen.visible, "leaderboard opens from main menu")
 	_check(leaderboard_screen._list_box.get_child_count() == 1, "leaderboard renders finished run row")
+	var details_button := _find_button_with_text(leaderboard_screen._list_box, "ОТКРЫТЬ")
+	_check(details_button != null, "leaderboard row exposes details action")
+	if details_button != null:
+		details_button.pressed.emit()
+		await process_frame
+		_check(leaderboard_screen._detail_panel.visible, "leaderboard opens run details panel")
+		_check(leaderboard_screen._detail_body.text.contains("КАРТЫ:"), "run details list cards")
+		_check(leaderboard_screen._detail_body.text.contains("РЕЛИКВИИ:"), "run details list relics")
+		_check(leaderboard_screen._detail_seed_label.text.contains(str(int(meta.leaderboard[0].get("seed", 0)))), "run details show seed")
+		leaderboard_screen.copy_seed()
+		if DisplayServer.get_name() != "headless":
+			_check(DisplayServer.clipboard_get() == str(int(meta.leaderboard[0].get("seed", 0))), "run details copy seed to clipboard")
+		_check(leaderboard_screen._detail_status_label.text == "СКОПИРОВАНО", "run details confirm copied seed")
 	leaderboard_screen.closed.emit()
 	await process_frame
 	_check(not leaderboard_screen.visible and main_menu.visible, "leaderboard closes back to main menu")
@@ -488,6 +529,14 @@ func _run() -> void:
 	await process_frame
 	_check(not main_menu.visible, "continue hides main menu")
 	_check(hud.visible, "continue returns HUD and run")
+	main._open_main_menu()
+	await process_frame
+	_check(main_menu.visible, "pause menu reopens")
+	main._handle_escape()
+	await process_frame
+	_check(not main_menu.visible, "escape returns from pause menu to run")
+	_check(hud.visible, "escape from pause menu restores HUD")
+	_check(not main._modal_open, "escape from pause menu unlocks board actions")
 	main._open_workshop()
 	await process_frame
 	var workshop: WorkshopScreen = main.get_node("WorkshopScreen")

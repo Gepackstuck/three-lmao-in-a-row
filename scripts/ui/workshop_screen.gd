@@ -19,9 +19,9 @@ const UPGRADE_NAMES := {
 	"shop_discount": "Скидка в магазине",
 }
 const UPGRADE_DESCRIPTIONS := {
-	"start_gold": "+10 золота на старте забега за каждый уровень",
-	"extra_gravity_charge": "+1 к максимуму зарядов рычага за каждый уровень",
-	"shop_discount": "Цены в магазине ниже на 5% за каждый уровень",
+	"start_gold": "Каждый уровень даёт +10 золота на старте забега",
+	"extra_gravity_charge": "Каждый уровень даёт +1 к максимуму зарядов рычага",
+	"shop_discount": "Каждый уровень снижает цены в магазине на 5%",
 }
 const ASCENSION_MAX_LEVEL := 7
 const UPGRADE_MAX_LEVELS := {
@@ -170,7 +170,14 @@ func _build_upgrade_row(meta, upgrade_id: String) -> PanelContainer:
 		19,
 		UiStyle.COLOR_WHITE
 	))
-	var desc := UiStyle.make_label(str(UPGRADE_DESCRIPTIONS.get(upgrade_id, "")), 14, UiStyle.COLOR_MUTED)
+	var desc := UiStyle.make_label(
+		"%s (сейчас: %s)" % [
+			str(UPGRADE_DESCRIPTIONS.get(upgrade_id, "")),
+			_upgrade_effect_text(upgrade_id, level),
+		],
+		14,
+		UiStyle.COLOR_MUTED
+	)
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(desc)
 	var button := Button.new()
@@ -183,9 +190,24 @@ func _build_upgrade_row(meta, upgrade_id: String) -> PanelContainer:
 		var cost: int = int(meta.upgrade_cost(upgrade_id))
 		button.text = "КУПИТЬ %d" % cost
 		button.disabled = int(meta.meta_currency) < cost
+		button.tooltip_text = "Сейчас: %s; после покупки: %s" % [
+			_upgrade_effect_text(upgrade_id, level),
+			_upgrade_effect_text(upgrade_id, level + 1),
+		]
 	button.pressed.connect(func() -> void: buy_requested.emit(upgrade_id))
 	row.add_child(button)
 	return panel
+
+
+func _upgrade_effect_text(upgrade_id: String, level: int) -> String:
+	match upgrade_id:
+		"start_gold":
+			return "+%d золота на старте" % (level * 10)
+		"extra_gravity_charge":
+			return "+%d к максимуму зарядов" % level
+		"shop_discount":
+			return "-%d%% к ценам" % (level * 5)
+	return "уровень %d" % level
 
 
 func _render_cosmetics(meta) -> void:

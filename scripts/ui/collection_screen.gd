@@ -155,7 +155,7 @@ func _build_relic_tile(relic: RelicResource) -> PanelContainer:
 	var seen := bool(_meta.is_relic_seen(relic.id))
 	var stats: Dictionary = _meta.relic_stats(relic.id)
 	var usage := int(stats.get("usage", 0))
-	var accent := UiStyle.COLOR_CYAN
+	var accent := UiStyle.relic_accent(relic, UiStyle.COLOR_CYAN)
 	if not seen:
 		accent = accent.lerp(Color(0.4, 0.37, 0.56, 1.0), 0.55)
 	var tile := PanelContainer.new()

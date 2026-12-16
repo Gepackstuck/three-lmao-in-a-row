@@ -391,14 +391,25 @@ static func _color_name(piece_type: int) -> String:
 func _offer_accent(offer: RewardOffer) -> Color:
 	if offer.type == RewardOffer.Type.CARD:
 		var card := CardCatalog.get_card(offer.id)
-		if card != null and card.color >= 0:
-			return PieceVisual.color_for(card.color).lightened(0.18)
-		if card != null and card.color == CardResource.ANY_COLOR:
-			return Color(0.72, 0.58, 1.0, 1.0)
+		if card != null:
+			return UiStyle.card_accent(card.color, _rarity_color(offer.rarity))
+	elif offer.type == RewardOffer.Type.RELIC:
+		var relic := RelicEffects.get_relic(offer.id)
+		return UiStyle.relic_accent(relic, _rarity_color(offer.rarity))
+	elif offer.type == RewardOffer.Type.UPGRADE:
+		return UiStyle.card_accent(
+			offer_target_color(offer),
+			_rarity_color(offer.rarity)
+		)
 	return _rarity_color(offer.rarity)
 
 
 func _offer_name_color(offer: RewardOffer) -> Color:
+	if offer.type == RewardOffer.Type.RELIC:
+		var relic := RelicEffects.get_relic(offer.id)
+		if RelicEffects.target_color(relic) >= 0:
+			return UiStyle.relic_accent(relic).lightened(0.12)
+		return UiStyle.COLOR_WHITE
 	var piece_type := _offer_card_color(offer)
 	if piece_type >= 0:
 		return PieceVisual.color_for(piece_type).lightened(0.28)

@@ -41,6 +41,7 @@ var _info_active := false
 var _run_panel: PanelContainer
 var _run_box: VBoxContainer
 var _act_label: Label
+var _shop_counter_label: Label
 var _gold_label: Label
 var _floor_label: Label
 var _score_label: Label
@@ -79,6 +80,7 @@ var _engine_status: RichTextLabel
 var _hand_card_width := 132.0
 var _last_card_ids: Array[StringName] = []
 var _last_relic_ids: Array[StringName] = []
+var _last_card_progress: Array[Dictionary] = []
 var _right_box: VBoxContainer
 var _surface: Control
 var _target_label: Label
@@ -210,6 +212,18 @@ func update_run(
 	_run_total_label.tooltip_text = "Очки за весь забег; Сид: %d" % run_state.run_seed
 	_encounter_label.text = floor_type_label
 	_encounter_label.tooltip_text = floor_type_label
+	if _shop_counter_label != null:
+		var next_shop := FloorGenerator.next_shop_floor(floor_number)
+		if next_shop == floor_number:
+			_shop_counter_label.text = "МАГАЗИН: ПОСЛЕ ЭТАЖА"
+		elif not endless and next_shop > max_floors:
+			_shop_counter_label.text = "МАГАЗИН: БОЛЬШЕ НЕ БУДЕТ"
+		else:
+			var floors_left := next_shop - floor_number
+			_shop_counter_label.text = "МАГАЗИН ЧЕРЕЗ %d %s" % [
+				floors_left,
+				_floor_word(floors_left),
+			]
 	if endless:
 		_floor_label.text = "ЭТАЖ %d" % floor_number
 	else:
@@ -218,10 +232,22 @@ func update_run(
 		var act := (floor_number - 1) / 4 + 1
 		var max_acts := (max_floors + 3) / 4
 		if endless:
-			_act_label.text = "БЕСКОН"
+			_act_label.text = "БЕСКОН."
 			_act_label.tooltip_text = "БЕСКОНЕЧНЫЙ ЗАБЕГ"
 		else:
 			_act_label.text = "АКТ %d/%d" % [act, max_acts]
+
+
+func _floor_word(count: int) -> String:
+	var mod_100 := count % 100
+	if mod_100 >= 11 and mod_100 <= 14:
+		return "ЭТАЖЕЙ"
+	match count % 10:
+		1:
+			return "ЭТАЖ"
+		2, 3, 4:
+			return "ЭТАЖА"
+	return "ЭТАЖЕЙ"
 
 
 func update_score(score: int, target_score: int) -> void:
@@ -498,12 +524,13 @@ func _rule_accent(modifier: FloorModifier) -> Color:
 	return COLOR_MUTED
 
 
-func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> void:
+func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName], card_progress_entries: Array[Dictionary] = []) -> void:
 	if _deck_content == null:
 		return
 	_last_card_ids = card_ids.duplicate()
 	_last_relic_ids = relic_ids.duplicate()
-	var deck_signature := str(card_ids) + "|" + str(relic_ids) + "|" + str(_hand_card_width)
+	_last_card_progress = card_progress_entries.duplicate(true)
+	var deck_signature := str(card_ids) + "|" + str(relic_ids) + "|" + str(_hand_card_width) + "|" + str(card_progress_entries)
 	if deck_signature == _last_deck_signature:
 		return
 	_last_deck_signature = deck_signature
@@ -545,10 +572,15 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> v
 	hand.name = "OrderedHand"
 	hand.add_theme_constant_override("separation", 6)
 	_deck_content.add_child(hand)
-	for card_id in card_ids:
+	for index in card_ids.size():
+		var card_id := card_ids[index]
 		var card := CardCatalog.get_card(card_id)
-		if card != null:
-			hand.add_child(_build_card_row(card, 1))
+		if card == null:
+			continue
+		var progress: Dictionary = {}
+		if index < card_progress_entries.size():
+			progress = card_progress_entries[index]
+		hand.add_child(_build_card_row(card, 1, progress))
 	for index in range(card_ids.size(), RunState.MAX_DECK_SIZE):
 		var slot := PanelContainer.new()
 		slot.custom_minimum_size = Vector2(_hand_card_width, 154)
@@ -568,14 +600,15 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName]) -> v
 	for relic_id in relic_ids:
 		var relic := RelicEffects.get_relic(relic_id)
 		if relic == null: continue
+		var relic_accent := UiStyle.relic_accent(relic, COLOR_YELLOW)
 		var badge := PanelContainer.new()
-		badge.add_theme_stylebox_override("panel", _make_card_row_style(COLOR_YELLOW))
+		badge.add_theme_stylebox_override("panel", _make_card_row_style(relic_accent))
 		badge.tooltip_text = relic.display_name + "\n" + relic.description
 		badge.custom_minimum_size.x = HudLayout.RIGHT_WIDTH - 20
 		var content := VBoxContainer.new()
 		content.add_theme_constant_override("separation", 3)
 		badge.add_child(content)
-		var label := _make_label(relic.display_name, 11, COLOR_YELLOW)
+		var label := _make_label(relic.display_name, 11, relic_accent)
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		content.add_child(label)
@@ -736,6 +769,10 @@ func _build_run_panel() -> void:
 	_encounter_label.clip_text = true
 	_encounter_label.custom_minimum_size.y = 17
 	_run_box.add_child(_encounter_label)
+	_shop_counter_label = _make_label("МАГАЗИН ЧЕРЕЗ 2 ЭТАЖА", 9, COLOR_YELLOW)
+	_shop_counter_label.clip_text = true
+	_shop_counter_label.tooltip_text = "Следующий магазин откроется после указанного этажа"
+	_run_box.add_child(_shop_counter_label)
 	_add_rail_divider(_run_box)
 	var score_section := VBoxContainer.new()
 	score_section.add_theme_constant_override("separation", 4)
@@ -938,7 +975,7 @@ func _build_deck_dock() -> void:
 	_undo_button = _make_small_button()
 	_undo_button.text = "ОТМЕНА [Z]"
 	_undo_button.add_theme_font_size_override("font_size", 10)
-	_undo_button.tooltip_text = "Отменить последний ход; Две отмены на этаж"
+	_undo_button.tooltip_text = "Отменить последний ход; Две отмены на весь забег"
 	_undo_button.pressed.connect(_on_undo_pressed)
 	_undo_button.disabled = true
 	_deck_dock.add_child(_undo_button)
@@ -1087,7 +1124,7 @@ func _layout_overlays() -> void:
 	var card_width := clampf((_side_panel.size.x - 54.0) / 6.0, 80.0, 132.0)
 	if not is_equal_approx(card_width, _hand_card_width):
 		_hand_card_width = card_width
-		update_deck.call_deferred(_last_card_ids, _last_relic_ids)
+		update_deck.call_deferred(_last_card_ids, _last_relic_ids, _last_card_progress)
 	_right_panel.position = Vector2(extent.x - HudLayout.RIGHT_WIDTH - 16, 16)
 	_right_panel.size = Vector2(HudLayout.RIGHT_WIDTH, extent.y - 32)
 	_toast.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -1174,12 +1211,9 @@ func reset_score_numbers() -> void:
 	set_score_numbers(0, 1)
 
 
-func _build_card_row(card: CardResource, count: int) -> CardView:
-	var accent := Color(1.0, 0.81, 0.46, 1.0)
-	if card.color >= 0:
-		accent = PieceVisual.color_for(card.color).lightened(0.2)
-	elif card.color == CardResource.ANY_COLOR:
-		accent = Color(0.72, 0.58, 1.0, 1.0)
+func _build_card_row(card: CardResource, count: int, progress: Dictionary = {}) -> CardView:
+	var accent := UiStyle.card_accent(card.color, Color(1.0, 0.81, 0.46, 1.0)).lightened(0.02)
+	var merge_level := int(progress.get("merge_level", 0))
 	var card_view := CardView.new()
 	card_view.setup({
 		"compact": true,
@@ -1194,8 +1228,8 @@ func _build_card_row(card: CardResource, count: int) -> CardView:
 		"effect_type": String(card.effect_type),
 		"accent": accent,
 		"name_color": accent.lightened(0.24),
-		"badges": _card_badges(card),
-		"description": card.description,
+		"badges": _card_badges(card, merge_level),
+		"description": DeckManager.card_description_with_progress(card, progress),
 		"count": count,
 		"art_height": 100.0,
 	})
@@ -1205,7 +1239,7 @@ func _build_card_row(card: CardResource, count: int) -> CardView:
 	return card_view
 
 
-static func _card_badges(card: CardResource) -> String:
+static func _card_badges(card: CardResource, merge_level: int = 0) -> String:
 	var parts: Array[String] = []
 	if card.chips_bonus > 0:
 		parts.append("СИЛА +%d" % card.chips_bonus)
@@ -1215,6 +1249,8 @@ static func _card_badges(card: CardResource) -> String:
 		parts.append("ГРУППА 4+")
 	elif card.tier == CardResource.TierValue.RARE:
 		parts.append("ГРУППА 5+ / СЛОЖНАЯ")
+	if merge_level > 0:
+		parts.append("СЛИЯНИЕ x%d" % merge_level)
 	return " / ".join(parts)
 
 

@@ -54,7 +54,7 @@ func setup(data: Dictionary) -> CardView:
 	box.add_theme_constant_override("separation", 2 if _narrow else 3)
 	add_child(box)
 	_face = Control.new()
-	_face.custom_minimum_size = Vector2(width - 18.0, height - 18.0)
+	_face.custom_minimum_size = Vector2(width - 18.0, 0.0)
 	_face.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_face)
 	_front = VBoxContainer.new()
@@ -111,6 +111,13 @@ func setup(data: Dictionary) -> CardView:
 	var art := CardArt.new().setup(StringName(str(data.get("card_id", ""))), int(data.get("icon_color", -1)), int(data.get("tier", 0)), StringName(str(data.get("effect_type", ""))), _accent, art_height)
 	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_front.add_child(art)
+	var face_min_height := heading.custom_minimum_size.y + art_height
+	var face_items := 2
+	if not kind_text.is_empty():
+		face_min_height += 14.0 if _narrow else (16.0 if _compact else 20.0)
+		face_items += 1
+	face_min_height += float(maxi(face_items - 1, 0)) * (2.0 if _narrow else 3.0)
+	_face.custom_minimum_size = Vector2(width - 18.0, face_min_height)
 	_back = VBoxContainer.new()
 	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_back.add_theme_constant_override("separation", 3 if _narrow else 5)

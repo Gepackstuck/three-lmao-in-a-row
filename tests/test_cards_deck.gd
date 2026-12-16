@@ -458,13 +458,20 @@ func test_color_set_and_alternation_bonuses() -> void:
 		_line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
 	)
 	assert_equal(int(mono_preview.get("color_set_count", 0)), 3)
-	assert_equal(int(mono_preview.get("mult", 0)), 5)
-	assert_equal(int(mono_preview.get("score", 0)), 150)
+	assert_equal(int(mono_preview.get("mult", 0)), 4)
+	assert_equal(int(mono_preview.get("score", 0)), 120)
+	var green_state := RunState.new()
+	green_state.deck = [&"green_growth", &"green_growth", &"green_growth", &"green_spore", &"green_spore", &"green_spore"]
+	var green_manager := _manager(GridManager.new(Vector2i(4, 4)), green_state, [])
+	var green_preview := green_manager.preview_match_group(
+		_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE)
+	)
+	assert_true(int(green_preview.get("score", 0)) <= 420)
 	var mono_logs := mono_manager.resolve_match_group(
 		_line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
 	)
 	assert_true(_has_log(mono_logs, "color_set_bonus"))
-	assert_equal(mono_scores, [150])
+	assert_equal(mono_scores, [120])
 	var rhythm_state := RunState.new()
 	rhythm_state.deck = [&"rainbow_bridge", &"red_orb", &"yellow_spark", &"purple_vortex", &"green_growth"]
 	var rhythm_scores: Array[int] = []
@@ -480,6 +487,71 @@ func test_color_set_and_alternation_bonuses() -> void:
 	assert_true(_has_log(rhythm_logs, "alternation_bonus"))
 	var score_log := _find_log(rhythm_logs, "score_calculated")
 	assert_true(int(score_log.get("score", 0)) > 0)
+
+
+func test_merged_duplicate_card_doubles_bonuses() -> void:
+	var single_state := RunState.new()
+	single_state.deck = [&"green_forest"]
+	var single_scores: Array[int] = []
+	var group := _group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.ENHANCED, [
+		Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0),
+	])
+	var single_preview := _manager(GridManager.new(Vector2i(4, 4)), single_state, single_scores).preview_match_group(group)
+	var merged_state := RunState.new()
+	merged_state.deck = [&"green_forest", &"green_forest"]
+	assert_true(merged_state.merge_cards(&"green_forest", &""))
+	var merged_scores: Array[int] = []
+	var merged_manager := _manager(GridManager.new(Vector2i(4, 4)), merged_state, merged_scores)
+	var merged_preview := merged_manager.preview_match_group(group)
+	assert_equal(merged_state.deck, [&"green_forest"])
+	assert_equal(int(merged_preview.get("chips", 0)), int(single_preview.get("chips", 0)) + 35)
+	assert_equal(int(merged_preview.get("mult", 0)), int(single_preview.get("mult", 0)) + 1)
+	merged_manager.resolve_match_group(group)
+	assert_equal(merged_scores.size(), 1)
+
+
+func test_full_mono_color_deck_three_match_stays_bounded() -> void:
+	var state := RunState.new()
+	state.deck = [&"green_forest", &"green_forest", &"green_growth", &"shatter_blast", &"green_spore", &"yellow_clockwork"]
+	var scores: Array[int] = []
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
+	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
+	assert_equal(int(preview.get("score", 0)), 180)
+	var duplicate_state := RunState.new()
+	duplicate_state.deck = [&"green_growth", &"green_growth", &"green_spore", &"green_spore", &"green_growth", &"green_spore"]
+	var duplicate_scores: Array[int] = []
+	var duplicate_manager := _manager(GridManager.new(Vector2i(4, 4)), duplicate_state, duplicate_scores)
+	var duplicate_preview := duplicate_manager.preview_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
+	assert_true(int(duplicate_preview.get("score", 0)) <= 420)
+
+
+func test_special_characters_render_in_card_fonts() -> void:
+	var body := UiStyle.body_font()
+	var brand := UiStyle.brand_font()
+	assert_true(body.has_char(0x00D7), "body font has multiplication sign")
+	assert_true(body.has_char(0x2192), "body font has arrow")
+	assert_true(body.has_char(0x2014), "body font has em dash")
+	assert_true(body.has_char(0x2022), "body font has bullet")
+	assert_true(brand.has_char(0x00D7), "brand font has multiplication sign")
+
+
+func test_card_and_relic_accents_follow_target_color() -> void:
+	assert_equal(
+		UiStyle.card_accent(GridManager.PieceType.GREEN),
+		PieceVisual.color_for(GridManager.PieceType.GREEN).lightened(0.18)
+	)
+	assert_equal(
+		UiStyle.relic_accent(RelicEffects.get_relic(&"red_pulse")),
+		PieceVisual.color_for(GridManager.PieceType.RED).lightened(0.18)
+	)
+	assert_equal(
+		UiStyle.relic_accent(RelicEffects.get_relic(&"red_lens")),
+		PieceVisual.color_for(GridManager.PieceType.RED).lightened(0.18)
+	)
+	assert_equal(
+		UiStyle.relic_accent(RelicEffects.get_relic(&"yellow_glow")),
+		PieceVisual.color_for(GridManager.PieceType.YELLOW).lightened(0.18)
+	)
 
 
 func test_weak_group_scale_scores_fraction_without_blocking() -> void:

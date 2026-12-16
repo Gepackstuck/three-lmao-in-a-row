@@ -41,6 +41,19 @@ func test_acquire_effects_for_charge_core_and_stone_heart() -> void:
 	assert_false(RelicEffects.apply_acquire(&"charge_core", null))
 
 
+func test_workshop_shop_discount_reduces_prices() -> void:
+	var manager = RunManagerScript.new()
+	manager.start_run(909, {"shop_discount_percent": 15})
+	var state: RunState = manager.get_run_state()
+	assert_equal(state.shop_discount_percent, 15)
+	assert_true(is_equal_approx(RelicEffects.shop_discount_multiplier(state), 0.85))
+	state.add_relic(&"haggler")
+	assert_true(is_equal_approx(RelicEffects.shop_discount_multiplier(state), 0.65))
+	var restored := RunState.from_dict(state.to_dict())
+	assert_equal(restored.shop_discount_percent, 15)
+	manager.free()
+
+
 func test_passive_relic_queries() -> void:
 	var state := RunState.new()
 	assert_false(RelicEffects.has_free_rotation(state))

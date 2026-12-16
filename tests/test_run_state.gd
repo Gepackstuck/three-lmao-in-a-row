@@ -223,6 +223,26 @@ func test_remove_merge_cards_and_shards_and_unlocked_cards_roundtrip() -> void:
 	assert_true(restored.cheat_death_used)
 
 
+func test_duplicate_cards_without_upgrade_merge_by_level() -> void:
+	var state := RunState.new()
+	state.deck = [&"green_forest", &"green_forest", &"green_forest", &"green_forest", &"blue_ice"]
+	state.sync_card_progress()
+	assert_true(state.has_merge_pair(&"green_forest"))
+	assert_true(state.merge_cards(&"green_forest", &""))
+	assert_equal(state.deck.size(), 4)
+	assert_equal(int(state.card_progress[0].get("merge_level", 0)), 1)
+	assert_true(state.merge_cards(&"green_forest", &""))
+	assert_equal(state.deck.size(), 3)
+	assert_equal(int(state.card_progress[1].get("merge_level", 0)), 1)
+	assert_true(state.has_merge_pair(&"green_forest"))
+	assert_true(state.merge_cards(&"green_forest", &""))
+	assert_equal(state.deck.size(), 2)
+	assert_equal(int(state.card_progress[0].get("merge_level", 0)), 2)
+	assert_false(state.has_merge_pair(&"green_forest"))
+	var roundtrip := RunState.from_dict(state.to_dict())
+	assert_equal(int(roundtrip.card_progress[0].get("merge_level", 0)), 2)
+
+
 func test_daily_and_ascension_roundtrip() -> void:
 	var state := RunState.new()
 	state.is_daily = true

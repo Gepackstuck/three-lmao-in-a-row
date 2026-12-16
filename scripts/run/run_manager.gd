@@ -126,6 +126,7 @@ func start_run(seed: int = -1, loadout: Dictionary = {}) -> RunState:
 	var extra_charges := 0
 	var extra_random_cards := maxi(int(loadout.get("starting_random_cards", 0)), 0)
 	_run_state.flat_turns_per_floor = maxi(int(loadout.get("flat_turns_per_floor", 0)), 0)
+	_run_state.shop_discount_percent = clampi(int(loadout.get("shop_discount_percent", 0)), 0, 50)
 	_run_state.target_bonus_percent = clampi(
 		_run_state.target_bonus_percent + maxi(int(loadout.get("bonus_target_percent", 0)), 0),
 		0,

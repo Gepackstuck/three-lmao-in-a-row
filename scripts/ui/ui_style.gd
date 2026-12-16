@@ -262,6 +262,25 @@ static func body_font() -> Font:
 	return preload("res://assets/ui/body_font.tres")
 
 
+static func brand_font() -> Font:
+	return preload("res://assets/ui/brand_font.tres")
+
+
+static func card_accent(piece_type: int, fallback: Color = COLOR_YELLOW) -> Color:
+	if piece_type >= 0:
+		return PieceVisual.color_for(piece_type).lightened(0.18)
+	if piece_type == CardResource.ANY_COLOR:
+		return Color(0.72, 0.58, 1.0, 1.0)
+	return fallback
+
+
+static func relic_accent(relic: RelicResource, fallback: Color = COLOR_CYAN) -> Color:
+	var piece_type := RelicEffects.target_color(relic)
+	if piece_type >= 0:
+		return PieceVisual.color_for(piece_type).lightened(0.18)
+	return fallback
+
+
 static func attach_glass_trim(panel: Control, accent: Color) -> void:
 	if panel.has_node("GlassTrim"):
 		return

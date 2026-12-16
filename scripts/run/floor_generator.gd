@@ -7,8 +7,8 @@ const BOSS_FLOOR_INTERVAL := 4
 const FINAL_FLOOR := 12
 const ELITE_TARGET_MULTIPLIER := 1.35
 const BOSS_TARGET_MULTIPLIER := 1.35
-const BASE_TARGET := 220
-const TARGET_PER_FLOOR := 60
+const BASE_TARGET := 320
+const TARGET_PER_FLOOR := 90
 const TARGET_QUADRATIC := 20
 const BASE_CLEAR_GOLD := 6
 const CLEAR_GOLD_PER_FLOOR := 1
@@ -204,6 +204,14 @@ static func base_target_for_floor(floor_number: int) -> float:
 	var steps := maxi(floor_number - 1, 0)
 	return float(BASE_TARGET) + float(steps) * float(TARGET_PER_FLOOR) \
 		+ float(steps * steps) * float(TARGET_QUADRATIC)
+
+
+static func next_shop_floor(floor_number: int) -> int:
+	var current := maxi(floor_number, 1)
+	var offset := posmod(current, BOSS_FLOOR_INTERVAL)
+	if offset == 0 or offset == BOSS_FLOOR_INTERVAL - 1:
+		return current
+	return current + (BOSS_FLOOR_INTERVAL - 1 - offset)
 
 
 static func turn_limit_for_floor(floor_number: int) -> int:

@@ -105,6 +105,16 @@ static func boosted_gold(run_state: RunState, base_gold: int) -> int:
 	return floori(float(base_gold) * gold_multiplier(run_state))
 
 
+static func target_color(relic: RelicResource) -> int:
+	if relic == null:
+		return -1
+	if relic.color >= 0:
+		return relic.color
+	if relic.effect_type == RelicResource.EffectType.DOUBLE_CARD_COLOR:
+		return relic.effect_value
+	return -1
+
+
 static func is_color_doubled(run_state: RunState, color: int) -> bool:
 	if run_state == null:
 		return false
@@ -216,6 +226,7 @@ static func shop_discount_multiplier(run_state: RunState) -> float:
 	if run_state == null:
 		return 1.0
 	var percent := total_effect(run_state.relic_ids, RelicResource.EffectType.SHOP_DISCOUNT)
+	percent += maxi(run_state.shop_discount_percent, 0)
 	return clampf(1.0 - float(maxi(percent, 0)) / 100.0, 0.5, 1.0)
 
 

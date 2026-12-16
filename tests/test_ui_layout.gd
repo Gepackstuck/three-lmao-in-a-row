@@ -106,6 +106,8 @@ func _run() -> void:
 	_check(card._face.get_node("FlipCard").tooltip_text.is_empty(), "card face has no hover tooltip")
 	_check(_find_button(card_offer_view, "ЗАКРЕПИТЬ").tooltip_text.is_empty(), "card action has no hover tooltip")
 	var card_size := card.get_combined_minimum_size()
+	_check(card_size.y <= 178.5, "shop deck card fits its slot height")
+	_check(card_offer_view.get_combined_minimum_size().y <= 286.5, "shop offer card fits its height")
 	card.flip()
 	await create_timer(.4).timeout
 	_check(card._flipped and card._back.visible and not card._front.visible, "card flips to description")

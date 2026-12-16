@@ -341,11 +341,12 @@ func _render() -> void:
 			var card := CardCatalog.get_card(card_id)
 			if card == null:
 				continue
+			var card_accent := UiStyle.card_accent(card.color, deck_accent)
 			var chip := CardView.new().setup({
 				"compact": true, "expand": false, "hover": false,
 				"title": card.display_name, "card_id": card.id,
 				"icon_color": card.color, "tier": card.tier,
-				"accent": deck_accent, "description": card.description,
+				"accent": card_accent, "description": card.description,
 				"badges": Hud._card_badges(card), "small": true,
 			})
 			_deck_cards_row.add_child(chip)

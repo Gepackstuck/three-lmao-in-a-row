@@ -8,7 +8,7 @@ const INVALID_CELL := Vector2i(-1, -1)
 const MAX_CASCADE_STEPS := 128
 const BASE_LEVER_USES_PER_FLOOR := 1
 const MAX_LEVER_USES_PER_FLOOR := 3
-const UNDO_USES_PER_FLOOR := 2
+const UNDO_USES_PER_RUN := 2
 const CLEANUP_REMOVE_BASE_PRICE := 12
 const CLEANUP_MERGE_BASE_PRICE := 10
 const MAX_PINNED_SHOP_OFFERS := 2
@@ -688,7 +688,7 @@ func _load_saved_run() -> bool:
 	_is_resolving = false
 	_gravity.set_resolving(false)
 	_can_undo = false
-	_undo_uses_left = clampi(int(data.get("undo_uses_left", UNDO_USES_PER_FLOOR)), 0, UNDO_USES_PER_FLOOR)
+	_undo_uses_left = clampi(int(data.get("undo_uses_left", UNDO_USES_PER_RUN)), 0, UNDO_USES_PER_RUN)
 	_undo_redo.clear_history()
 	_hud.update_undo_enabled(false, _undo_uses_left)
 	_shop_offers = _shop_offers_from_variant(data.get("shop_offers", []))
@@ -755,8 +755,9 @@ func _on_run_started(state: RunState) -> void:
 	_mutations.recompute_from_ids(state.deck)
 	_undo_redo.clear_history()
 	_can_undo = false
+	_undo_uses_left = UNDO_USES_PER_RUN
 	_close_all_modals_silent()
-	_hud.update_undo_enabled(false)
+	_hud.update_undo_enabled(false, _undo_uses_left)
 
 
 func _apply_floor_modifiers(data: FloorData) -> void:
@@ -996,7 +997,6 @@ func _on_floor_started(data: FloorData) -> void:
 	_modal_open = false
 	_timer_remaining = turn_timer_seconds
 	_can_undo = false
-	_undo_uses_left = UNDO_USES_PER_FLOOR
 	_undo_redo.clear_history()
 	_hud.update_undo_enabled(false, _undo_uses_left)
 	_gravity.set_resolving(false)
@@ -1440,6 +1440,11 @@ func _handle_escape() -> void:
 		_on_new_run_back_requested()
 		return
 	if _main_menu.visible:
+		if _has_active_run():
+			_dismiss_main_menu()
+			_modal_open = false
+			_update_input_state()
+			_sfx.play(&"swap")
 		return
 	if _death_screen.visible:
 		_on_death_menu_requested()
@@ -3490,7 +3495,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 		},
 		{
 			"title": "КОЛОДА - ТВОЯ СБОРКА",
-			"body": "СПИСОК КАРТ И РЕЛИКВИЙ ВСЕГДА ВИДЕН СЛЕВА; КОЛОДА ВМЕЩАЕТ ШЕСТЬ КАРТ, ПОЭТОМУ КАЖДЫЙ ВЫБОР ВАЖЕН; КРАСНЫЕ КАРТЫ ДОБАВЛЯЮТ МНОЖИТЕЛЬ, ЖЁЛТЫЕ - СИЛУ, СИНИЕ ДАЮТ СИЛУ И МНОЖИТЕЛЬ ЗА ИНЕЙ, ЗЕЛЁНЫЕ ДАЮТ СИЛУ И БОНУСЫ ЗА КАСКАДЫ, ФИОЛЕТОВЫЕ ДАЮТ ЗАРЯД РЫЧАГА, ОРАНЖЕВЫЕ УБИРАЮТ СЛУЧАЙНЫЕ ФИШКИ; ТРИ КАРТЫ ОДНОГО ЦВЕТА ДАЮТ СИНЕРГИЮ, А ЧЕРЕДОВАНИЕ КАРТ СИЛЫ И МНОЖИТЕЛЯ В ПОРЯДКЕ КОЛОДЫ ДАЁТ БОНУС РИТМА; В НАГРАДЕ И МАГАЗИНЕ ПИШЕТСЯ, СКОЛЬКО ОЧКОВ ДАСТ СОВПАДЕНИЕ НУЖНОГО РАЗМЕРА",
+			"body": "СПИСОК КАРТ И РЕЛИКВИЙ ВСЕГДА ВИДЕН СЛЕВА; КОЛОДА ВМЕЩАЕТ ШЕСТЬ КАРТ, ПОЭТОМУ КАЖДЫЙ ВЫБОР ВАЖЕН; КРАСНЫЕ КАРТЫ ДОБАВЛЯЮТ МНОЖИТЕЛЬ, ЖЁЛТЫЕ - СИЛУ, СИНИЕ ДАЮТ СИЛУ И МНОЖИТЕЛЬ ЗА ИНЕЙ, ЗЕЛЁНЫЕ ДАЮТ СИЛУ И БОНУСЫ ЗА КАСКАДЫ, ФИОЛЕТОВЫЕ ДАЮТ ЗАРЯД РЫЧАГА, ОРАНЖЕВЫЕ УБИРАЮТ СЛУЧАЙНЫЕ ФИШКИ; ТРИ КАРТЫ ОДНОГО ЦВЕТА ДАЮТ СИНЕРГИЮ, А ЧЕРЕДОВАНИЕ КАРТ СИЛЫ И МНОЖИТЕЛЯ В ПОРЯДКЕ КОЛОДЫ ДАЁТ БОНУС РИТМА; КОПИИ ОДНОЙ КАРТЫ СРАБАТЫВАЮТ НЕ БОЛЬШЕ ДВУХ РАЗ, ЛИШНИЕ ДУБЛИКАТЫ СЛИВАЙ В МАГАЗИНЕ; В НАГРАДЕ И МАГАЗИНЕ ПИШЕТСЯ, СКОЛЬКО ОЧКОВ ДАСТ СОВПАДЕНИЕ НУЖНОГО РАЗМЕРА",
 			"hint": "СОБИРАЙ ОДИН-ДВА ЦВЕТА КАРТ, ЧТОБЫ СИЛА И МНОЖИТЕЛЬ РОСЛИ ВМЕСТЕ",
 		},
 		{
@@ -3500,7 +3505,7 @@ func _tutorial_pages() -> Array[Dictionary]:
 		},
 		{
 			"title": "РЫЧАГ, ПРАВИЛА, БОССЫ",
-			"body": "РЫЧАГ СБОКУ СПРАВА ОТ АППАРАТА ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ КРАЙНЮЮ ЛИНИЮ, ПЕРЕСЫПАЕТ ФИШКИ К НОВОМУ КРАЮ И ЗАПОЛНЯЕТ ОСВОБОДИВШИЕСЯ КЛЕТКИ; ЭТО ХОД И 1 ЗАРЯД, ОБЫЧНО 1 РАЗ ЗА ЭТАЖ; ПРАВИЛА ЭТАЖА ПОКАЗАНЫ КОРОТКИМИ ПЛАШКАМИ ВВЕРХУ - НАВЕДИ НА ПЛАШКУ, ЧТОБЫ ПРОЧИТАТЬ ПРАВИЛО; БОССЫ МОГУТ ЗАПРЕТИТЬ ЦВЕТ (КРАСНЫЕ КОЛЬЦА НА ФИШКАХ), ПОКРЫТЬ ФИШКИ ИНЕЕМ, ВКЛЮЧИТЬ ГНИЛЬ ИЛИ ДОБАВИТЬ ПРОКЛЯТИЕ; Z - ОТМЕНА, ESC - МЕНЮ",
+			"body": "РЫЧАГ СБОКУ СПРАВА ОТ АППАРАТА ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ КРАЙНЮЮ ЛИНИЮ, ПЕРЕСЫПАЕТ ФИШКИ К НОВОМУ КРАЮ И ЗАПОЛНЯЕТ ОСВОБОДИВШИЕСЯ КЛЕТКИ; ЭТО ХОД И 1 ЗАРЯД, ОБЫЧНО 1 РАЗ ЗА ЭТАЖ; ПРАВИЛА ЭТАЖА ПОКАЗАНЫ КОРОТКИМИ ПЛАШКАМИ ВВЕРХУ - НАВЕДИ НА ПЛАШКУ, ЧТОБЫ ПРОЧИТАТЬ ПРАВИЛО; БОССЫ МОГУТ ЗАПРЕТИТЬ ЦВЕТ (КРАСНЫЕ КОЛЬЦА НА ФИШКАХ), ПОКРЫТЬ ФИШКИ ИНЕЕМ, ВКЛЮЧИТЬ ГНИЛЬ ИЛИ ДОБАВИТЬ ПРОКЛЯТИЕ; Z - ОТМЕНА, ДВЕ ЗА ЗАБЕГ; ESC - МЕНЮ И ВОЗВРАТ ИЗ НЕГО",
 			"hint": "ПРОБУЙ РАЗНЫЕ ЦВЕТА КАРТ - КАЖДЫЙ ЗАБЕГ СОБИРАЕТСЯ ПО-НОВОМУ",
 		},
 		{
@@ -3681,7 +3686,7 @@ func _build_cleanup_entries() -> Array[Dictionary]:
 			continue
 		var count := int(counts[card_id])
 		var upgraded_id := RewardTable.upgraded_card_id(card_id)
-		var mergeable := count >= 2 and upgraded_id != &""
+		var mergeable := count >= 2 and (upgraded_id != &"" or _run_state.has_merge_pair(card_id))
 		entries.append({
 			"card_id": card_id,
 			"name": card.display_name,
@@ -3707,11 +3712,10 @@ func _build_deck_entries() -> Array[Dictionary]:
 		var card := CardCatalog.get_card(card_id)
 		if card == null:
 			continue
-		var accent := Color(0.66, 0.62, 0.86, 1.0)
-		if card.color >= 0:
-			accent = PieceVisual.color_for(card.color).lightened(0.22)
-		elif card.color == CardResource.ANY_COLOR:
-			accent = Color(0.72, 0.58, 1.0, 1.0)
+		var progress: Dictionary = _run_state.card_progress[index] \
+			if index < _run_state.card_progress.size() else {}
+		var merge_level := int(progress.get("merge_level", 0))
+		var accent := UiStyle.card_accent(card.color, Color(0.66, 0.62, 0.86, 1.0)).lightened(0.04)
 		var name_color := accent.lightened(0.18)
 		entries.append({
 			"index": index,
@@ -3720,8 +3724,8 @@ func _build_deck_entries() -> Array[Dictionary]:
 			"color": card.color,
 			"accent": accent,
 			"name_color": name_color,
-			"badges": Hud._card_badges(card),
-			"description": card.description,
+			"badges": Hud._card_badges(card, merge_level),
+			"description": DeckManager.card_description_with_progress(card, progress),
 			"sell_price": RewardTable.card_sell_price(card_id, floor_number),
 			"can_sell": deck_size > 1,
 			"can_move_left": index > 0,
@@ -3771,7 +3775,8 @@ func _on_shop_card_merge_requested(card_id: StringName) -> void:
 	if _run_state == null or _floor_data == null:
 		return
 	var upgraded_id := RewardTable.upgraded_card_id(card_id)
-	if upgraded_id == &"":
+	if upgraded_id == &"" and not _run_state.has_merge_pair(card_id):
+		_refresh_shop_screen()
 		return
 	var price := _cleanup_price(CLEANUP_MERGE_BASE_PRICE)
 	if not _run_state.spend_gold(price):
@@ -3823,22 +3828,20 @@ func _build_shop_offer_entry(offer: RewardOffer, price: int, pinned: bool = fals
 			icon_color = card.color
 			tier = card.tier
 			effect_type = card.effect_type
-			if card.color >= 0:
-				accent = PieceVisual.color_for(card.color).lightened(0.18)
-				name_color = PieceVisual.color_for(card.color).lightened(0.28)
-			elif card.color == CardResource.ANY_COLOR:
-				accent = Color(0.72, 0.58, 1.0, 1.0)
-				name_color = Color(0.94, 0.88, 1.0, 1.0)
+			accent = UiStyle.card_accent(card.color, Color(0.66, 0.62, 0.86, 1.0))
+			name_color = accent.lightened(0.1)
 			badges = Hud._card_badges(card)
 	elif offer.type == RewardOffer.Type.RELIC:
 		kind = "РЕЛИКВИЯ"
-		accent = Color(0.58, 0.86, 1.0, 1.0)
+		var relic := RelicEffects.get_relic(offer.id)
+		accent = UiStyle.relic_accent(relic, Color(0.58, 0.86, 1.0, 1.0))
 		name_color = accent.lightened(0.24)
 		tier = 1
 		effect_type = &"spawn_gold_cells"
 	elif offer.type == RewardOffer.Type.UPGRADE:
 		kind = "УЛУЧШЕНИЕ КАРТЫ"
-		accent = Color(1.0, 0.86, 0.5, 1.0)
+		var target_color := RewardScreen.offer_target_color(offer)
+		accent = UiStyle.card_accent(target_color, Color(1.0, 0.86, 0.5, 1.0))
 		name_color = accent.lightened(0.2)
 		tier = 1
 		effect_type = &"spawn_rainbow_cells"
@@ -4354,7 +4357,7 @@ func _refresh_shards_hud() -> void:
 func _refresh_relics_hud() -> void:
 	if _run_state == null:
 		return
-	_hud.update_deck(_run_state.deck, _run_state.relic_ids)
+	_hud.update_deck(_run_state.deck, _run_state.relic_ids, _run_state.card_progress)
 	_hud.update_engines(_run_state)
 
 

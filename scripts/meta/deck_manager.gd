@@ -4,6 +4,7 @@ extends RefCounted
 const FREEZE_TURNS := 2
 const MAX_RAINBOW_CELLS := 4
 const MAX_CARD_FROZEN_CELLS := 12
+const MAX_ACTIVATIONS_PER_CARD_ID := 2
 
 var _grid: GridManager
 var _gravity: GravityController
@@ -303,14 +304,17 @@ static func _color_set_bonus(color: int, deck_cards: Array[CardResource]) -> Dic
 			count += 1
 	var chips := 0
 	var mult := 0
+	var is_mult_color := color == GridManager.PieceType.RED or color == GridManager.PieceType.PURPLE
 	if count >= 3:
-		if color == GridManager.PieceType.RED or color == GridManager.PieceType.PURPLE:
+		if is_mult_color:
+			mult += 1
+		else:
+			chips += 15
+	if count >= 5:
+		if is_mult_color:
 			mult += 1
 		else:
 			chips += 20
-	if count >= 5:
-		chips += 40
-		mult += 2
 	return {"chips": chips, "mult": mult, "count": count}
 
 
@@ -342,20 +346,62 @@ static func _alternation_bonus(activations: Array[CardResource]) -> Dictionary:
 	}
 
 
+static func merge_factor(merge_level: int) -> int:
+	return 1 << maxi(merge_level, 0)
+
+
+static func card_with_progress(card: CardResource, progress: Dictionary, preview_ice: int = 0) -> CardResource:
+	if card == null:
+		return null
+	var merge_level := maxi(int(progress.get("merge_level", 0)), 0)
+	var ice_chips := int(progress.get("ice_chips", 0))
+	if merge_level <= 0 and card.id != &"ice_bank":
+		return card
+	var duplicate_value: Resource = card.duplicate()
+	if not duplicate_value is CardResource:
+		return card
+	var modified: CardResource = duplicate_value
+	if card.id == &"ice_bank":
+		modified.chips_bonus += ice_chips + preview_ice * 2
+	if merge_level > 0:
+		var factor := merge_factor(merge_level)
+		modified.chips_bonus *= factor
+		modified.mult_bonus *= factor
+		modified.scale_chips *= factor
+		modified.scale_mult *= factor
+		modified.cascade_chips *= factor
+		modified.cascade_mult *= factor
+		modified.enhanced_mult *= factor
+		modified.synergy_chips *= factor
+		modified.synergy_mult *= factor
+		if modified.effect_value > 0:
+			modified.effect_value *= factor
+	return modified
+
+
+static func card_description_with_progress(card: CardResource, progress: Dictionary) -> String:
+	if card == null:
+		return ""
+	var merge_level := maxi(int(progress.get("merge_level", 0)), 0)
+	if merge_level <= 0:
+		return card.description
+	return "%s\nСЛИЯНИЕ x%d: БОНУСЫ КАРТЫ x%d" % [
+		card.description,
+		merge_level,
+		merge_factor(merge_level),
+	]
+
+
 func _current_deck_cards(preview_ice: int = 0) -> Array[CardResource]:
 	if _run_state == null:
 		return []
-	if _run_state.deck.has(&"ice_bank"):
-		_run_state.sync_card_progress()
+	_run_state.sync_card_progress()
 	var cards: Array[CardResource] = []
 	for index in _run_state.deck.size():
 		var card := CardCatalog.get_card(_run_state.deck[index])
 		if card == null:
 			continue
-		if card.id == &"ice_bank":
-			card = card.duplicate() as CardResource
-			card.chips_bonus += int(_run_state.card_progress[index].get("ice_chips", 0)) + preview_ice * 2
-		cards.append(card)
+		cards.append(card_with_progress(card, _run_state.card_progress[index], preview_ice))
 	return cards
 
 
@@ -373,6 +419,7 @@ func _collect_activations(
 ) -> Array[CardResource]:
 	var activations: Array[CardResource] = []
 	var doubled_colors: Dictionary = {}
+	var id_activations: Dictionary = {}
 	for card in deck_before:
 		if not _card_matches(card, match_group):
 			continue
@@ -384,15 +431,28 @@ func _collect_activations(
 				for other in deck_before:
 					if other.color == CardResource.ANY_COLOR:
 						continue
+					var other_key := String(other.id)
+					var other_used := int(id_activations.get(other_key, 0))
+					if other_used >= MAX_ACTIVATIONS_PER_CARD_ID:
+						continue
 					activations.append(other)
+					id_activations[other_key] = other_used + 1
 		else:
+			var key := String(card.id)
+			var used := int(id_activations.get(key, 0))
+			if used >= MAX_ACTIVATIONS_PER_CARD_ID:
+				continue
 			var repeats := 1
 			if RelicEffects.is_color_doubled(_run_state, card.color) \
 					and not doubled_colors.has(card.color):
 				repeats = 2
 				doubled_colors[card.color] = true
 			for repeat_index in repeats:
+				if used >= MAX_ACTIVATIONS_PER_CARD_ID:
+					break
 				activations.append(card)
+				used += 1
+			id_activations[key] = used
 	return activations
 
 
