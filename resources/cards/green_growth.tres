@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_growth"
 display_name = "Зелёный рост"
-description = "За совпадение 3+ зелёных фишек\n+20 силы"
+description = "Собери 3+ зелёных фишек →\n+20 силы"
 color = 2
 tier = 0
 effect_type = &"none"

@@ -598,5 +598,46 @@ func test_card_descriptions_and_art_match_gameplay() -> void:
 			var art := FileAccess.get_file_as_string("res://assets/cards/%s.svg" % card.id)
 			assert_true(art.contains(palettes[card.color]), String(card.id) + " art uses gameplay color")
 			assert_false(art.contains("#9b87be"), String(card.id) + " art has no fallback purple")
-	assert_true(CardCatalog.get_card(&"purple_surge").description.contains("после падения"))
+	assert_true(CardCatalog.get_card(&"purple_surge").description.to_lower().contains("после падения"))
 	assert_false(CardCatalog.get_card(&"purple_surge").description.contains("за каждый шаг"))
+
+
+func test_relic_feedback_reports_only_real_bonuses_without_changing_score() -> void:
+	var state := RunState.new()
+	state.deck = [&"red_orb"]
+	state.relic_ids = [&"orange_spark", &"red_pulse", &"iron_ingot", &"stone_heart", &"red_lens"]
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, [])
+	var group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	var first := manager.resolve_match_group(group, 1, false)
+	var feedback: Array[StringName] = []
+	for entry in first:
+		if entry.get("event") == "relic_triggered": feedback.append(entry["relic_id"])
+	assert_equal(feedback, [&"red_lens"])
+	assert_equal(_find_log(first, "score_calculated")["score"], 90)
+	var second := manager.resolve_match_group(group, 2, false)
+	feedback.clear()
+	for entry in second:
+		if entry.get("event") == "relic_triggered": feedback.append(entry["relic_id"])
+	assert_true(feedback.has(&"iron_ingot"))
+	assert_true(feedback.has(&"stone_heart"))
+	assert_false(feedback.has(&"orange_spark"))
+	assert_false(feedback.has(&"red_pulse"))
+	assert_equal(_find_log(second, "score_calculated")["chips"], 45)
+	assert_equal(_find_log(second, "score_calculated")["mult"], 4.0)
+
+
+func test_repeated_card_relic_feedback_requires_an_actual_repeat() -> void:
+	var state := RunState.new()
+	state.deck = [&"red_laser", &"green_growth"]
+	state.relic_ids = [&"red_lens", &"rainbow_prism"]
+	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, [])
+	var group := _line_group(GridManager.PieceType.RED, MatchThreeLogic.Tier.BASE)
+	assert_false(_has_log(manager.resolve_match_group(group, 1, false), "relic_triggered"), "an unusable red card does not light the lens")
+	state.deck = [&"rainbow_bridge", &"green_growth"]
+	group.tier = MatchThreeLogic.Tier.RARE
+	group.cells.append_array([Vector2i(3, 0), Vector2i(4, 0)])
+	var logs := manager.resolve_match_group(group, 1, false)
+	var ids: Array[StringName] = []
+	for entry in logs:
+		if entry.get("event") == "relic_triggered": ids.append(entry["relic_id"])
+	assert_equal(ids, [&"rainbow_prism"])

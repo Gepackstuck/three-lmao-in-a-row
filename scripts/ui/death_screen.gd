@@ -7,6 +7,11 @@ signal daily_requested
 signal continue_endless_requested
 signal menu_requested
 
+var _panel: PanelContainer
+var _crest: TextureRect
+var _hero_score: Label
+var _honor_label: Label
+var _stat_values: Array[Label] = []
 var _title_label: Label
 var _body_label: Label
 var _deck_header_label: Label
@@ -34,6 +39,7 @@ func _ready() -> void:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.add_child(center)
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.custom_minimum_size = Vector2(860.0, 0.0)
 	panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_YELLOW, 18, 18))
 	center.add_child(panel)
@@ -44,6 +50,44 @@ func _ready() -> void:
 	_title_label = UiStyle.make_label("ЗАБЕГ ОКОНЧЕН", 32, UiStyle.COLOR_YELLOW)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_title_label)
+	_hero_score = UiStyle.make_label("0", 52, UiStyle.COLOR_YELLOW)
+	_hero_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hero_row := HBoxContainer.new()
+	hero_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hero_row.add_theme_constant_override("separation", 20)
+	box.add_child(hero_row)
+	_crest = TextureRect.new()
+	_crest.texture = preload("res://assets/ui/victory_cup.svg")
+	_crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_crest.custom_minimum_size = Vector2(76, 76)
+	hero_row.add_child(_crest)
+	hero_row.add_child(_hero_score)
+	var score_caption := UiStyle.make_label("ОЧКИ ЗА ЗАБЕГ", 12, UiStyle.COLOR_MUTED)
+	score_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(score_caption)
+	_honor_label = UiStyle.make_label("", 16, UiStyle.COLOR_YELLOW)
+	_honor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_honor_label)
+	var stats := HBoxContainer.new()
+	stats.add_theme_constant_override("separation", 10)
+	box.add_child(stats)
+	var captions: Array[String] = ["ЭТАЖЕЙ ПРОЙДЕНО", "ЗОЛОТО В КОНЦЕ", "МОНЕТЫ МАСТЕРСКОЙ"]
+	var accents: Array[Color] = [UiStyle.COLOR_CYAN, UiStyle.COLOR_YELLOW, UiStyle.COLOR_GREEN]
+	for index in 3:
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.add_theme_stylebox_override("panel", UiStyle.make_card_style(accents[index], 10))
+		stats.add_child(tile)
+		var content := VBoxContainer.new()
+		tile.add_child(content)
+		var value := UiStyle.make_label("0", 28, accents[index])
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(value)
+		_stat_values.append(value)
+		var caption := UiStyle.make_label(captions[index], 10, accents[index])
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(caption)
 	_body_label = UiStyle.make_label("", 16, UiStyle.COLOR_WHITE)
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_body_label)
@@ -87,7 +131,7 @@ func _ready() -> void:
 	_relic_flow.add_theme_constant_override("v_separation", 6)
 	summary_box.add_child(_relic_flow)
 	_continue_endless_button = Button.new()
-	_continue_endless_button.text = "ПРОДОЛЖИТЬ В БЕСКОНЕЧНОМ"
+	_continue_endless_button.text = "ИГРАТЬ ДАЛЬШЕ — БЕЗ ЛИМИТА ЭТАЖЕЙ"
 	_continue_endless_button.custom_minimum_size = Vector2(0.0, 48.0)
 	_continue_endless_button.visible = false
 	UiStyle.style_button(_continue_endless_button, 20, UiStyle.COLOR_GREEN)
@@ -109,7 +153,7 @@ func _ready() -> void:
 	_workshop_button.pressed.connect(func() -> void: workshop_requested.emit())
 	secondary_row.add_child(_workshop_button)
 	var daily_button := Button.new()
-	daily_button.text = "ДЕЙЛИ-ЗАБЕГ"
+	daily_button.text = "ИСПЫТАНИЕ ДНЯ"
 	daily_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiStyle.style_secondary_button(daily_button, 18)
 	daily_button.pressed.connect(func() -> void: daily_requested.emit())
@@ -133,13 +177,21 @@ func show_result(result: RunResult) -> void:
 		"font_color",
 		UiStyle.COLOR_GREEN if result.victory else UiStyle.COLOR_PINK
 	)
+	_crest.visible = result.victory
+	_hero_score.text = UiStyle.format_number(result.final_score)
+	_stat_values[0].text = str(result.floors_cleared)
+	_stat_values[1].text = str(result.final_gold)
+	_stat_values[2].text = "+%d" % result.meta_currency_gained
+	_honor_label.text = "НОВЫЙ РЕКОРД!" if result.is_new_best_score else ("ВСЕ БОССЫ ПОЗАДИ" if result.victory and not result.is_puzzle else "")
+	if result.leaderboard_rank > 0:
+		_honor_label.text += "   •   №%d В РЕЙТИНГЕ" % result.leaderboard_rank
+	_honor_label.visible = not _honor_label.text.is_empty()
+	_panel.add_theme_stylebox_override("panel", UiStyle.make_panel_style(UiStyle.COLOR_GREEN if result.victory else UiStyle.COLOR_PINK, 18, 18))
 	var lines: Array[String] = []
-	lines.append("ЭТАЖЕЙ ПРОЙДЕНО: %d" % result.floors_cleared)
-	lines.append("ОЧКИ ЗА ЗАБЕГ: %s" % UiStyle.format_number(result.final_score))
 	if result.ascension_level > 0:
 		lines.append("СТАВКА: A%d" % result.ascension_level)
 	if result.is_daily:
-		lines.append("РЕЖИМ: ДЕЙЛИ-ЗАБЕГ %s" % result.daily_date)
+		lines.append("РЕЖИМ: ИСПЫТАНИЕ ДНЯ %s" % result.daily_date)
 		if not result.daily_modifier_id == &"":
 			var daily_mod := GameModes.daily_modifier_by_id(result.daily_modifier_id)
 			lines.append("МОДИФИКАТОР ДНЯ: %s" % str(daily_mod.get("title", result.daily_modifier_id)))
@@ -148,16 +200,9 @@ func show_result(result: RunResult) -> void:
 	if result.is_puzzle:
 		var puzzle := PuzzleCatalog.puzzle_by_id(result.puzzle_id)
 		lines.append("РЕЖИМ: ГОЛОВОЛОМКА %s" % str(puzzle.get("title", result.puzzle_id)))
-	if result.is_new_best_score:
-		lines.append("НОВЫЙ ЛИЧНЫЙ РЕКОРД!")
-	if result.leaderboard_rank > 0:
-		lines.append("МЕСТО В РЕЙТИНГЕ: %d" % result.leaderboard_rank)
-	lines.append("ЗОЛОТО ЗА ЗАБЕГ: %d" % result.final_gold)
-	lines.append("ВАЛЮТА МАСТЕРСКОЙ: +%d" % result.meta_currency_gained)
 	var starter := RunSetupCatalog.deck_by_id(result.deck_id)
 	if starter != null:
 		lines.append("СТАРТОВАЯ КОЛОДА: %s" % str(starter.get("title", "")))
-	lines.append("СИД: %d" % result.run_seed)
 	_body_label.text = "\n".join(lines)
 	_run_seed = result.run_seed
 	if _seed_label != null:
@@ -170,6 +215,12 @@ func show_result(result: RunResult) -> void:
 	_continue_endless_button.visible = result.victory and not result.is_puzzle
 	visible = true
 	_summary_scroll.scroll_vertical = 0
+	UiStyle.apply_viewport_fit(_panel)
+	UiStyle.play_panel_intro(_panel)
+	_hero_score.pivot_offset = _hero_score.size * .5
+	_hero_score.scale = Vector2(.8, .8)
+	var intro := create_tween()
+	intro.tween_property(_hero_score, "scale", Vector2.ONE, .45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _rebuild_collection_summary(result: RunResult) -> void:

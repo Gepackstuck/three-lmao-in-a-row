@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"yellow_storm"
 display_name = "Жёлтый шквал"
-description = "За совпадение 4+ жёлтых фишек\n+40 силы\nЕсли фишки совпали после падения в этом же ходу: ещё +40 силы"
+description = "Собери 4+ жёлтых фишек →\n+40 силы\nПосле падения: ещё +40 силы"
 color = 3
 tier = 1
 effect_type = &"none"

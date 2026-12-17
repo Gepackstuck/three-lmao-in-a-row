@@ -139,7 +139,7 @@ func _ready() -> void:
 	back_button.pressed.connect(func() -> void: back_requested.emit())
 	buttons_row.add_child(back_button)
 	var daily_button := Button.new()
-	daily_button.text = "ДЕЙЛИ"
+	daily_button.text = "ИСПЫТАНИЕ ДНЯ"
 	daily_button.custom_minimum_size = Vector2(86.0, 48.0)
 	UiStyle.style_secondary_button(daily_button, 14)
 	daily_button.pressed.connect(func() -> void: daily_requested.emit())
@@ -428,7 +428,7 @@ func _render_mode_info() -> void:
 	var daily := GameModes.daily_modifier_for_date(date_key)
 	var weekly_key := GameModes.current_weekly_key()
 	var weekly := GameModes.weekly_challenge(weekly_key)
-	_mode_info_label.text = "ДЕЙЛИ: %s - %s / НЕДЕЛЯ %s: %s - %s" % [
+	_mode_info_label.text = "ИСПЫТАНИЕ ДНЯ: %s - %s / НЕДЕЛЯ %s: %s - %s" % [
 		str(daily.get("title", "")),
 		str(daily.get("description", "")),
 		weekly_key,

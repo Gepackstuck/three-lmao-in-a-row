@@ -6,7 +6,7 @@ signal closed
 const TAB_FILTERS: Array[String] = ["all", "daily", "wins"]
 const TAB_LABELS := {
 	"all": "ВСЕ",
-	"daily": "ДЕЙЛИ",
+	"daily": "ИСПЫТАНИЕ ДНЯ",
 	"wins": "ПОБЕДЫ",
 }
 
@@ -142,7 +142,7 @@ func show_leaderboard(meta) -> void:
 	_filter = "all"
 	_today_key = str(meta.get_daily_date_key())
 	_summary_label.text = "ЛУЧШИЙ РЕЗУЛЬТАТ: %s" % UiStyle.format_number(int(meta.best_run_score))
-	_subtitle_label.text = "ЛОКАЛЬНЫЙ РЕЙТИНГ ЗАВЕРШЁННЫХ ЗАБЕГОВ / ПОБЕД: %d / ЛУЧШАЯ СЕРИЯ ПОБЕД: %d / ЛУЧШАЯ ДЕЙЛИ-СЕРИЯ: %d" % [
+	_subtitle_label.text = "ЛОКАЛЬНЫЙ РЕЙТИНГ ЗАВЕРШЁННЫХ ЗАБЕГОВ / ПОБЕД: %d / ЛУЧШАЯ СЕРИЯ ПОБЕД: %d / ЛУЧШАЯ СЕРИЯ ИСПЫТАНИЙ ДНЯ: %d" % [
 		int(meta.wins),
 		int(meta.best_win_streak),
 		int(meta.best_daily_streak),
@@ -186,7 +186,7 @@ func _show_details(entry: Dictionary) -> void:
 		int(entry.get("seed", 0)),
 	])
 	if bool(entry.get("daily", false)) and not str(entry.get("daily_date", "")).is_empty():
-		lines.append("ДЕЙЛИ: %s / МОДИФИКАТОР: %s" % [
+		lines.append("ИСПЫТАНИЕ ДНЯ: %s / МОДИФИКАТОР: %s" % [
 			str(entry.get("daily_date", "")),
 			str(entry.get("daily_modifier", "")),
 		])
@@ -249,7 +249,7 @@ func _mode_text(entry: Dictionary) -> String:
 	elif bool(entry.get("weekly", false)):
 		mode_text = "НЕДЕЛЯ"
 	elif bool(entry.get("daily", false)):
-		mode_text = "ДЕЙЛИ"
+		mode_text = "ИСПЫТАНИЕ ДНЯ"
 	elif bool(entry.get("victory", false)):
 		mode_text = "ПОБЕДА"
 	var ascension := int(entry.get("ascension", 0))
@@ -267,7 +267,7 @@ func _refresh() -> void:
 	if entries.is_empty():
 		var empty_text := "ПОКА НЕТ ЗАВЕРШЁННЫХ ЗАБЕГОВ - СЫГРАЙ ПЕРВЫЙ!"
 		if _filter == "daily":
-			empty_text = "ДЕЙЛИ-ЗАБЕГОВ ПОКА НЕТ - НАЧНИ СЕГОДНЯШНИЙ!"
+			empty_text = "ИСПЫТАНИЕ ДНЯОВ ПОКА НЕТ - НАЧНИ СЕГОДНЯШНИЙ!"
 		elif _filter == "wins":
 			empty_text = "ПОБЕД ПОКА НЕТ - СОБЕРИ СИЛЬНУЮ КОЛОДУ И ПРОЙДИ ВСЕ 12 ЭТАЖЕЙ!"
 		var empty_label := UiStyle.make_label(empty_text, 19, UiStyle.COLOR_MUTED)
@@ -343,7 +343,7 @@ func _build_row(rank: int, entry: Dictionary) -> PanelContainer:
 	elif bool(entry.get("daily", false)):
 		mode_color = UiStyle.COLOR_PINK
 		if str(entry.get("daily_date", "")) == _today_key:
-			mode_text = "ДЕЙЛИ СЕГОДНЯ"
+			mode_text = "ИСПЫТАНИЕ ДНЯ СЕГОДНЯ"
 	elif bool(entry.get("victory", false)):
 		mode_color = UiStyle.COLOR_GREEN
 	var mode_label := UiStyle.make_label(mode_text, 15, mode_color)

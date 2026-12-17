@@ -38,7 +38,7 @@ func _ready() -> void:
 	var title := UiStyle.make_label("ПРОГРЕСС", 34, UiStyle.COLOR_CYAN)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	_currency_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 18, UiStyle.COLOR_YELLOW)
+	_currency_label = UiStyle.make_label("МОНЕТЫ МАСТЕРСКОЙ: 0", 18, UiStyle.COLOR_YELLOW)
 	_currency_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_currency_label)
 	box.add_child(UiStyle.make_label("СТАТИСТИКА ЗА ВСЕ ЗАБЕГИ И ДОСТИЖЕНИЯ", 13, UiStyle.COLOR_MUTED))
@@ -98,7 +98,7 @@ func show_progress(meta) -> void:
 	if meta == null:
 		return
 	_meta = meta
-	_currency_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
+	_currency_label.text = "МОНЕТЫ МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	_rebuild_stats()
 	_rebuild_achievements()
 	visible = true
@@ -124,9 +124,9 @@ func _rebuild_stats() -> void:
 	_add_stat("ЛУЧШИЙ ЭТАЖ", "%d / 12" % int(meta.best_floor), UiStyle.COLOR_CYAN)
 	_add_stat("ЛУЧШИЙ СЧЁТ", UiStyle.format_number(int(meta.best_run_score)), UiStyle.COLOR_YELLOW)
 	_add_stat("СЕРИЯ ПОБЕД", "%d / %d" % [int(meta.win_streak), int(meta.best_win_streak)], UiStyle.COLOR_GREEN)
-	_add_stat("СЕРИЯ ДЕЙЛИ", "%d / %d" % [int(meta.daily_streak), int(meta.best_daily_streak)], UiStyle.COLOR_PINK)
-	_add_stat("ДЕЙЛИ-ЗАБЕГОВ", str(int(meta.daily_runs_played)), UiStyle.COLOR_PINK)
-	_add_stat("ЛУЧШИЙ ДЕЙЛИ-ЗАБЕГ", UiStyle.format_number(int(meta.best_daily_score)), UiStyle.COLOR_YELLOW)
+	_add_stat("СЕРИЯ ИСПЫТАНИЕ ДНЯ", "%d / %d" % [int(meta.daily_streak), int(meta.best_daily_streak)], UiStyle.COLOR_PINK)
+	_add_stat("ИСПЫТАНИЕ ДНЯОВ", str(int(meta.daily_runs_played)), UiStyle.COLOR_PINK)
+	_add_stat("ЛУЧШИЙ ИСПЫТАНИЕ ДНЯ", UiStyle.format_number(int(meta.best_daily_score)), UiStyle.COLOR_YELLOW)
 	_add_stat("ЛУЧШАЯ СТАВКА", best_ascension, UiStyle.COLOR_PINK)
 	var upgrade_levels := 0
 	for upgrade_id in ["start_gold", "extra_gravity_charge", "shop_discount"]:

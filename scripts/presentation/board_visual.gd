@@ -37,7 +37,7 @@ var _tiles_root: Node3D
 var _frame_root: Node3D
 var _status_root: Node3D
 var _status_markers: Dictionary = {}
-var _frozen_material: StandardMaterial3D
+var _frozen_material: ShaderMaterial
 var _blocked_material: StandardMaterial3D
 var _status_mesh: BoxMesh
 var _marker_anim_time := 0.0
@@ -1033,13 +1033,8 @@ func _ensure_status_resources() -> void:
 		return
 	_status_mesh = BoxMesh.new()
 	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
-	_frozen_material = StandardMaterial3D.new()
-	_frozen_material.albedo_color = Color(0.42, 0.76, 1.0, 0.22)
-	_frozen_material.emission_enabled = true
-	_frozen_material.emission = Color(0.24, 0.62, 1.0)
-	_frozen_material.emission_energy_multiplier = 0.18
-	_frozen_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_frozen_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_frozen_material = ShaderMaterial.new()
+	_frozen_material.shader = preload("res://assets/shaders/frost_cell.gdshader")
 	_blocked_material = StandardMaterial3D.new()
 	_blocked_material.albedo_color = Color(1.0, 0.15, 0.3, 0.5)
 	_blocked_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -129,6 +129,18 @@ func run() -> void:
 	await settle()
 	in_view(hud._right_panel, "six engines and all relics remain bounded ")
 	check(hud._right_panel.size.y <= hud._surface.size.y - 32 + 1, "engine and relic lists never grow rail beyond viewport")
+	# Repeated activations replace the existing badge; rebuilding the hand is safe.
+	hud.show_card_bonus(&"ice_bank", "+20 СИЛЫ")
+	hud.show_card_bonus(&"ice_bank", "+22 СИЛЫ")
+	var bank: CardView = hud._card_copies[&"ice_bank"][0]
+	check(bank.get_node("Activation/Value").text == "+22 СИЛЫ", "source feedback shows the latest real bonus")
+	check(bank.get_node_or_null("ActivationGlow") != null, "activation highlights its source")
+	hud.show_relic_bonus(&"gold_magnet", "+25% ЗОЛОТА")
+	check(hud._relic_rows[&"gold_magnet"].get_node("Activation/Value").text == "+25% ЗОЛОТА", "relic reward is visible on the relic")
+	state.deck = [&"red_orb"]
+	main._refresh_all_hud()
+	await settle()
+	check(hud._feedback_tweens.is_empty(), "rebuilding cards clears active feedback tweens")
 	main.queue_free()
 	await process_frame
 	view.queue_free()

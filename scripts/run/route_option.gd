@@ -67,7 +67,7 @@ static func generate_options(
 	normal.target_floor = next_floor
 	normal.skipped_floor = next_floor
 	normal.title = "ЭТАЖ %d" % next_floor
-	normal.description = "Обычный этаж: стандартная цель и награда"
+	normal.description = "Собери нужные очки за отведённые ходы."
 	normal.preview_target = normal_target
 	normal.target_growth_percent = 0
 	options.append(normal)
@@ -80,7 +80,7 @@ static func generate_options(
 		elite.title = "МИНИ-БОСС"
 		elite.preview_target = _target_for(next_floor, FloorGenerator.ELITE_TARGET_MULTIPLIER, target_multiplier)
 		elite.target_growth_percent = _growth_percent(elite.preview_target, normal_target)
-		elite.description = "Мини-босс: цель выше на %d%%, на этаж добавится случайное проклятие и второе правило; За прохождение ты получишь +%d золота и гарантированную реликвию" % [elite.target_growth_percent, elite.elite_gold_bonus]
+		elite.description = "Цель +%d%%. Два правила и случайный штраф.\nНаграда: +%d золота и реликвия." % [elite.target_growth_percent, elite.elite_gold_bonus]
 		options.append(elite)
 	if next_floor + 1 <= max_floors and not _is_boss_floor(next_floor + 1):
 		var skip := RouteOption.new()
@@ -89,14 +89,14 @@ static func generate_options(
 		skip.target_floor = next_floor + 1
 		skip.skipped_gold_loss = FloorGenerator.BASE_CLEAR_GOLD + next_floor * FloorGenerator.CLEAR_GOLD_PER_FLOOR
 		skip.title = "ПРОПУСТИТЬ ЭТАЖ %d" % next_floor
-		skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж; Спешка: следующий этаж -1 ход; Сразу переходишь на этаж %d" % [next_floor, skip.target_floor]
+		skip.description = "Без боя на этаже %d.\nСразу на этаж %d." % [next_floor, skip.target_floor]
 		skip.skip_penalty_text = "СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД"
 		var skip_multiplier := 1.0
 		skip.preview_target = _target_for(skip.target_floor, skip_multiplier, target_multiplier)
 		skip.target_growth_percent = _growth_percent(skip.preview_target, normal_target)
 		_assign_tag(skip, seed_value, next_floor)
 		if skip.tag_id == TAG_TURN:
-			skip.description = "Ты не играешь этаж %d и не получаешь золото, дилемму, очки и мету за этаж; Сразу переходишь на этаж %d" % [next_floor, skip.target_floor]
+			skip.description = "Без боя на этаже %d.\nСразу на этаж %d." % [next_floor, skip.target_floor]
 			skip.skip_penalty_text = ""
 		options.append(skip)
 	return options
@@ -173,15 +173,15 @@ static func _assign_tag(option: RouteOption, seed_value: int, floor_number: int)
 		1:
 			option.tag_id = TAG_TURN
 			option.tag_title = "+1 ХОД"
-			option.tag_description = "Спешка не действует: следующий этаж начнётся с +1 ходом"
+			option.tag_description = "Следующий этаж: +1 ход. Без штрафа за пропуск."
 			option.value = 1
 		2:
 			option.tag_id = TAG_UPGRADE
 			option.tag_title = "УЛУЧШЕНИЕ КАРТЫ"
-			option.tag_description = "На следующем этаже выбери карту из колоды для бесплатного улучшения"
+			option.tag_description = "Выбери 1 карту: бесплатное улучшение."
 			option.value = 1
 		_:
 			option.tag_id = TAG_CASCADE
 			option.tag_title = "БЕСПЛАТНЫЙ РЫЧАГ"
-			option.tag_description = "Следующий этаж: +1 бесплатный поворот рычага без затрат зарядов"
+			option.tag_description = "Следующий этаж: +1 бесплатный поворот."
 			option.value = 1

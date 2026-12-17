@@ -79,6 +79,8 @@ var _right_panel: PanelContainer
 var _engine_status: RichTextLabel
 var _hand_card_width := 132.0
 var _last_card_ids: Array[StringName] = []
+var _relic_rows: Dictionary = {}
+var _feedback_tweens: Dictionary = {}
 var _last_relic_ids: Array[StringName] = []
 var _last_card_progress: Array[Dictionary] = []
 var _right_box: VBoxContainer
@@ -204,7 +206,7 @@ func update_run(
 	_set_number(_gold_label, run_state.gold, 22)
 	var deck := RunSetupCatalog.deck_by_id(run_state.deck_id)
 	_profile_label.text = "%s / A%d" % [str(deck.get("title", "КОЛОДА")), run_state.ascension_level]
-	if run_state.is_daily: _profile_label.text = "ДЕЙЛИ / " + _profile_label.text
+	if run_state.is_daily: _profile_label.text = "ИСПЫТАНИЕ ДНЯ / " + _profile_label.text
 	elif run_state.is_weekly: _profile_label.text = "НЕДЕЛЯ / " + _profile_label.text
 	elif run_state.is_puzzle: _profile_label.text = "ГОЛОВОЛОМКА / " + _profile_label.text
 	_profile_label.tooltip_text = _profile_label.text + "\n" + RunSetupCatalog.deck_passive_text(run_state.deck_id)
@@ -537,6 +539,9 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName], card
 	for child in _deck_content.get_children():
 		_deck_content.remove_child(child)
 		child.queue_free()
+	for feedback in _feedback_tweens.values():
+		if feedback.is_valid(): feedback.kill()
+	_feedback_tweens.clear()
 	_card_rows.clear()
 	_card_pulse_tweens.clear()
 	_deck_header_label.text = "КОЛОДА (%d / %d)" % [card_ids.size(), RunState.MAX_DECK_SIZE]
@@ -595,6 +600,7 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName], card
 		hand.add_child(slot)
 	_relics_header_label.text = "РЕЛИКВИИ (%d / %d)" % [relic_ids.size(), RunState.MAX_RELIC_COUNT]
 	UiStyle.clear_children(_relics_flow)
+	_relic_rows.clear()
 	if relic_ids.is_empty():
 		_relics_flow.add_child(_make_label("ПОКА НЕТ РЕЛИКВИЙ", 10, COLOR_MUTED))
 	for relic_id in relic_ids:
@@ -615,6 +621,7 @@ func update_deck(card_ids: Array[StringName], relic_ids: Array[StringName], card
 		var description := ColorText.make_label(relic.description, 10, COLOR_MUTED)
 		content.add_child(description)
 		_relics_flow.add_child(badge)
+		_relic_rows[relic_id] = badge
 	_fit_relics_scroll.call_deferred()
 
 
@@ -667,6 +674,72 @@ func pulse_cards(card_ids: Array[StringName]) -> void:
 		deck_tween.tween_property(_deck_button, "modulate", Color.WHITE, 0.5) \
 			.set_trans(Tween.TRANS_QUAD) \
 			.set_ease(Tween.EASE_OUT)
+
+
+func show_card_bonus(card_id: StringName, text: String) -> void:
+	for card in _card_copies.get(card_id, []):
+		_show_source_bonus(card, text, COLOR_YELLOW)
+
+
+func show_relic_bonus(relic_id: StringName, text: String) -> void:
+	if _relic_rows.has(relic_id):
+		_show_source_bonus(_relic_rows[relic_id], text, COLOR_CYAN)
+
+
+func show_relic_effect(effect_type: RelicResource.EffectType, text: String) -> void:
+	for relic_id in _last_relic_ids:
+		var relic := RelicEffects.get_relic(relic_id)
+		if relic != null and relic.effect_type == effect_type:
+			show_relic_bonus(relic_id, text)
+
+
+func _show_source_bonus(source: Control, text: String, accent: Color) -> void:
+	if not is_instance_valid(source): return
+	var old_glow := source.get_node_or_null("ActivationGlow")
+	if old_glow != null:
+		source.remove_child(old_glow)
+		old_glow.queue_free()
+	var glow := Panel.new()
+	glow.name = "ActivationGlow"
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var glow_style := UiStyle.make_card_style(accent, 6)
+	glow_style.bg_color = Color(accent, .10)
+	glow_style.shadow_color = Color(accent, .65)
+	glow_style.shadow_size = 12
+	glow.add_theme_stylebox_override("panel", glow_style)
+	source.add_child(glow)
+	var glow_tween := glow.create_tween()
+	glow_tween.tween_property(glow, "modulate:a", 0.0, .6)
+	glow_tween.tween_callback(glow.queue_free)
+	var badge := source.get_node_or_null("Activation") as PanelContainer
+	if badge == null:
+		badge = PanelContainer.new()
+		badge.name = "Activation"
+		badge.top_level = true
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.z_index = 20
+		badge.add_theme_stylebox_override("panel", UiStyle.make_card_style(accent, 6))
+		var label := UiStyle.make_label("", 13, accent)
+		label.name = "Value"
+		badge.add_child(label)
+		source.add_child(badge)
+	if _feedback_tweens.has(source):
+		var previous: Tween = _feedback_tweens[source]
+		if previous.is_valid(): previous.kill()
+	(badge.get_node("Value") as Label).text = text
+	badge.reset_size()
+	badge.global_position = source.global_position + Vector2(maxf(0, (source.size.x - badge.size.x) * .5), source.size.y - badge.size.y)
+	badge.modulate = Color.WHITE
+	badge.scale = Vector2(.85, .85)
+	source.modulate = Color(1.35, 1.25, 1.1)
+	var tween := create_tween()
+	tween.tween_property(badge, "scale", Vector2.ONE, .12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(source, "modulate", Color.WHITE, .35)
+	tween.tween_interval(.65)
+	tween.tween_property(badge, "modulate:a", 0.0, .25)
+	tween.tween_callback(func() -> void: _feedback_tweens.erase(source))
+	_feedback_tweens[source] = tween
 
 
 func update_undo_enabled(enabled: bool, uses_left: int = -1) -> void:

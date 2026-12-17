@@ -150,7 +150,8 @@ func resolve_match_group(
 		})
 		return log
 	var deck_cards := _current_deck_cards()
-	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group)
+	var activation_feedback: Dictionary = {}
+	var activations: Array[CardResource] = _collect_activations(deck_cards, match_group, activation_feedback)
 	var group_size := match_group.cells.size()
 	var special_counts := _special_counts_for_group(match_group, specials)
 	var rainbow_count := int(special_counts.get("rainbow", 0))
@@ -164,6 +165,32 @@ func resolve_match_group(
 	base_mult += rainbow_count * (1 + RelicEffects.rainbow_cell_bonus(_run_state))
 	var total_chips := base_chips
 	var total_mult := base_mult
+	# Report the exact source without adding its bonus a second time.
+	if _run_state != null:
+		for relic_id in _run_state.relic_ids:
+			var relic := RelicEffects.get_relic(relic_id)
+			if relic == null or not RelicEffects.condition_met(relic, cascade_step, group_size): continue
+			var value := relic.effect_value
+			var bonus := ""
+			match relic.effect_type:
+				RelicResource.EffectType.FLAT_CHIPS_BONUS:
+					bonus = "+%d СИЛЫ" % value
+				RelicResource.EffectType.GLOBAL_MULT_BONUS:
+					bonus = "+%d МНОЖ." % value
+				RelicResource.EffectType.COLOR_CHIPS_BONUS:
+					if relic.color == match_group.piece_type: bonus = "+%d СИЛЫ" % value
+				RelicResource.EffectType.COLOR_MULT_BONUS:
+					if relic.color == match_group.piece_type: bonus = "+%d МНОЖ." % value
+				RelicResource.EffectType.GLASS_CELL_BONUS:
+					if glass_count > 0: bonus = "+%d СИЛЫ" % (value * glass_count)
+				RelicResource.EffectType.RAINBOW_CELL_BONUS:
+					if rainbow_count > 0: bonus = "+%d МНОЖ." % (value * rainbow_count)
+				RelicResource.EffectType.DOUBLE_CARD_COLOR:
+					if activation_feedback.has(RelicEffects.target_color(relic)): bonus = "ПЕРВАЯ КАРТА ×2"
+				RelicResource.EffectType.RAINBOW_BRIDGE_DOUBLE:
+					if activation_feedback.has("rainbow"): bonus = "РАДУЖНЫЙ МОСТ ×2"
+			if not bonus.is_empty():
+				log.append({"event": "relic_triggered", "relic_id": relic_id, "text": bonus})
 	var triggered_effects: Dictionary = {}
 	for card in activations:
 		var contribution := _card_contribution(card, match_group, cascade_step, deck_cards)
@@ -415,7 +442,8 @@ func _card_matches(card: CardResource, match_group: MatchThreeLogic.MatchGroup) 
 
 func _collect_activations(
 	deck_before: Array[CardResource],
-	match_group: MatchThreeLogic.MatchGroup
+	match_group: MatchThreeLogic.MatchGroup,
+	feedback: Dictionary = {}
 ) -> Array[CardResource]:
 	var activations: Array[CardResource] = []
 	var doubled_colors: Dictionary = {}
@@ -436,6 +464,7 @@ func _collect_activations(
 					if other_used >= MAX_ACTIVATIONS_PER_CARD_ID:
 						continue
 					activations.append(other)
+					if round_index == 1: feedback["rainbow"] = true
 					id_activations[other_key] = other_used + 1
 		else:
 			var key := String(card.id)
@@ -451,6 +480,7 @@ func _collect_activations(
 				if used >= MAX_ACTIVATIONS_PER_CARD_ID:
 					break
 				activations.append(card)
+				if repeat_index == 1: feedback[card.color] = true
 				used += 1
 			id_activations[key] = used
 	return activations

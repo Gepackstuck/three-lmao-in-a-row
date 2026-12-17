@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"second_wind"
 display_name = "Второе дыхание"
-description = "Один раз за забег: когда ходы заканчиваются до цели, даёт ещё 1 ход"
+description = "Не хватило ходов? +1 ход\nОдин раз за забег"
 rarity = 3
 effect_type = 5
 effect_value = 1

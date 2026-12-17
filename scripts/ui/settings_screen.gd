@@ -118,7 +118,7 @@ func show_settings(meta, muted: bool = false) -> void:
 		return
 	_meta = meta
 	_muted = muted
-	_currency_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
+	_currency_label.text = "МОНЕТЫ МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	if _sound_button != null:
 		_sound_button.text = "ЗВУК: ВЫКЛ" if muted else "ЗВУК: ВКЛ"
 	for setting_row in SETTING_ROWS:

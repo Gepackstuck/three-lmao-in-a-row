@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"orange_avalanche"
 display_name = "Оранжевая лавина"
-description = "За совпадение 4+ оранжевых фишек\n+25 силы\nУбирает до 5 случайных фишек с поля"
+description = "Собери 4+ оранжевых фишек →\n+25 силы\nУбирает до 5 случайных фишек с поля"
 color = 5
 tier = 1
 effect_type = &"remove_random"

@@ -965,8 +965,9 @@ static func _frozen_material_for(type_value: int) -> ShaderMaterial:
 		return _frozen_material_cache[type_value]
 	var material := ShaderMaterial.new()
 	material.shader = PIECE_SHADER
-	var icy_base := color_for(type_value).lerp(Color(0.72, 0.93, 1.0), 0.52).lightened(0.1)
+	var icy_base := color_for(type_value)
 	material.set_shader_parameter(&"base_color", icy_base)
+	material.set_shader_parameter(&"frost", 1.0)
 	material.set_shader_parameter(&"shade_color", Color(0.12, 0.28, 0.48))
 	material.set_shader_parameter(&"rim_color", Color(0.9, 0.98, 1.0))
 	material.set_shader_parameter(&"ink_color", Color(0.04, 0.08, 0.2))

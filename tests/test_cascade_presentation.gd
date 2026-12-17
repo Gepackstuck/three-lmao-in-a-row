@@ -79,6 +79,17 @@ func _run() -> void:
 	check(not main.get_node("ArcadeCabinet").visible, "cabinet hidden again on pause")
 	main._on_menu_continue()
 	check(main._board_visual.visible, "board restored after pause")
+	# Long chains stay bounded and reuse one banner instead of covering the field.
+	for index in 80:
+		main._fx.spawn_impact(Vector3.ZERO, Color.WHITE)
+		main._fx.show_banner("ЦЕПОЧКА %d" % index)
+	check(main._fx._impact_count <= 18, "impact budget caps a burst of simultaneous effects")
+	check(main._fx._banner.text == "ЦЕПОЧКА 79", "latest combo replaces earlier banners")
+	await create_timer(.5).timeout
+	check(main._fx._impact_count == 0, "short impacts release their budget")
+	main._fx.set_intensity(0)
+	main._fx.spawn_impact(Vector3.ZERO, Color.WHITE)
+	check(main._fx._impact_count == 0, "disabled effects produce no impacts")
 	main.queue_free()
 	await process_frame
 	if FileAccess.file_exists(meta.save_path): DirAccess.remove_absolute(ProjectSettings.globalize_path(meta.save_path))

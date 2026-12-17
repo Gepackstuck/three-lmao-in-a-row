@@ -57,7 +57,7 @@ func _ready() -> void:
 	profile_box.add_theme_constant_override("separation", 1)
 	profile_panel.add_child(profile_box)
 	profile_box.add_child(UiStyle.make_label("ПРОФИЛЬ", 12, UiStyle.COLOR_MUTED))
-	_profile_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 16, UiStyle.COLOR_CYAN)
+	_profile_label = UiStyle.make_label("МОНЕТЫ МАСТЕРСКОЙ: 0", 16, UiStyle.COLOR_CYAN)
 	profile_box.add_child(_profile_label)
 	_record_label = UiStyle.make_label("РЕКОРД: 0", 13, UiStyle.COLOR_YELLOW)
 	profile_box.add_child(_record_label)
@@ -221,7 +221,7 @@ func show_menu(meta, muted: bool = false, run_active: bool = false) -> void:
 	_muted = muted
 	_run_active = run_active
 	_subtitle_label.text = "П Е Р Е Г Р Е В  /  ПАУЗА" if run_active else "П Е Р Е Г Р Е В"
-	_profile_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
+	_profile_label.text = "МОНЕТЫ МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	_record_label.text = "РЕКОРД: %s / ЛУЧШИЙ ЭТАЖ: %d" % [
 		UiStyle.format_number(int(meta.best_run_score)),
 		int(meta.best_floor),

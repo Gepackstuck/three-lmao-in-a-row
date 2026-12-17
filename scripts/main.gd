@@ -1003,6 +1003,12 @@ func _on_floor_started(data: FloorData) -> void:
 	_refresh_all_hud()
 	_hud.reset_score_numbers()
 	_hud.update_timer(_timer_remaining, true)
+	_hud.show_relic_effect(RelicResource.EffectType.MAX_GRAVITY_CHARGES, "+1 К ЗАПАСУ ЗАРЯДОВ")
+	_hud.show_relic_effect(RelicResource.EffectType.SPECIAL_CELL_EXTRA, "+1 ОСОБАЯ КЛЕТКА")
+	if RelicEffects.extra_turns_per_floor(_run_state) > 0:
+		_hud.show_relic_effect(RelicResource.EffectType.EXTRA_TURN, "+1 ХОД")
+	if data.floor_number == 1:
+		_hud.show_relic_effect(RelicResource.EffectType.START_GOLD, "+20 ЗОЛОТА")
 	var pending_route_turns := _run_state.pending_route_turns
 	_run_state.pending_route_turns = 0
 	var extra_moves := RelicEffects.extra_turns_per_floor(_run_state) + pending_route_turns
@@ -1019,7 +1025,7 @@ func _on_floor_started(data: FloorData) -> void:
 		_fx.show_banner("ЭТАЖ %d" % data.floor_number, Color(1.0, 0.94, 0.16, 1.0))
 	if _run_state != null:
 		if not _run_state.daily_modifier_description.is_empty():
-			_hud.show_message("ДЕЙЛИ: %s - %s" % [
+			_hud.show_message("ИСПЫТАНИЕ ДНЯ: %s - %s" % [
 				_run_state.daily_modifier_title,
 				_run_state.daily_modifier_description,
 			], 4.0)
@@ -1050,6 +1056,7 @@ func _on_floor_cleared(floor_number: int) -> void:
 		)
 		_run_state.add_gold(gold_gain)
 	_refresh_all_hud()
+	_hud.show_relic_effect(RelicResource.EffectType.GOLD_BONUS_PERCENT, "+25% ЗОЛОТА")
 	_sfx.play_floor_clear()
 	_save_active_run()
 	call_deferred("_show_post_floor_flow")
@@ -1270,16 +1277,16 @@ func _apply_route_tag(option: RouteOption) -> void:
 		return
 	match option.tag_id:
 		RouteOption.TAG_GOLD:
-			_hud.show_message("ПРОПУСК: +%d ЗОЛОТА / СПЕШКА: СЛЕДУЮЩИЙ ЭТАЖ -1 ХОД" % option.value, 2.6)
+			_hud.show_message("ПРОПУСК: +%d ЗОЛОТА / СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД" % option.value, 2.6)
 		RouteOption.TAG_TURN:
-			_hud.show_message("ПРОПУСК: +%d ХОДА И -1 ХОД СПЕШКИ" % option.value, 2.6)
+			_hud.show_message("СЛЕДУЮЩИЙ ЭТАЖ: +%d ХОД (БЕЗ ШТРАФА)" % option.value, 2.6)
 		RouteOption.TAG_UPGRADE:
 			if _run_state.pending_route_upgrades > 0:
-				_hud.show_message("ПРОПУСК: ВЫБЕРИ КАРТУ ДЛЯ УЛУЧШЕНИЯ / СПЕШКА: -1 ХОД", 2.6)
+				_hud.show_message("ПРОПУСК: ВЫБЕРИ КАРТУ ДЛЯ УЛУЧШЕНИЯ / СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД", 2.6)
 			else:
-				_hud.show_message("ВСЕ КАРТЫ УЛУЧШЕНЫ - ЗОЛОТО В КАЗНЕ / СПЕШКА: -1 ХОД", 2.6)
+				_hud.show_message("ВСЕ КАРТЫ УЛУЧШЕНЫ - ЗОЛОТО В КАЗНЕ / СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД", 2.6)
 		RouteOption.TAG_CASCADE:
-			_hud.show_message("ПРОПУСК: +%d БЕСПЛАТНЫЙ РЫЧАГ / СПЕШКА: -1 ХОД" % option.value, 2.6)
+			_hud.show_message("ПРОПУСК: +%d БЕСПЛАТНЫЙ РЫЧАГ / СЛЕДУЮЩИЙ ЭТАЖ: -1 ХОД" % option.value, 2.6)
 	_fx.show_banner("ПРОПУСК: %s" % option.tag_title, Color(0.66, 0.96, 0.7, 1.0))
 	_refresh_all_hud()
 
@@ -2370,6 +2377,7 @@ func _on_rotate_gravity_requested() -> void:
 		return
 	if free_rotation:
 		state.free_rotations_remaining = maxi(state.free_rotations_remaining - 1, 0)
+		_hud.show_relic_effect(RelicResource.EffectType.FREE_ROTATION, "БЕЗ ЗАТРАТ ЗАРЯДА")
 	_lever_uses_left = maxi(_lever_uses_left - 1, 0)
 	_sync_state_from_gravity()
 	state.discharge_condenser()
@@ -2463,6 +2471,7 @@ func _handle_floor_failure() -> void:
 		return
 	if RelicEffects.try_cheat_death(_run_state):
 		_run_manager.grant_extra_turns(1)
+		_hud.show_relic_effect(RelicResource.EffectType.CHEAT_DEATH, "+1 ХОД")
 		_hud.show_message("ВТОРОЕ ДЫХАНИЕ: +1 ХОД")
 		_fx.show_banner("ВТОРОЕ ДЫХАНИЕ!", Color(0.66, 0.96, 0.7, 1.0))
 		_refresh_all_hud()
@@ -2547,12 +2556,14 @@ func _resolve_board_cascades(_trigger_side_effects: bool = true) -> void:
 		var bombs_triggered := int(bomb_result.get("bombs", 0))
 		if gold_cells_cleared > 0 and _run_state != null:
 			var gold_per_cell := 3 + RelicEffects.gold_cell_bonus(_run_state)
+			_hud.show_relic_effect(RelicResource.EffectType.GOLD_CELL_BONUS, "+%d ЗОЛОТА / КЛЕТКА" % RelicEffects.gold_cell_bonus(_run_state))
 			var gold_gain := gold_cells_cleared * gold_per_cell
 			_run_state.add_gold(gold_gain)
 			_hud.show_message("ЗОЛОТЫЕ КЛЕТКИ: +%d ЗОЛОТА" % gold_gain)
 			_refresh_run_hud()
 		if bombs_triggered > 0 and _run_state != null:
 			var bomb_score := bombs_triggered * (40 + RelicEffects.bomb_score_bonus(_run_state))
+			_hud.show_relic_effect(RelicResource.EffectType.BOMB_SCORE_BONUS, "+%d ОЧКОВ / БОМБА" % RelicEffects.bomb_score_bonus(_run_state))
 			_run_manager.add_score(bomb_score)
 			_fx.show_banner("ВЗРЫВ x%d!" % bombs_triggered, Color(1.0, 0.52, 0.18, 1.0))
 			_hud.show_message("БОМБЫ: +%d ОЧКОВ" % bomb_score)
@@ -2720,6 +2731,7 @@ func _apply_cascade_bonuses(cascade_depth: int) -> void:
 	var granted := _run_state.add_gravity_charges(total_bonus)
 	_sync_gravity_from_state()
 	if granted > 0:
+		_hud.show_relic_effect(RelicResource.EffectType.CASCADE_CHARGE_BONUS, "+%d ЗАРЯД" % relic_bonus)
 		_fx.float_text_at_world(
 			Vector3(0.0, 1.4, 0.0),
 			"ЗАРЯД +%d" % granted,
@@ -2910,10 +2922,6 @@ func _animate_group_score_logs(
 			var card_id := StringName(str(entry.get("card_id", "")))
 			var card_chips := int(entry.get("chips", 0))
 			var card_mult := int(entry.get("mult", 0))
-			var entry_color := int(entry.get("color", -1))
-			var card_color := Color(1.0, 0.81, 0.46, 1.0)
-			if entry_color >= 0:
-				card_color = PieceVisual.color_for(entry_color)
 			running_chips += card_chips
 			running_mult += card_mult
 			_hud.set_score_numbers(running_chips, running_mult)
@@ -2923,25 +2931,15 @@ func _animate_group_score_logs(
 			if card_chips > 0:
 				parts.append("+%d СИЛЫ" % card_chips)
 			if card_mult > 0:
-				parts.append("+%d К МНОЖИТЕЛЮ" % card_mult)
+				parts.append("+%d МНОЖ." % card_mult)
 			if parts.is_empty():
-				parts.append("ЭФФЕКТ")
-			var popup_offset := Vector3(
-				float((step_index % 2) * 2 - 1) * 0.45,
-				0.3 + 0.12 * float(step_index % 3),
-				0.2
-			)
-			_fx.float_text_at_world(
-				center + popup_offset,
-				"%s %s" % [str(entry.get("display_name", "")).to_upper(), " ".join(parts)],
-				card_color,
-				20,
-				0.75,
-				48.0
-			)
+				parts.append("СРАБОТАЛА")
+			_hud.show_card_bonus(card_id, "\n".join(parts))
 			_sfx.play_score_tick(card_mult > 0 and card_chips == 0, step_index)
 			step_index += 1
 			await _wait_scoring_delay(0.11, speed)
+		elif event_name == "relic_triggered":
+			_hud.show_relic_bonus(StringName(entry.get("relic_id", "")), str(entry.get("text", "")))
 		elif event_name == "color_set_bonus":
 			var bonus_chips := int(entry.get("chips", 0))
 			var bonus_mult := int(entry.get("mult", 0))
@@ -2995,6 +2993,8 @@ func _animate_group_score_logs(
 			if bool(entry.get("thermal", false)): engine_ids.append(&"thermal_reactor")
 			if float(entry.get("discharge", 1.0)) > 1.0: engine_ids.append(&"condenser")
 			_hud.pulse_cards(engine_ids)
+			for engine_id in engine_ids:
+				_hud.show_card_bonus(engine_id, "×%.2f МНОЖ." % float(entry.get("factor", 1.0)))
 			_fx.float_text_at_world(center + Vector3.UP, "ДВИГАТЕЛЬ ×%.2f" % float(entry.get("factor", 1.0)), Color(1.0, 0.7, 0.32), 26, 0.85, 60.0)
 			_sfx.play_score_tick(true, step_index)
 			await _wait_scoring_delay(0.14, speed)
@@ -3047,7 +3047,7 @@ func _animate_group_score_logs(
 	_sfx.play_score_total(cascade_depth, score)
 	if score >= 300:
 		_screen_fx.pulse_flash(center_color, 0.1, 0.2)
-	if score >= 500:
+	if score >= 500 and cascade_depth <= 1:
 		_fx.show_banner("МЕГА-ХОД!", Color(0.66, 0.96, 0.7, 1.0))
 		_fx.spawn_ring(center, Color(1.0, 0.95, 0.5, 1.0), 1.9, 0.36)
 		_fx.spawn_burst(center, Color(1.0, 0.9, 0.35, 1.0), 1.35)
@@ -3231,14 +3231,6 @@ func _play_freeze_applied_fx(cells: Array) -> void:
 		var world := _board_visual.cell_to_world_global(cell)
 		_fx.spawn_burst(world + Vector3.UP * 0.55, Color(0.55, 0.92, 1.0, 1.0), 0.85)
 		_fx.spawn_ring(world + Vector3.UP * 0.08, Color(0.55, 0.92, 1.0, 1.0), 1.15, 0.34)
-		_fx.float_text_at_world(
-			world + Vector3.UP * 1.15,
-			"ПОКРЫТО ИНЕЕМ!",
-			Color(0.72, 0.96, 1.0, 1.0),
-			22,
-			0.82,
-			50.0
-		)
 		frozen_count += 1
 	if frozen_count <= 0:
 		return
@@ -3291,15 +3283,6 @@ func _play_combo_fx(
 		42.0 + 4.0 * float(mini(depth_extra, 6))
 	)
 	var center := Vector3(0.0, 0.55, 0.0)
-	if cascade_depth >= 2:
-		_fx.float_text_at_world(
-			center + Vector3(0.0, 1.65, 0.0),
-			"ГЛУБИНА КАСКАДА x%d" % cascade_depth,
-			cascade_color,
-			24 + mini(depth_extra, 6) * 4,
-			0.9,
-			58.0 + 6.0 * float(mini(depth_extra, 5))
-		)
 	if combo_bonus > 0:
 		_fx.float_text_at_world(
 			Vector3(0.0, 1.8, 0.0),
@@ -3309,60 +3292,34 @@ func _play_combo_fx(
 			0.95,
 			66.0
 		)
-	var strength := float(mini(combo_level, 10)) + float(mini(depth_extra, 6)) * 0.5
-	if distinct_colors >= 2 or cascade_depth >= 2:
-		for match_group in matches:
-			var group_color := PieceVisual.color_for(match_group.piece_type)
-			var group_center := Vector3.ZERO
-			for cell in match_group.cells:
-				group_center += _board_visual.cell_to_world_global(cell)
-			group_center /= float(match_group.cells.size())
-			group_center.y += 0.55
-			_fx.spawn_ring(group_center, group_color, 1.5 + 0.22 * strength, 0.44)
-			_fx.spawn_burst(group_center, group_color, 1.0 + 0.16 * strength)
-			if cascade_depth >= 2:
-				_fx.spawn_ring(
-					group_center,
-					cascade_color,
-					2.1 + 0.28 * strength,
-					0.5
-				)
-				_fx.spawn_sparkle(group_center, Color(1.0, 1.0, 1.0, 1.0), 5 + mini(depth_extra, 5), 1.3)
+	var strength := float(mini(combo_level, 8)) / 8.0
+	# Each group has one colored impact; the wave adds one centered accent.
+	for match_group in matches:
+		var group_center := Vector3.ZERO
+		for cell in match_group.cells:
+			group_center += _board_visual.cell_to_world_global(cell)
+		group_center /= float(match_group.cells.size())
+		_fx.spawn_impact(group_center + Vector3.UP * .5, PieceVisual.color_for(match_group.piece_type), .8 + strength)
 	if cascade_depth >= 2:
-		_fx.spawn_cascade_wave(Vector3(center.x, 0.1, center.z), cascade_depth, cascade_color)
-		_fx.spawn_ring_burst(center, cascade_color, mini(2 + depth_extra, 6), 2.0 + 0.3 * float(depth_extra))
-	_fx.spawn_ring(center, banner_color, 2.2 + 0.35 * strength, 0.46 + 0.03 * strength)
-	_fx.spawn_burst(center, banner_color, 0.9 + 0.22 * strength)
-	_fx.spawn_burst(center, Color(1.0, 0.96, 0.72, 1.0), 0.7 + 0.16 * strength)
-	_camera_rig.shake(0.16 + 0.04 * strength, 0.24 + 0.025 * strength)
-	_camera_rig.play_zoom_punch(0.22 + 0.065 * strength, 0.3 + 0.028 * strength)
-	_screen_fx.pulse_aberration(0.005 + 0.0024 * strength, 0.28 + 0.04 * strength)
-	_screen_fx.pulse_flash(banner_color, 0.11 + 0.035 * strength, 0.24 + 0.02 * strength)
-	_screen_fx.pulse_warp(0.34 + 0.14 * strength, 0.36 + 0.04 * strength)
-	if cascade_depth >= 3:
-		var deep_color := _cascade_effect_color(cascade_depth)
-		_fx.spawn_ring(center, deep_color, 3.6 + 0.35 * float(depth_extra), 0.6)
-		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.88), 4.6 + 0.42 * float(depth_extra), 0.48)
-		_fx.spawn_burst(center + Vector3.UP * 0.15, deep_color, 1.45 + 0.2 * float(depth_extra))
-		_screen_fx.pulse_flash(Color(1.0, 0.95, 0.86, 1.0), 0.2 + 0.035 * float(depth_extra), 0.3)
-		_screen_fx.pulse_warp(0.9 + 0.12 * float(depth_extra), 0.48 + 0.04 * float(depth_extra))
-	if distinct_colors >= 3:
-		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.95), 3.2, 0.58)
-		_fx.spawn_burst(center, Color(1.0, 0.45, 0.95, 1.0), 1.4)
-		_screen_fx.pulse_flash(Color(1.0, 0.95, 1.0, 1.0), 0.22, 0.32)
-		_screen_fx.pulse_warp(0.95, 0.52)
+		_fx.spawn_cascade_wave(center, cascade_depth, cascade_color)
+	_camera_rig.shake(.08 + .14 * strength, .2)
+	_camera_rig.play_zoom_punch(.14 + .22 * strength, .3)
+	_screen_fx.pulse_aberration(.002 + .004 * strength, .22)
+	_screen_fx.pulse_flash(banner_color, .06 + .08 * strength, .2)
+	if cascade_depth >= 4:
+		_screen_fx.pulse_warp(.25 + .25 * strength, .3)
 
 
 func _combo_banner_text(combo_level: int, distinct_colors: int, cascade_depth: int) -> String:
 	if distinct_colors >= 3:
-		return "РАДУЖНОЕ КОМБО x%d!" % combo_level
+		return "РАДУЖНОЕ КОМБО %d!" % combo_level
 	if distinct_colors >= 2:
-		return "ЦВЕТНОЕ КОМБО x%d!" % combo_level
+		return "ЦВЕТНОЕ КОМБО %d!" % combo_level
 	if cascade_depth >= 2:
-		return "КАСКАД x%d!" % cascade_depth
+		return "ЦЕПОЧКА: %d ВОЛН!" % cascade_depth
 	if combo_level >= 4:
-		return "БЕЗУМНОЕ КОМБО x%d!" % combo_level
-	return "КОМБО x%d!" % combo_level
+		return "МОЩНОЕ КОМБО %d!" % combo_level
+	return "КОМБО %d!" % combo_level
 
 
 func _combo_score_bonus(step_groups: int, distinct_colors: int) -> int:
@@ -3485,32 +3442,32 @@ func _tutorial_pages() -> Array[Dictionary]:
 	var pages: Array[Dictionary] = [
 		{
 			"title": "ЦЕЛЬ ЗАБЕГА",
-			"body": "ПЕРЕД СТАРТОМ ВЫБИРАЕШЬ КОЛОДУ И СТАВКУ; В ЗАБЕГЕ 12 ЭТАЖЕЙ, БОССЫ НА 4-М, 8-М И 12-М; НА КАЖДОМ ЭТАЖЕ НУЖНО НАБРАТЬ ЦЕЛЬ ПО ОЧКАМ ЗА ОТВЕДЁННЫЕ ХОДЫ; НЕ ДОБРАЛ ЦЕЛЬ - ЗАБЕГ ЗАВЕРШЁН; НА ЭТАЖАХ 2, 6 И 10 ТЕБЯ ЖДЁТ ДИЛЕММА, А ПОСЛЕ БОССА ИЛИ МИНИ-БОССА - НАГРАДА, ПОСЛЕ БОССА ЕЩЁ И МАГАЗИН; ЗАТЕМ ВЫБИРАЕШЬ ДВЕРЬ: ОБЫЧНЫЙ ЭТАЖ, МИНИ-БОССА ИЛИ ПРОПУСК С ТЕГОМ",
+			"body": "Набери цель по очкам, пока не закончились ходы.\nПройди 12 этажей. Боссы ждут на 4-м, 8-м и 12-м.\nМежду боями выбирай путь и усиливай колоду.\nПосле победы можно играть дальше без лимита этажей.",
 			"hint": "ВВЕРХУ: АКТ, ЭТАЖ, ЗОЛОТО, ТОЧКИ ХОДОВ, ОЧКИ И ПРАВИЛА ЭТАЖА",
 		},
 		{
 			"title": "КАК СОБИРАТЬ ОЧКИ",
-			"body": "МЕНЯЙ МЕСТАМИ ДВЕ СОСЕДНИЕ ФИШКИ: КЛИКНИ ПО ОДНОЙ, ПОТОМ ПО ДРУГОЙ ИЛИ ПОТЯНИ ФИШКУ МЫШКОЙ; ХОД НЕ СОВЕРШАЕТСЯ СРАЗУ: ПОЯВЛЯЕТСЯ ПРЕДПРОСМОТР С КАРТАМИ И ИТОГОМ, ЕГО НУЖНО ПОДТВЕРДИТЬ КНОПКОЙ ИЛИ SPACE, А ESC ИЛИ ПРАВАЯ КНОПКА МЫШИ ОТМЕНЯЮТ; ГРУППА 3+ ФИШЕК ДАЁТ СИЛУ: 3 = 30, 4 = 60, 5+ = 100; ОЧКИ = СИЛА x МНОЖИТЕЛЬ; КАРТЫ ДОБАВЛЯЮТ СИЛУ ИЛИ МНОЖИТЕЛЬ ПО ОЧЕРЕДИ",
+			"body": "Поменяй местами соседние фишки: перетащи или нажми по очереди.\nПосмотри прогноз. Space — сделать ход, Esc — отменить выбор.\nСобери 3 / 4 / 5+ фишек: получишь 30 / 60 / 100 силы.\nОчки = сила × множитель. Карты увеличивают оба числа.",
 			"hint": "ВЫБЕРИ ОБМЕН, ИЗУЧИ ПРОГНОЗ И ТОЛЬКО ПОТОМ ПОДТВЕРДИ ХОД",
 		},
 		{
 			"title": "КОЛОДА - ТВОЯ СБОРКА",
-			"body": "СПИСОК КАРТ И РЕЛИКВИЙ ВСЕГДА ВИДЕН СЛЕВА; КОЛОДА ВМЕЩАЕТ ШЕСТЬ КАРТ, ПОЭТОМУ КАЖДЫЙ ВЫБОР ВАЖЕН; КРАСНЫЕ КАРТЫ ДОБАВЛЯЮТ МНОЖИТЕЛЬ, ЖЁЛТЫЕ - СИЛУ, СИНИЕ ДАЮТ СИЛУ И МНОЖИТЕЛЬ ЗА ИНЕЙ, ЗЕЛЁНЫЕ ДАЮТ СИЛУ И БОНУСЫ ЗА КАСКАДЫ, ФИОЛЕТОВЫЕ ДАЮТ ЗАРЯД РЫЧАГА, ОРАНЖЕВЫЕ УБИРАЮТ СЛУЧАЙНЫЕ ФИШКИ; ТРИ КАРТЫ ОДНОГО ЦВЕТА ДАЮТ СИНЕРГИЮ, А ЧЕРЕДОВАНИЕ КАРТ СИЛЫ И МНОЖИТЕЛЯ В ПОРЯДКЕ КОЛОДЫ ДАЁТ БОНУС РИТМА; КОПИИ ОДНОЙ КАРТЫ СРАБАТЫВАЮТ НЕ БОЛЬШЕ ДВУХ РАЗ, ЛИШНИЕ ДУБЛИКАТЫ СЛИВАЙ В МАГАЗИНЕ; В НАГРАДЕ И МАГАЗИНЕ ПИШЕТСЯ, СКОЛЬКО ОЧКОВ ДАСТ СОВПАДЕНИЕ НУЖНОГО РАЗМЕРА",
+			"body": "До 6 карт в колоде. Их эффекты видны при наведении.\nСобирай фишки нужного цвета — карты сработают сами.\nБонус появляется прямо на сработавшей карте или реликвии.\n3 карты одного цвета дают дополнительный бонус.\nВ магазине можно покупать, улучшать и сливать одинаковые карты.",
 			"hint": "СОБИРАЙ ОДИН-ДВА ЦВЕТА КАРТ, ЧТОБЫ СИЛА И МНОЖИТЕЛЬ РОСЛИ ВМЕСТЕ",
 		},
 		{
 			"title": "КОЛОДЫ, СТАВКИ И НАГРАДЫ",
-			"body": "У КАЖДОЙ СТАРТОВОЙ КОЛОДЫ СВОЯ ОСОБЕННОСТЬ И СВОИ ШТРАФЫ СТАВОК; СЛЕДУЮЩАЯ КОЛОДА ОТКРЫВАЕТСЯ ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ, А СЛЕДУЮЩАЯ СТАВКА - ПОСЛЕ ПОБЕДЫ НА ПРЕДЫДУЩЕЙ СТАВКЕ ЭТОЙ ЖЕ КОЛОДЫ; НА ВЫСОКИХ СТАВКАХ РАСТЁТ ЦЕЛЬ И ДОБАВЛЯЮТСЯ ШТРАФЫ ПО ХОДАМ, ЗАРЯДАМ ИЛИ ЗОЛОТУ - У КАЖДОЙ КОЛОДЫ ПО-РАЗНОМУ; МИНИ-БОССЫ НЕСУТ ПРОКЛЯТИЕ, А НА ЭТАЖАХ ВСТРЕЧАЮТСЯ БЛАГОСЛОВЕНИЯ И ПРОКЛЯТИЯ",
-			"hint": "ЗА НОВЫЕ ПРОЙДЕННЫЕ СТАВКИ ДАЮТ ВАЛЮТУ МАСТЕРСКОЙ И ТИТУЛЫ В ПРОФИЛЬ",
+			"body": "Стартовая колода задаёт первые карты и особый бонус.\nСтавка A0–A7 — сложность: выше ставка, труднее победить.\nПобеди, чтобы открыть следующую колоду и ставку.\nМонеты мастерской сохраняются между забегами: трать их на улучшения.",
+			"hint": "ЗА НОВЫЕ ПРОЙДЕННЫЕ СТАВКИ ДАЮТ МОНЕТЫ МАСТЕРСКОЙ И ТИТУЛЫ В ПРОФИЛЬ",
 		},
 		{
 			"title": "РЫЧАГ, ПРАВИЛА, БОССЫ",
-			"body": "РЫЧАГ СБОКУ СПРАВА ОТ АППАРАТА ПОВОРАЧИВАЕТ СТОЛ НА 90 ГРАДУСОВ, СДУВАЕТ КРАЙНЮЮ ЛИНИЮ, ПЕРЕСЫПАЕТ ФИШКИ К НОВОМУ КРАЮ И ЗАПОЛНЯЕТ ОСВОБОДИВШИЕСЯ КЛЕТКИ; ЭТО ХОД И 1 ЗАРЯД, ОБЫЧНО 1 РАЗ ЗА ЭТАЖ; ПРАВИЛА ЭТАЖА ПОКАЗАНЫ КОРОТКИМИ ПЛАШКАМИ ВВЕРХУ - НАВЕДИ НА ПЛАШКУ, ЧТОБЫ ПРОЧИТАТЬ ПРАВИЛО; БОССЫ МОГУТ ЗАПРЕТИТЬ ЦВЕТ (КРАСНЫЕ КОЛЬЦА НА ФИШКАХ), ПОКРЫТЬ ФИШКИ ИНЕЕМ, ВКЛЮЧИТЬ ГНИЛЬ ИЛИ ДОБАВИТЬ ПРОКЛЯТИЕ; Z - ОТМЕНА, ДВЕ ЗА ЗАБЕГ; ESC - МЕНЮ И ВОЗВРАТ ИЗ НЕГО",
+			"body": "Q или рычаг справа: повернуть поле и запустить падение фишек.\nПоворот тратит ход и заряд. Обычно доступен 1 раз за этаж.\nПравила и ограничения босса показаны справа.\nZ — вернуть ход (2 раза за забег). Esc — открыть меню.",
 			"hint": "ПРОБУЙ РАЗНЫЕ ЦВЕТА КАРТ - КАЖДЫЙ ЗАБЕГ СОБИРАЕТСЯ ПО-НОВОМУ",
 		},
 		{
 			"title": "ИНЕЙ И КОМБО",
-			"body": "ИНЕЙ НЕ МЕШАЕТ ДВИЖЕНИЮ И ПАДЕНИЮ ФИШЕК; ЕСЛИ ГРУППА ОЧИЩАЕТ КЛЕТКУ С ИНЕЕМ, ТЫ ПОЛУЧАЕШЬ +20 ОЧКОВ; СИНИЕ КАРТЫ ПОКРЫВАЮТ ИНЕЕМ СЛУЧАЙНЫЕ КЛЕТКИ НА 2 ХОДА; ЕСЛИ ЗА ОДИН ХОД СОБИРАЮТСЯ ГРУППЫ РАЗНЫХ ЦВЕТОВ ИЛИ ИДЁТ КАСКАД - РАСТЁТ КОМБО И ДАЁТ БОНУСНЫЕ ОЧКИ, А ЗВУК И ЭФФЕКТЫ СТАНОВЯТСЯ ЯРЧЕ",
+			"body": "Собери фишку с инеем: +20 очков. Иней не мешает её двигать.\nКарты оставляют иней на 2 хода.\nПосле сбора фишки падают. Новая группа — следующая волна цепочки.\nРазные цвета за один ход дают бонус комбо.\nБонус каждой карты и реликвии виден рядом с ней.",
 			"hint": "НАВЕДИ НА КЛЕТКУ С ИНЕЕМ - УВИДИШЬ, СКОЛЬКО ХОДОВ ОН ДЕЙСТВУЕТ",
 		},
 	]
@@ -4544,76 +4501,35 @@ func _play_match_clear_fx(
 	matches: Array[MatchThreeLogic.MatchGroup],
 	cascade_depth: int
 ) -> void:
-	var total_cells := 0
-	var rare_cleared := false
-	var depth_extra := clampi(cascade_depth - 1, 0, 8)
-	var depth_factor := float(mini(cascade_depth, 9))
-	var cascade_color := _cascade_effect_color(cascade_depth)
+	var level := float(clampi(cascade_depth, 1, 8)) / 8.0
+	var rare := false
 	for match_group in matches:
-		total_cells += match_group.cells.size()
 		var color := PieceVisual.color_for(match_group.piece_type)
 		var center := Vector3.ZERO
-		for cell in match_group.cells:
-			center += _board_visual.cell_to_world_global(cell)
+		var links: Array[Vector3] = []
+		for index in match_group.cells.size():
+			var cell := match_group.cells[index]
+			var world := _board_visual.cell_to_world_global(cell) + Vector3.UP * .45
+			center += world
+			_fx.spawn_sparkle(world, color, 2, .8)
+			for other in match_group.cells.slice(index + 1):
+				if absi(other.x - cell.x) + absi(other.y - cell.y) == 1:
+					links.append(world)
+					links.append(_board_visual.cell_to_world_global(other) + Vector3.UP * .45)
 		center /= float(match_group.cells.size())
-		center.y += 0.85
-		_fx.fly_chips(center, color, 5 + mini(depth_extra, 5) * 2)
-		var font_size := 34 + mini(depth_extra, 5) * 2
+		_fx.spawn_links(links, color, 1.0 + level * .5)
+		_fx.spawn_impact(center, color, 1.0 + level)
+		_fx.spawn_burst(center, color, .8 + level)
+		_fx.fly_chips(center, color, 3 + mini(cascade_depth, 4))
 		if match_group.tier != MatchThreeLogic.Tier.BASE:
-			font_size = 42 + mini(depth_extra, 5) * 3
-		_fx.float_text_at_world(center, _match_popup_text(match_group), color, font_size, 0.86, 92.0)
-		var ring_scale := 1.0 + 0.14 * float(depth_extra)
-		if match_group.tier == MatchThreeLogic.Tier.ENHANCED:
-			ring_scale = 1.35 + 0.16 * float(depth_extra)
-		elif match_group.tier == MatchThreeLogic.Tier.RARE:
-			ring_scale = 1.75 + 0.18 * float(depth_extra)
-			rare_cleared = true
-		_fx.spawn_ring(center, color, ring_scale, 0.34)
-		_fx.spawn_ring(center, Color(1.0, 1.0, 1.0, 0.95), ring_scale * 1.5, 0.24)
-		_fx.spawn_sparkle(center, color, 4 + mini(depth_extra, 4), 1.2 + 0.08 * float(depth_extra))
-		_fx.spawn_burst(center, Color(1.0, 0.92, 0.35, 1.0), 0.85 + 0.1 * float(depth_extra))
-		if cascade_depth >= 2:
-			_fx.spawn_ring(center, cascade_color, 0.75 + 0.22 * float(depth_extra), 0.42)
-			_fx.spawn_burst(center, cascade_color, 0.65 + 0.16 * float(depth_extra))
-		for cell in match_group.cells:
-			var burst_center := _board_visual.cell_to_world_global(cell)
-			burst_center.y += 0.2
-			_fx.spawn_burst(burst_center, color, 0.85 + 0.05 * float(depth_extra))
-			_fx.spawn_sparkle(burst_center, Color(1.0, 1.0, 1.0, 1.0), 2 + mini(depth_extra, 3))
-			if cascade_depth >= 2:
-				_fx.spawn_burst(burst_center, cascade_color, 0.5 + 0.08 * float(depth_extra))
-	_camera_rig.shake(
-		0.16 + 0.08 * depth_factor + 0.015 * float(total_cells),
-		0.22 + 0.035 * depth_factor
-	)
-	_camera_rig.play_zoom_punch(0.2 + 0.065 * depth_factor, 0.24 + 0.025 * depth_factor)
-	_screen_fx.pulse_aberration(0.0045 + 0.0028 * depth_factor, 0.26 + 0.03 * depth_factor)
-	_screen_fx.pulse_flash(
-		cascade_color if cascade_depth >= 2 else Color(1.0, 0.92, 0.3, 1.0),
-		0.09 + 0.035 * depth_factor,
-		0.2 + 0.025 * depth_factor
-	)
-	if rare_cleared:
-		_screen_fx.pulse_flash(Color(1.0, 0.25, 0.9, 1.0), 0.26, 0.3)
-		_screen_fx.pulse_warp(0.65, 0.46)
-	if cascade_depth >= 2:
-		var board_center := Vector3(0.0, 0.55, 0.0)
-		_fx.spawn_ring(board_center, cascade_color, 2.8 + 0.35 * float(depth_extra), 0.42)
-		_fx.spawn_ring(board_center, Color(1.0, 1.0, 1.0, 0.9), 3.7 + 0.42 * float(depth_extra), 0.34)
-		_fx.spawn_burst(board_center + Vector3.UP * 0.1, cascade_color, 1.05 + 0.18 * float(depth_extra))
-		_screen_fx.pulse_flash(cascade_color, 0.16 + 0.04 * depth_factor, 0.24 + 0.02 * depth_factor)
-		_screen_fx.pulse_warp(0.58 + 0.12 * depth_factor, 0.38 + 0.03 * depth_factor)
-	if cascade_depth >= 4:
-		var corner_color := _cascade_effect_color(cascade_depth)
-		var corners: Array[Vector3] = [
-			Vector3(-2.8, 0.5, -2.8),
-			Vector3(2.8, 0.5, -2.8),
-			Vector3(-2.8, 0.5, 2.8),
-			Vector3(2.8, 0.5, 2.8),
-		]
-		for corner in corners:
-			_fx.spawn_ring(corner, corner_color, 1.1 + 0.12 * float(depth_extra), 0.32)
-			_fx.spawn_burst(corner, corner_color, 0.7 + 0.08 * float(depth_extra))
+			_fx.float_text_at_world(center, _match_popup_text(match_group), color, 34, .6, 65)
+		rare = rare or match_group.tier == MatchThreeLogic.Tier.RARE
+	_camera_rig.shake(.12 + .22 * level, .2)
+	_camera_rig.play_zoom_punch(.18 + .24 * level, .26)
+	_screen_fx.pulse_aberration(.003 + .004 * level, .22)
+	_screen_fx.pulse_flash(_cascade_effect_color(cascade_depth), .07 + .08 * level, .18)
+	if rare:
+		_screen_fx.pulse_warp(.35, .3)
 
 
 func _play_extra_clear_fx(diff: Dictionary) -> void:
@@ -4631,10 +4547,10 @@ func _play_extra_clear_fx(diff: Dictionary) -> void:
 func _match_popup_text(match_group: MatchThreeLogic.MatchGroup) -> String:
 	match match_group.tier:
 		MatchThreeLogic.Tier.ENHANCED:
-			return "ЖИРНО!"
+			return "4 ФИШКИ!"
 		MatchThreeLogic.Tier.RARE:
-			return "ЛЕГЕНДА!"
-	return "ЧПОК!"
+			return "%d ФИШЕК!" % match_group.cells.size()
+	return "3 ФИШКИ"
 
 
 func _record_turn_score() -> void:

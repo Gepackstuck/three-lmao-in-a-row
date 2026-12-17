@@ -733,7 +733,7 @@ func test_route_options_scale_tags_and_report_tradeoffs() -> void:
 					assert_false(skip_option.description.contains("-1"))
 				RouteOption.TAG_UPGRADE:
 					assert_equal(skip_option.value, 1)
-					assert_true(skip_option.tag_description.contains("выбери"))
+					assert_true(skip_option.tag_description.to_lower().contains("выбери"))
 				RouteOption.TAG_CASCADE:
 					assert_equal(skip_option.value, 1)
 					assert_true(skip_option.tag_description.contains("бесплатн"))

@@ -6,7 +6,7 @@
 script = ExtResource("1_relic")
 id = &"free_lever"
 display_name = "Свободный рычаг"
-description = "На каждом этаже разрешён ещё 1 поворот рычага без расхода заряда"
+description = "+1 поворот на каждом этаже\n2 поворота без затрат заряда"
 rarity = 2
 effect_type = 3
 effect_value = 1

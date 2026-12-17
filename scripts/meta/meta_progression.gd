@@ -740,7 +740,7 @@ func get_achievements() -> Array[Dictionary]:
 		},
 		{
 			"id": &"daily_7",
-			"name": "НЕДЕЛЯ ДЕЙЛИ",
+			"name": "НЕДЕЛЯ ИСПЫТАНИЕ ДНЯ",
 			"description": "Сыграть дейли-забег 7 дней подряд",
 			"unlocked": best_daily_streak >= 7,
 			"progress": "%d / 7" % mini(best_daily_streak, 7),

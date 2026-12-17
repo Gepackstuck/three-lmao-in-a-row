@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"green_forest"
 display_name = "Зелёный лес"
-description = "За совпадение 4+ зелёных фишек\n+35 силы, +1 к множителю"
+description = "Собери 4+ зелёных фишек →\n+35 силы, +1 к множителю"
 color = 2
 tier = 1
 effect_type = &"none"

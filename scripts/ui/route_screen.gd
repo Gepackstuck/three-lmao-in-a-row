@@ -45,7 +45,7 @@ func _ready() -> void:
 	var sign_box := VBoxContainer.new()
 	sign_box.add_theme_constant_override("separation", 2)
 	sign_panel.add_child(sign_box)
-	_title_label = UiStyle.make_label("ВЫБЕРИ ЭТАЖ", 23, UiStyle.COLOR_YELLOW)
+	_title_label = UiStyle.make_label("КУДА ДАЛЬШЕ?", 23, UiStyle.COLOR_YELLOW)
 	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sign_box.add_child(_title_label)
 	_subtitle_label = UiStyle.make_label("", 11, UiStyle.COLOR_MUTED)
@@ -58,7 +58,7 @@ func _ready() -> void:
 	var track_box := VBoxContainer.new()
 	track_box.add_theme_constant_override("separation", 4)
 	track_panel.add_child(track_box)
-	track_box.add_child(UiStyle.make_label("ТРЕК АКТА", 11, UiStyle.COLOR_CYAN))
+	track_box.add_child(UiStyle.make_label("ПУТЬ К БОССУ", 11, UiStyle.COLOR_CYAN))
 	_track_row = HBoxContainer.new()
 	_track_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_track_row.add_theme_constant_override("separation", 4)
@@ -70,7 +70,7 @@ func _ready() -> void:
 	hint_panel.add_theme_stylebox_override("panel", UiStyle.make_card_style(UiStyle.COLOR_PINK, 8))
 	sidebar.add_child(hint_panel)
 	var hint := ColorText.make_label(
-		"БОССА ПРОПУСТИТЬ НЕЛЬЗЯ\nВЫБОР ДЕЙСТВУЕТ ДО КОНЦА ЗАБЕГА",
+		"БОССА ПРОПУСТИТЬ НЕЛЬЗЯ",
 		11,
 		UiStyle.COLOR_MUTED
 	)
@@ -85,7 +85,7 @@ func _ready() -> void:
 func show_options(options: Array[RouteOption], act: int, floor_number: int, max_floors: int) -> void:
 	var max_acts := (max_floors + 3) / 4
 	var next_floor := mini(floor_number + 1, max_floors)
-	_title_label.text = "ВЫБЕРИ ЭТАЖ"
+	_title_label.text = "КУДА ДАЛЬШЕ?"
 	_subtitle_label.text = "АКТ %d/%d / ПРОЙДЕН %d ИЗ %d / ДАЛЬШЕ %d" % [
 		act,
 		max_acts,
@@ -203,18 +203,15 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		var target_text := "ЦЕЛЬ: %d" % option.preview_target
 		if option.kind == RouteOption.Kind.SKIP:
 			target_text = "ЦЕЛЬ ЭТАЖА %d: %d" % [option.target_floor, option.preview_target]
-			if option.target_growth_percent != 0:
-				target_text += " (%+d%% К ОБЫЧНОМУ %d)" % [
-					option.target_growth_percent,
-					option.skipped_floor,
-				]
 		elif option.target_growth_percent > 0:
 			target_text += " (+%d%% К ОБЫЧНОМУ)" % option.target_growth_percent
 		var target_label := UiStyle.make_label(target_text, 14, accent.lightened(0.2))
 		target_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		target_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(target_label)
-	var description := ColorText.make_label(option.description, 12, UiStyle.COLOR_MUTED)
+	var description_text := option.description
+	if option.kind == RouteOption.Kind.ELITE: description_text = "Сложнее бой — ценнее награда."
+	var description := ColorText.make_label(description_text, 12, UiStyle.COLOR_MUTED)
 	description.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(description)
 	if option.kind == RouteOption.Kind.BOSS and not option.boss_description.is_empty():
@@ -224,7 +221,7 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		var threat_box := VBoxContainer.new()
 		threat_box.add_theme_constant_override("separation", 1)
 		threat_panel.add_child(threat_box)
-		threat_box.add_child(UiStyle.make_label("МЕХАНИКА БОССА", 11, UiStyle.COLOR_PINK))
+		threat_box.add_child(UiStyle.make_label("ОСОБОЕ ПРАВИЛО", 11, UiStyle.COLOR_PINK))
 		var threat_text := ColorText.make_label(option.boss_description, 11, UiStyle.COLOR_WHITE)
 		threat_box.add_child(threat_text)
 	if option.kind == RouteOption.Kind.SKIP:
@@ -238,7 +235,7 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		loss_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		loss_box.add_child(loss_header)
 		var loss_text := ColorText.make_label(
-			"ЗОЛОТО ЭТАЖА: %d, ДИЛЕММУ, ОЧКИ И МЕТУ ЗА ЭТАЖ" % option.skipped_gold_loss,
+			"%d золота за бой\nОчки и монеты мастерской\nСобытие после этажа" % option.skipped_gold_loss,
 			10,
 			UiStyle.COLOR_WHITE
 		)
@@ -249,7 +246,7 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		var tag_box := VBoxContainer.new()
 		tag_box.add_theme_constant_override("separation", 1)
 		tag_panel.add_child(tag_box)
-		var tag_header := UiStyle.make_label("ВЗАМЕН: %s" % option.tag_title, 12, UiStyle.COLOR_GREEN)
+		var tag_header := UiStyle.make_label("БОНУС: %s" % option.tag_title, 12, UiStyle.COLOR_GREEN)
 		tag_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tag_box.add_child(tag_header)
 		var tag_description := ColorText.make_label(option.tag_description, 10, UiStyle.COLOR_WHITE)
@@ -264,13 +261,9 @@ func _build_option_card(option: RouteOption, index: int) -> PanelContainer:
 		var deal_box := VBoxContainer.new()
 		deal_box.add_theme_constant_override("separation", 1)
 		deal_panel.add_child(deal_box)
-		deal_box.add_child(UiStyle.make_label("СДЕЛКА:", 11, UiStyle.COLOR_YELLOW))
 		var deal_text := ColorText.make_label(
-			"РИСК: +%d%% ЦЕЛИ, СЛУЧАЙНОЕ ПРОКЛЯТИЕ И 2 ПРАВИЛА / ВЫГОДА: +%d ЗОЛОТА И РЕЛИКВИЯ" % [
-				option.target_growth_percent,
-				option.elite_gold_bonus,
-			],
-			10,
+			"РИСК\nЦель +%d%% · 2 правила · случайный штраф\n\nНАГРАДА\n+%d золота и реликвия" % [option.target_growth_percent, option.elite_gold_bonus],
+			12,
 			UiStyle.COLOR_WHITE
 		)
 		deal_box.add_child(deal_text)
@@ -315,11 +308,11 @@ static func _icon_type(kind: RouteOption.Kind) -> int:
 static func _kind_label(kind: RouteOption.Kind) -> String:
 	match kind:
 		RouteOption.Kind.ELITE:
-			return "МИНИ-БОСС: ВЫСОКАЯ ЦЕЛЬ, ПРОКЛЯТИЕ И РЕЛИКВИЯ"
+			return "БОЙ ЗА РЕЛИКВИЮ"
 		RouteOption.Kind.BOSS:
 			return "БОСС АКТА"
 		RouteOption.Kind.SKIP:
-			return "ПРОПУСК / БЕЗ НАГРАДЫ И МАГАЗИНА"
+			return "КОРОТКИЙ ПУТЬ"
 	return "ОБЫЧНЫЙ ЭТАЖ"
 
 
@@ -331,4 +324,4 @@ static func _button_text(kind: RouteOption.Kind) -> String:
 			return "В БОЙ С БОССОМ"
 		RouteOption.Kind.SKIP:
 			return "ПРОПУСТИТЬ ЭТАЖ"
-	return "ВЫБРАТЬ ЭТАЖ"
+	return "НАЧАТЬ БОЙ"

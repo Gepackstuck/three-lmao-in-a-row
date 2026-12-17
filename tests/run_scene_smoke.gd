@@ -53,7 +53,7 @@ func _run() -> void:
 	_check(new_run_screen._decks.size() >= 3, "new run setup offers starter decks")
 	_check(new_run_screen._stakes.size() >= 3, "new run setup offers stakes")
 	_check(
-		new_run_screen._mode_info_label.text.contains("ДЕЙЛИ")
+		new_run_screen._mode_info_label.text.contains("ИСПЫТАНИЕ ДНЯ")
 			and new_run_screen._mode_info_label.text.contains("НЕДЕЛЯ"),
 		"new run setup shows daily and weekly modifiers"
 	)
@@ -294,7 +294,7 @@ func _run() -> void:
 		"skip door explains losses transparently"
 	)
 	_check(
-		_contains_label_text(route_screen._options_row, "ВЗАМЕН"),
+		_contains_label_text(route_screen._options_row, "БОНУС"),
 		"skip door shows exact tag reward"
 	)
 	var route_options: Array[RouteOption] = run_manager.get_route_options()
@@ -435,8 +435,8 @@ func _run() -> void:
 	_check(meta.meta_currency > 0, "meta currency was converted")
 	_check(FileAccess.file_exists(TEST_META_PATH), "meta save file was written")
 	_check(run_manager.get_run_state() == null, "run state is cleared after death")
-	_check(death_screen._body_label.text.contains("МЕСТО В РЕЙТИНГЕ"), "death screen shows leaderboard rank")
-	_check(death_screen._body_label.text.contains("СИД:"), "death screen shows run seed")
+	_check(death_screen._honor_label.text.contains("В РЕЙТИНГЕ"), "death screen shows leaderboard rank")
+	_check(death_screen._seed_label.text == "СИД ЗАБЕГА: %d" % death_screen._run_seed, "death screen shows run seed")
 	_check(death_screen._copy_seed_button != null and death_screen._seed_label.text.contains(str(death_screen._run_seed)), "death screen shows copyable seed")
 	death_screen.copy_seed()
 	if DisplayServer.get_name() != "headless":

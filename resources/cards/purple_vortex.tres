@@ -6,7 +6,7 @@
 script = ExtResource("1_card")
 id = &"purple_vortex"
 display_name = "Фиолетовый вихрь"
-description = "За совпадение 3+ фиолетовых фишек\n+1 к множителю\nДобавляет 1 заряд рычага"
+description = "Собери 3+ фиолетовых фишек →\n+1 к множителю\n+1 заряд рычага"
 color = 4
 tier = 0
 effect_type = &"restore_charge"

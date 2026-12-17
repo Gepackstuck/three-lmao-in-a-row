@@ -68,7 +68,7 @@ func _ready() -> void:
 	var title := UiStyle.make_label("МАСТЕРСКАЯ", 32, UiStyle.COLOR_YELLOW)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(title)
-	_currency_label = UiStyle.make_label("ВАЛЮТА МАСТЕРСКОЙ: 0", 22, UiStyle.COLOR_CYAN)
+	_currency_label = UiStyle.make_label("МОНЕТЫ МАСТЕРСКОЙ: 0", 22, UiStyle.COLOR_CYAN)
 	_currency_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(_currency_label)
 	var subtitle := UiStyle.make_label("ПОСТОЯННЫЕ УЛУЧШЕНИЯ НА ВСЕ БУДУЩИЕ ЗАБЕГИ", 14, UiStyle.COLOR_MUTED)
@@ -134,7 +134,7 @@ func show_workshop(meta, muted: bool = false) -> void:
 	_sound_muted = muted
 	if _sound_button != null:
 		_sound_button.text = "ЗВУК: ВЫКЛ" if muted else "ЗВУК: ВКЛ"
-	_currency_label.text = "ВАЛЮТА МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
+	_currency_label.text = "МОНЕТЫ МАСТЕРСКОЙ: %d" % int(meta.meta_currency)
 	for child in _upgrades_box.get_children():
 		_upgrades_box.remove_child(child)
 		child.queue_free()
