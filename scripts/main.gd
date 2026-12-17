@@ -2226,6 +2226,9 @@ func _on_swap_requested(from: Vector2i, to: Vector2i) -> void:
 func _try_begin_swap_preview(from: Vector2i, to: Vector2i) -> void:
 	if not _can_player_act() or not _is_valid_swap(from, to):
 		return
+	if _meta != null and _meta.get_setting("move_confirm") <= 0:
+		_attempt_swap(from, to)
+		return
 	var preview := _preview_swap_score(from, to)
 	if preview.is_empty():
 		_attempt_swap(from, to)
@@ -3660,7 +3663,8 @@ func _refresh_shop_screen() -> void:
 		_build_deck_entries(),
 		RunState.MAX_DECK_SIZE,
 		header_title,
-		continue_text
+		continue_text,
+		_run_state.run_score
 	)
 
 

@@ -21,6 +21,7 @@ const DEFAULT_SETTINGS := {
 	"screen_shake": 100,
 	"fx_intensity": 100,
 	"terminal_console": 100,
+	"move_confirm": 100,
 }
 
 const CARD_UNLOCK_FLOORS := {

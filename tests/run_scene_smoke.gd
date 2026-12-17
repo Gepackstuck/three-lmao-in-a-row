@@ -300,6 +300,16 @@ func _run() -> void:
 		_check(run_manager.get_floor_score() == 0, "undo restores score")
 		_check(board_visual.get_piece_count() == GridManager.DEFAULT_SIZE.x * GridManager.DEFAULT_SIZE.y, "undo restores visuals")
 		_check(not main.is_resolving_animation(), "undo leaves board interactive")
+		meta.set_setting("move_confirm", 0)
+		board_input.swap_requested.emit(swap[0], swap[1])
+		await process_frame
+		_check(not main._pending_swap_active, "disabled move confirmation skips aim mode")
+		_check(not hud._aim_panel.visible, "disabled move confirmation hides aim panel")
+		await _wait_until_idle(main)
+		await process_frame
+		_check(grid.to_rows() != initial_rows, "swap resolves without confirmation when disabled")
+		_check(run_manager.get_turns_used() == 1, "unconfirmed swap consumes one turn")
+		meta.set_setting("move_confirm", 100)
 
 	var before_rotation := grid.to_rows()
 	rotate_button.pressed.emit()

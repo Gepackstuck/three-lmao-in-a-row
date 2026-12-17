@@ -32,6 +32,17 @@ func _panel_fits(panel: Control, context: String) -> void:
 	var rect := panel.get_global_rect()
 	_check(rect.position.x >= -1 and rect.position.y >= -1 and rect.end.x <= _view.size.x + 1 and rect.end.y <= _view.size.y + 1, context + " bounds " + str(rect))
 
+
+func _contains_label_text(node: Node, needle: String) -> bool:
+	if node is Label:
+		var label: Label = node
+		if label.text.contains(needle):
+			return true
+	for child in node.get_children():
+		if _contains_label_text(child, needle):
+			return true
+	return false
+
 func _run() -> void:
 	var pages: Array[Dictionary] = [{"title": "ПРОВЕРКА ОБУЧЕНИЯ", "body": "Правила игры. ".repeat(30), "hint": "НАЖМИ ДАЛЕЕ"}]
 	var empty_entries: Array[Dictionary] = []
@@ -45,6 +56,18 @@ func _run() -> void:
 	_main = load("res://scenes/main.tscn").instantiate()
 	_view.add_child(_main)
 	await _settle()
+	var settings: SettingsScreen = _main.get_node("SettingsScreen")
+	settings.show_settings(meta)
+	await _settle()
+	var move_confirm_button := _find_button(settings, "ПОДТВЕРЖДЕНИЕ ХОДА: ВКЛ")
+	_check(move_confirm_button != null, "settings show move confirmation toggle")
+	if move_confirm_button != null:
+		move_confirm_button.pressed.emit()
+		_check(meta.get_setting("move_confirm") == 0, "move confirmation toggle saves disabled state")
+		_check(move_confirm_button.text == "ПОДТВЕРЖДЕНИЕ ХОДА: ВЫКЛ", "move confirmation toggle updates its label")
+		move_confirm_button.pressed.emit()
+		_check(meta.get_setting("move_confirm") == 100, "move confirmation toggle saves enabled state")
+	settings.hide_screen()
 	var setup: NewRunScreen = _main.get_node("NewRunScreen")
 	_main.get_node("MainMenuScreen").hide_screen()
 	setup.show_setup(meta)
@@ -94,6 +117,9 @@ func _run() -> void:
 	await _settle()
 	_check(_find_button(shop._deck_row.get_child(0), "СЛИТЬ 14") != null, "duplicate cards expose a merge action with its price")
 	_check(_find_button(shop._deck_row.get_child(0), "СЛИТЬ 14").disabled, "merge action is disabled when gold is insufficient")
+	_check(shop._deck_header_label.text == "КОЛОДА (6 / 6)", "shop deck header matches deck slots")
+	_check(shop._free_slots_label.text.contains("СВОБОДНО СЛОТОВ: 0"), "full deck shows zero free slots")
+	_check(shop._deck_row.get_child_count() == RunState.MAX_DECK_SIZE, "full deck renders every slot")
 	_check(shop._hint_label.text.contains("СЛОТЫ КАРТ ЗАНЯТЫ"), "full shop explains cards cannot be bought")
 	_check(shop._hint_label.text.contains("РЕЛИКВИИ"), "full shop explains relics remain available")
 	var card_offer_view: CardView = shop._offers_row.get_child(0)
@@ -115,6 +141,19 @@ func _run() -> void:
 	card.flip()
 	await create_timer(.4).timeout
 	_check(not card._flipped, "card flips back")
+	var partial_entries: Array[Dictionary] = []
+	for index in 5:
+		partial_entries.append(deck_entries[index])
+	shop.show_shop(offers, 100, true, "КОЛОДА", 5, [], partial_entries, RunState.MAX_DECK_SIZE, "МАГАЗИН", "СЛЕДУЮЩИЙ ЭТАЖ", 7650)
+	await _settle()
+	_check(shop._deck_header_label.text == "КОЛОДА (5 / 6)", "shop deck header counts occupied slots")
+	_check(shop._free_slots_label.text.contains("СВОБОДНО СЛОТОВ: 1"), "shop shows the number of free slots")
+	_check(shop._run_score_label.text.contains("7 650"), "shop shows the run score")
+	_check(shop._deck_row.get_child_count() == RunState.MAX_DECK_SIZE, "shop renders cards and free slots together")
+	var free_slot := shop._deck_row.get_child(5)
+	_check(_contains_label_text(free_slot, "СЛОТ 6") and _contains_label_text(free_slot, "СВОБОДЕН"), "free shop slot is labeled with its number")
+	shop.show_shop(offers, 100, true, "КОЛОДА ПОЛНА: ПРОДАЙ КАРТУ", 5, [{"card_id": &"red_orb", "mergeable": true, "can_merge": false, "merge_price": 14}], deck_entries)
+	await _settle()
 	for dimensions in [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080), Vector2i(3440, 1440), Vector2i(768, 1024)]:
 		_view.size = dimensions
 		var menu: MainMenuScreen = _main.get_node("MainMenuScreen")

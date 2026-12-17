@@ -21,6 +21,9 @@ var _offers_row: HBoxContainer
 var _deck_row: HBoxContainer
 var _deck_scroll: ScrollContainer
 var _deck_header_label: Label
+var _deck_pips: HBoxContainer
+var _run_score_label: Label
+var _free_slots_label: Label
 var _cleanup_scroll: ScrollContainer
 var _cleanup_box: VBoxContainer
 var _cleanup_entries: Array[Dictionary] = []
@@ -138,12 +141,24 @@ func _ready() -> void:
 	var deck_header_row := HBoxContainer.new()
 	deck_header_row.add_theme_constant_override("separation", 8)
 	main.add_child(deck_header_row)
-	_deck_header_label = UiStyle.make_label("ТВОЯ КОЛОДА", 15, UiStyle.COLOR_YELLOW)
+	_deck_header_label = UiStyle.make_label("КОЛОДА (0 / %d)" % _deck_limit, 15, UiStyle.COLOR_YELLOW)
+	_deck_header_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	deck_header_row.add_child(_deck_header_label)
-	var deck_hint := UiStyle.make_label("Наведи: эффект / Перетащи: порядок", 11, UiStyle.COLOR_MUTED)
+	_deck_pips = HBoxContainer.new()
+	_deck_pips.add_theme_constant_override("separation", 4)
+	_deck_pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	deck_header_row.add_child(_deck_pips)
+	_run_score_label = UiStyle.make_label("ОЧКИ ЗАБЕГА: 0", 12, UiStyle.COLOR_YELLOW)
+	_run_score_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	deck_header_row.add_child(_run_score_label)
+	_free_slots_label = UiStyle.make_label("СВОБОДНО СЛОТОВ: %d" % _deck_limit, 12, UiStyle.COLOR_GREEN)
+	_free_slots_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	deck_header_row.add_child(_free_slots_label)
+	var deck_hint := UiStyle.make_label("НАВЕДИ: ЭФФЕКТ / НАЖМИ: ЗАКРЕПИТЬ", 10, UiStyle.COLOR_MUTED)
 	deck_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	deck_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	deck_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	deck_hint.clip_text = true
 	deck_header_row.add_child(deck_hint)
 	_deck_scroll = ScrollContainer.new()
 	_deck_scroll.custom_minimum_size = Vector2(0.0, 224.0)
@@ -185,28 +200,37 @@ func show_shop(
 	deck_entries: Array[Dictionary] = [],
 	deck_limit: int = RunState.MAX_DECK_SIZE,
 	header_title: String = "МАГАЗИН",
-	continue_text: String = "СЛЕДУЮЩИЙ ЭТАЖ"
+	continue_text: String = "СЛЕДУЮЩИЙ ЭТАЖ",
+	run_score: int = 0
 ) -> void:
 	var first_open := not visible
 	_deck_limit = deck_limit
+	var free_slots := maxi(_deck_limit - deck_entries.size(), 0)
 	_title_label.text = header_title
 	_continue_button.text = continue_text
 	_gold_label.text = "ЗОЛОТО: %d" % gold
 	_slots_label.text = "КАРТЫ: %d / %d" % [deck_entries.size(), _deck_limit]
 	_slots_label.add_theme_color_override(
 		"font_color",
-		UiStyle.COLOR_PINK if deck_entries.size() >= _deck_limit else UiStyle.COLOR_CYAN
+		UiStyle.COLOR_PINK if free_slots <= 0 else UiStyle.COLOR_CYAN
 	)
-	_deck_header_label.text = "ТВОЯ КОЛОДА КАРТ (%d / %d)" % [deck_entries.size(), _deck_limit]
+	_deck_header_label.text = "КОЛОДА (%d / %d)" % [deck_entries.size(), _deck_limit]
+	_run_score_label.text = "ОЧКИ ЗАБЕГА: " + UiStyle.format_number(run_score)
+	_free_slots_label.text = "СВОБОДНО СЛОТОВ: %d" % free_slots
+	_free_slots_label.add_theme_color_override(
+		"font_color",
+		UiStyle.COLOR_GREEN if free_slots > 0 else UiStyle.COLOR_PINK
+	)
+	_render_deck_pips(deck_entries)
 	if deck_entries.size() >= _deck_limit:
 		ColorText.set_plain_text(
 			_hint_label,
-			"СЛОТЫ КАРТ ЗАНЯТЫ (%d/%d)\nНОВЫЕ КАРТЫ КУПИТЬ НЕЛЬЗЯ\nРЕЛИКВИИ И УЛУЧШЕНИЯ ДОСТУПНЫ" % [deck_entries.size(), _deck_limit]
+			"СЛОТЫ КАРТ ЗАНЯТЫ (%d/%d)\nСВОБОДНО СЛОТОВ: 0\nНОВЫЕ КАРТЫ КУПИТЬ НЕЛЬЗЯ\nРЕЛИКВИИ И УЛУЧШЕНИЯ ДОСТУПНЫ" % [deck_entries.size(), _deck_limit]
 		)
 	else:
 		ColorText.set_plain_text(
 			_hint_label,
-			"СЛОТЫ КАРТ: %d/%d\nКАРТЫ ЗАНИМАЮТ СЛОТ, РЕЛИКВИИ - НЕТ" % [deck_entries.size(), _deck_limit]
+			"СЛОТЫ КАРТ: %d/%d\nСВОБОДНО СЛОТОВ: %d\nКАРТЫ ЗАНИМАЮТ СЛОТ, РЕЛИКВИИ - НЕТ" % [deck_entries.size(), _deck_limit, free_slots]
 		)
 	ColorText.set_plain_text(_deck_summary_label, deck_summary_text)
 	_cleanup_entries = cleanup_entries
@@ -228,16 +252,52 @@ func show_shop(
 		UiStyle.play_panel_intro(_panel)
 
 
+func _render_deck_pips(deck_entries: Array[Dictionary]) -> void:
+	UiStyle.clear_children(_deck_pips)
+	var color_counts: Dictionary = {}
+	for entry in deck_entries:
+		var color := int(entry.get("color", -1))
+		if color < 0:
+			continue
+		color_counts[color] = int(color_counts.get(color, 0)) + 1
+	for piece_type in GridManager.PIECE_TYPES:
+		if not color_counts.has(piece_type):
+			continue
+		var pip := Panel.new()
+		pip.custom_minimum_size = Vector2(11.0, 11.0)
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pip.tooltip_text = "КАРТ ЭТОГО ЦВЕТА: %d" % int(color_counts[piece_type])
+		var pip_style := StyleBoxFlat.new()
+		pip_style.bg_color = PieceVisual.color_for(piece_type)
+		pip_style.corner_radius_top_left = 6
+		pip_style.corner_radius_top_right = 6
+		pip_style.corner_radius_bottom_right = 6
+		pip_style.corner_radius_bottom_left = 6
+		pip.add_theme_stylebox_override("panel", pip_style)
+		_deck_pips.add_child(pip)
+
+
 func _render_deck_cards() -> void:
 	UiStyle.clear_children(_deck_row)
-	if _deck_entries.is_empty():
-		var empty := UiStyle.make_label("КАРТ В КОЛОДЕ ПОКА НЕТ", 14, UiStyle.COLOR_MUTED)
-		empty.custom_minimum_size = Vector2(0.0, 120.0)
-		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_deck_row.add_child(empty)
-		return
 	for entry in _deck_entries:
 		_deck_row.add_child(_build_deck_card(entry))
+	for index in range(_deck_entries.size(), _deck_limit):
+		_deck_row.add_child(_build_empty_deck_slot(index))
+
+
+func _build_empty_deck_slot(index: int) -> PanelContainer:
+	var slot := PanelContainer.new()
+	slot.custom_minimum_size = Vector2(132.0, 178.0)
+	var style := UiStyle.make_panel_style(Color(0.45, 0.42, 0.64, 0.5), 8, 6)
+	style.bg_color = Color(0.06, 0.055, 0.12, 0.4)
+	style.shadow_size = 0
+	style.shadow_offset = Vector2.ZERO
+	slot.add_theme_stylebox_override("panel", style)
+	var label := UiStyle.make_label("СЛОТ %d\n\nСВОБОДЕН" % (index + 1), 11, Color(0.5, 0.48, 0.66, 1.0))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	slot.add_child(label)
+	return slot
 
 
 func _build_deck_card(entry: Dictionary) -> CardView:

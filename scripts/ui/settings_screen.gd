@@ -18,6 +18,7 @@ var _currency_label: Label
 var _rows_box: VBoxContainer
 var _sound_button: Button
 var _terminal_button: Button
+var _move_confirm_button: Button
 var _fullscreen_button: Button
 var _sliders: Dictionary = {}
 var _value_labels: Dictionary = {}
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_currency_label = UiStyle.make_label("", 14, UiStyle.COLOR_MUTED)
 	_currency_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(_currency_label)
-	var subtitle := UiStyle.make_label("ЗВУК, ЧИТАЕМОСТЬ И СИЛА ЭФФЕКТОВ", 14, UiStyle.COLOR_MUTED)
+	var subtitle := UiStyle.make_label("ЗВУК, УПРАВЛЕНИЕ И СИЛА ЭФФЕКТОВ", 14, UiStyle.COLOR_MUTED)
 	box.add_child(subtitle)
 	_rows_box = VBoxContainer.new()
 	_rows_box.add_theme_constant_override("separation", 8)
@@ -71,6 +72,17 @@ func _ready() -> void:
 		setting_changed.emit("terminal_console", 100 if enabled else 0)
 	)
 	box.add_child(_terminal_button)
+	_move_confirm_button = Button.new()
+	_move_confirm_button.text = "ПОДТВЕРЖДЕНИЕ ХОДА: ВКЛ"
+	_move_confirm_button.tooltip_text = "Показывает прогноз и ждёт подтверждения; выключите, чтобы ход выполнялся сразу"
+	UiStyle.style_secondary_button(_move_confirm_button, 16)
+	_move_confirm_button.pressed.connect(func() -> void:
+		if _meta == null: return
+		var enabled: bool = _meta.get_setting("move_confirm") <= 0
+		_move_confirm_button.text = "ПОДТВЕРЖДЕНИЕ ХОДА: ВКЛ" if enabled else "ПОДТВЕРЖДЕНИЕ ХОДА: ВЫКЛ"
+		setting_changed.emit("move_confirm", 100 if enabled else 0)
+	)
+	box.add_child(_move_confirm_button)
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 10)
 	box.add_child(bottom_row)
@@ -143,6 +155,7 @@ func show_settings(meta, muted: bool = false) -> void:
 			var value_label: Label = _value_labels[key]
 			value_label.text = "%d%%" % value
 	_terminal_button.text = "АВТОМАТ: ТЕРМИНАЛ" if meta.get_setting("terminal_console") > 0 else "АВТОМАТ: КЛАССИКА"
+	_move_confirm_button.text = "ПОДТВЕРЖДЕНИЕ ХОДА: ВКЛ" if meta.get_setting("move_confirm") > 0 else "ПОДТВЕРЖДЕНИЕ ХОДА: ВЫКЛ"
 	visible = true
 
 
