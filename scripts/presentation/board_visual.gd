@@ -37,6 +37,7 @@ var _tiles_root: Node3D
 var _frame_root: Node3D
 var _status_root: Node3D
 var _status_markers: Dictionary = {}
+var _frost_mesh: PlaneMesh
 var _frozen_material: ShaderMaterial
 var _blocked_material: StandardMaterial3D
 var _status_mesh: BoxMesh
@@ -458,6 +459,7 @@ func refresh_status_markers() -> void:
 		marker.mesh = _status_mesh
 		var is_frozen := _grid.is_frozen(cell)
 		if is_frozen:
+			marker.mesh = _frost_mesh
 			marker.material_override = _frozen_material
 		else:
 			marker.material_override = _blocked_material
@@ -1033,6 +1035,8 @@ func _ensure_status_resources() -> void:
 		return
 	_status_mesh = BoxMesh.new()
 	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
+	_frost_mesh = PlaneMesh.new()
+	_frost_mesh.size = Vector2(.76, .76)
 	_frozen_material = ShaderMaterial.new()
 	_frozen_material.shader = preload("res://assets/shaders/frost_cell.gdshader")
 	_blocked_material = StandardMaterial3D.new()

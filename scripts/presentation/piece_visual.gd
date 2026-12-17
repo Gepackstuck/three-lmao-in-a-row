@@ -93,6 +93,7 @@ var _match_outline: MeshInstance3D
 var _special_ring: MeshInstance3D
 var _special_kind: StringName = &""
 var _frozen := false
+var _frost_seed := 0.0
 
 @onready var _mesh_instance: MeshInstance3D = $MeshInstance3D
 @onready var _outline_instance: MeshInstance3D = $Outline
@@ -178,6 +179,9 @@ func initialize(
 	rotation = Vector3(0.0, _facing_yaw, 0.0)
 	scale = Vector3.ONE
 	_elapsed = 0.0
+	# Local visual seed: does not consume any gameplay RNG and travels with the piece.
+	_frost_seed = float(posmod(p_grid_position.x * 73 + p_grid_position.y * 151, 997)) + 1.0
+	_mesh_instance.set_instance_shader_parameter(&"frost_seed", _frost_seed)
 	_bob_phase = float(p_grid_position.x * 1.7 + p_grid_position.y * 2.3)
 	_blink_timer = 1.2 + fmod(float(p_grid_position.x * 7 + p_grid_position.y * 13), 2.8)
 	if not COLORS.has(piece_type):

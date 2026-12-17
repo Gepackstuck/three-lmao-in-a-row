@@ -9,6 +9,8 @@ const ELITE_TARGET_MULTIPLIER := 1.35
 const BOSS_TARGET_MULTIPLIER := 1.35
 const BOSS_TARGET_STEP := 0.15
 const BASE_TARGET := 340
+# Relief around the first shops; later acts keep the established curve.
+const EARLY_TARGET_RELIEF := [20, 30, 80, 0, 90, 60, 30]
 const TARGET_PER_FLOOR := 70
 const TARGET_QUADRATIC := 20
 const BASE_CLEAR_GOLD := 6
@@ -203,7 +205,8 @@ static func elite_clear_gold_bonus(floor_number: int) -> int:
 
 static func base_target_for_floor(floor_number: int) -> float:
 	var steps := maxi(floor_number - 1, 0)
-	return float(BASE_TARGET) + float(steps) * float(TARGET_PER_FLOOR) \
+	var relief: int = EARLY_TARGET_RELIEF[steps] if steps < EARLY_TARGET_RELIEF.size() else 0
+	return float(BASE_TARGET - relief) + float(steps) * float(TARGET_PER_FLOOR) \
 		+ float(steps * steps) * float(TARGET_QUADRATIC)
 
 
@@ -223,7 +226,7 @@ static func next_shop_floor(floor_number: int) -> int:
 
 static func turn_limit_for_floor(floor_number: int) -> int:
 	var turns := BASE_TURNS + maxi(floor_number - 1, 0) / TURN_STEP_FLOORS
-	if floor_number >= 8:
+	if floor_number in [2, 3, 5] or floor_number >= 8:
 		turns += 1
 	return turns
 

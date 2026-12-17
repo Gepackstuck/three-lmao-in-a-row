@@ -176,7 +176,7 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	var generator := FloorGenerator.new()
 	var first := generator.generate(12345, 1, _fresh_state())
 	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
-	assert_equal(first.target_score, 340)
+	assert_equal(first.target_score, 320)
 	assert_equal(first.turn_limit, FloorGenerator.turn_limit_for_floor(1))
 	assert_equal(first.turn_limit, 5)
 	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
@@ -198,7 +198,7 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 func test_hard_difficulty_curve_values() -> void:
 	var generator := FloorGenerator.new()
 	var guaranteed_targets := {
-		1: 340,
+		1: 320,
 		4: 840,
 		8: 2450,
 		12: 5530,
@@ -220,13 +220,13 @@ func test_hard_difficulty_curve_values() -> void:
 					and data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
 				expected_turn_limit = maxi(expected_turn_limit - data.boss_param, 2)
 			assert_equal(data.turn_limit, expected_turn_limit)
-	assert_equal(FloorGenerator.base_target_for_floor(1), 340.0)
-	assert_equal(FloorGenerator.base_target_for_floor(2), 430.0)
-	assert_equal(FloorGenerator.base_target_for_floor(3), 560.0)
-	assert_equal(FloorGenerator.base_target_for_floor(6), 1190.0)
+	assert_equal(FloorGenerator.base_target_for_floor(1), 320.0)
+	assert_equal(FloorGenerator.base_target_for_floor(2), 400.0)
+	assert_equal(FloorGenerator.base_target_for_floor(3), 480.0)
+	assert_equal(FloorGenerator.base_target_for_floor(6), 1130.0)
 	assert_equal(FloorGenerator.turn_limit_for_floor(1), 5)
-	assert_equal(FloorGenerator.turn_limit_for_floor(2), 5)
-	assert_equal(FloorGenerator.turn_limit_for_floor(3), 6)
+	assert_equal(FloorGenerator.turn_limit_for_floor(2), 6)
+	assert_equal(FloorGenerator.turn_limit_for_floor(3), 7)
 	assert_equal(FloorGenerator.turn_limit_for_floor(12), 11)
 	assert_equal(FloorGenerator.color_goal_bonus(1), 60)
 	assert_equal(FloorGenerator.color_goal_bonus(8), 200)
@@ -479,3 +479,17 @@ func test_color_buyer_penalizes_mono_color_and_empty_decks_deterministically() -
 			var empty := BossCatalog.pick_for_floor(seed_value, 12, RunState.new())
 			assert_true(GridManager.PIECE_TYPES.has(int(empty["color"])))
 	assert_true(found)
+
+
+func test_early_relief_tapers_without_weakening_late_bosses() -> void:
+	var targets := [320, 400, 480, 730, 850, 1130, 1450, 1810]
+	var turns := [5, 6, 7, 6, 8, 7, 8, 9]
+	for i in targets.size():
+		assert_equal(FloorGenerator.base_target_for_floor(i + 1), float(targets[i]))
+		assert_equal(FloorGenerator.turn_limit_for_floor(i + 1), turns[i])
+	for floor_number in range(8, 21):
+		var steps := floor_number - 1
+		assert_equal(FloorGenerator.base_target_for_floor(floor_number), float(340 + 70 * steps + 20 * steps * steps))
+	for floor_number in [2, 3, 5, 6, 7]:
+		var routes := RouteOption.generate_options(123, floor_number)
+		assert_equal(routes[0].preview_target, int(FloorGenerator.base_target_for_floor(floor_number)))

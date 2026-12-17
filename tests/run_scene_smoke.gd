@@ -188,6 +188,21 @@ func _run() -> void:
 	_check(not grid.is_immovable(frozen_cell), "frost does not block movement")
 	var frozen_piece: PieceVisual = board_visual._piece_nodes[frozen_cell]
 	_check(frozen_piece.is_frozen(), "frosted piece gets an icy frozen look")
+	var frost_mesh: MeshInstance3D = frozen_piece.get_node("MeshInstance3D")
+	var frost_seed: float = frost_mesh.get_instance_shader_parameter(&"frost_seed")
+	var seeds: Dictionary = {}
+	for visual: PieceVisual in board_visual._piece_nodes.values():
+		var mesh: MeshInstance3D = visual.get_node("MeshInstance3D")
+		seeds[mesh.get_instance_shader_parameter(&"frost_seed")] = true
+	_check(seeds.size() == board_visual._piece_nodes.size(), "each piece has its own frost pattern, including same colors")
+	frozen_piece.set_frozen(false)
+	frozen_piece.set_frozen(true)
+	_check(frost_mesh.get_instance_shader_parameter(&"frost_seed") == frost_seed, "frost pattern survives thaw and refreeze")
+	var old_position := frozen_piece.position
+	frozen_piece.position.x += 1.0
+	_check(frost_mesh.get_instance_shader_parameter(&"frost_seed") == frost_seed, "frost pattern travels with moving piece")
+	frozen_piece.position = old_position
+
 	_check(board_visual._status_markers.has(frozen_cell), "frosted cell keeps subtle ice under the piece")
 	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost has no noisy frame shell")
 	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no per-cell text labels")
