@@ -203,7 +203,10 @@ func _run() -> void:
 	_check(frost_mesh.get_instance_shader_parameter(&"frost_seed") == frost_seed, "frost pattern travels with moving piece")
 	frozen_piece.position = old_position
 
-	_check(board_visual._status_markers.has(frozen_cell), "frosted cell keeps subtle ice under the piece")
+	_check(board_visual._status_markers.has(frozen_cell), "frosted cell keeps ice under the piece")
+	var frost_tile: MeshInstance3D = board_visual._status_markers[frozen_cell]
+	_check(frost_tile.mesh is PlaneMesh and frost_tile.mesh.size == Vector2(.94, .94), "frost covers the entire tile beneath the piece")
+	_check(frost_tile.get_instance_shader_parameter(&"frost_seed") == frost_seed, "tile frost shares the piece's initial visual seed")
 	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost has no noisy frame shell")
 	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no per-cell text labels")
 	board_input.hover_changed.emit(frozen_cell)

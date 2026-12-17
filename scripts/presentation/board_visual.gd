@@ -461,6 +461,7 @@ func refresh_status_markers() -> void:
 		if is_frozen:
 			marker.mesh = _frost_mesh
 			marker.material_override = _frozen_material
+			marker.set_instance_shader_parameter(&"frost_seed", float(posmod(cell.x * 73 + cell.y * 151, 997)) + 1.0)
 		else:
 			marker.material_override = _blocked_material
 		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
@@ -1036,7 +1037,7 @@ func _ensure_status_resources() -> void:
 	_status_mesh = BoxMesh.new()
 	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
 	_frost_mesh = PlaneMesh.new()
-	_frost_mesh.size = Vector2(.76, .76)
+	_frost_mesh.size = Vector2(.94, .94)
 	_frozen_material = ShaderMaterial.new()
 	_frozen_material.shader = preload("res://assets/shaders/frost_cell.gdshader")
 	_blocked_material = StandardMaterial3D.new()
