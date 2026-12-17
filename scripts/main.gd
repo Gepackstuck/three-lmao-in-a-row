@@ -3293,15 +3293,8 @@ func _play_combo_fx(
 			66.0
 		)
 	var strength := float(mini(combo_level, 8)) / 8.0
-	# Each group has one colored impact; the wave adds one centered accent.
-	for match_group in matches:
-		var group_center := Vector3.ZERO
-		for cell in match_group.cells:
-			group_center += _board_visual.cell_to_world_global(cell)
-		group_center /= float(match_group.cells.size())
-		_fx.spawn_impact(group_center + Vector3.UP * .5, PieceVisual.color_for(match_group.piece_type), .8 + strength)
-	if cascade_depth >= 2:
-		_fx.spawn_cascade_wave(center, cascade_depth, cascade_color)
+	# The combo adds a broad wave; each collection below supplies its own detonation.
+	_fx.spawn_cascade_wave(center, combo_level, banner_color)
 	_camera_rig.shake(.08 + .14 * strength, .2)
 	_camera_rig.play_zoom_punch(.14 + .22 * strength, .3)
 	_screen_fx.pulse_aberration(.002 + .004 * strength, .22)
@@ -4511,14 +4504,17 @@ func _play_match_clear_fx(
 			var cell := match_group.cells[index]
 			var world := _board_visual.cell_to_world_global(cell) + Vector3.UP * .45
 			center += world
-			_fx.spawn_sparkle(world, color, 2, .8)
+			_fx.spawn_sparkle(world, color, 3, 1.0 + level)
 			for other in match_group.cells.slice(index + 1):
 				if absi(other.x - cell.x) + absi(other.y - cell.y) == 1:
 					links.append(world)
 					links.append(_board_visual.cell_to_world_global(other) + Vector3.UP * .45)
 		center /= float(match_group.cells.size())
 		_fx.spawn_links(links, color, 1.0 + level * .5)
-		_fx.spawn_impact(center, color, 1.0 + level)
+		_fx.spawn_ring_burst(center, color, 2 + int(level * 2.0), 1.0 + level)
+		# Reserve the main detonation before spending the budget on chip flashes.
+		for cell in match_group.cells.slice(0, 6):
+			_fx.spawn_impact(_board_visual.cell_to_world_global(cell) + Vector3.UP * .45, color, .38 + level * .35)
 		_fx.spawn_burst(center, color, .8 + level)
 		_fx.fly_chips(center, color, 3 + mini(cascade_depth, 4))
 		if match_group.tier != MatchThreeLogic.Tier.BASE:

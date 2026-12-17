@@ -87,8 +87,29 @@ func _run() -> void:
 	check(main._fx._banner.text == "ЦЕПОЧКА 79", "latest combo replaces earlier banners")
 	await create_timer(.5).timeout
 	check(main._fx._impact_count == 0, "short impacts release their budget")
+	main._fx.spawn_ring_burst(Vector3.ZERO, Color.CYAN, 4, 2.0)
+	var ring: ImpactFx = main._fx.get_child(main._fx.get_child_count() - 1)
+	check(ring.ring_count == 4 and not ring.rings_only, "combo has four shock fronts plus explosion rays")
+	check(ring.duration > .7, "combo echoes outlast the initial impact")
+	main._fx.spawn_ring(Vector3.ZERO, Color.GOLD, 2.4, .65)
+	var single: ImpactFx = main._fx.get_child(main._fx.get_child_count() - 1)
+	check(single.rings_only and single.ring_count == 1, "ring API produces a real ring")
+	check(is_equal_approx(single.duration, .65) and is_equal_approx(single.strength, 2.4), "ring preserves requested duration and scale")
+	for viewport_size in [Vector2i(1280, 720), Vector2i(1440, 900), Vector2i(3440, 1440), Vector2i(960, 540)]:
+		root.size = viewport_size
+		await process_frame
+		main._fx.show_banner("РАДУЖНОЕ КОМБО 88!", Color.GOLD, 80)
+		var area := HudLayout.board_rect(main._fx.get_viewport().get_visible_rect().size)
+		var banner := main._fx._banner
+		var bounds := Rect2(banner.position - banner.size * .03 - Vector2(8, 8), banner.size * 1.06 + Vector2(16, 16))
+		check(area.encloses(bounds), "banner and pop outline fit below deck at %s" % viewport_size)
+	await create_timer(.9).timeout
+	check(main._fx._impact_count == 0, "all shock fronts release their shared budget")
 	main._fx.set_intensity(0)
 	main._fx.spawn_impact(Vector3.ZERO, Color.WHITE)
+	main._fx.spawn_ring(Vector3.ZERO, Color.WHITE)
+	main._fx.spawn_ring_burst(Vector3.ZERO, Color.WHITE)
+	main._fx.spawn_cascade_wave(Vector3.ZERO, 8, Color.WHITE)
 	check(main._fx._impact_count == 0, "disabled effects produce no impacts")
 	main.queue_free()
 	await process_frame

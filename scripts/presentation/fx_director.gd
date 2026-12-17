@@ -134,26 +134,32 @@ func spawn_cascade_wave(world_position: Vector3, depth: int, primary_color: Colo
 	if _camera == null:
 		return
 	var level := clampi(depth, 1, 8)
-	spawn_impact(world_position + Vector3.UP * .45, primary_color, 1.0 + .14 * level)
-	spawn_sparkle(world_position, primary_color, mini(3 + level, 8), 1.0)
+	spawn_ring_burst(world_position + Vector3.UP * .45, primary_color, mini(2 + level / 2, 4), 1.25 + .16 * level)
+	spawn_sparkle(world_position, Color(1.0, .88, .5), 5 + level, 1.3 + .08 * level)
 
 
 func spawn_ring_burst(world_position: Vector3, color: Color, count: int = 3, base_scale: float = 1.4) -> void:
-	if _camera == null:
-		return
-	spawn_impact(world_position, color, base_scale)
+	var impact := _create_impact(world_position, color, base_scale)
+	if impact == null: return
+	impact.ring_count = clampi(count, 1, 4)
+	impact.duration = .55 + .07 * impact.ring_count
 
 
-func spawn_impact(world_position: Vector3, color: Color, strength: float = 1.0) -> void:
+func _create_impact(world_position: Vector3, color: Color, strength: float) -> ImpactFx:
 	if _camera == null or _intensity <= .01 or _impact_count >= 18:
-		return
+		return null
 	var impact := ImpactFx.new()
 	impact.position = _camera.unproject_position(world_position)
-	impact.tint = color.lightened(.2)
+	impact.tint = color.lightened(.12)
 	impact.strength = strength * minf(_intensity, 1.4)
 	add_child(impact)
 	_impact_count += 1
 	impact.tree_exited.connect(func() -> void: _impact_count -= 1)
+	return impact
+
+
+func spawn_impact(world_position: Vector3, color: Color, strength: float = 1.0) -> void:
+	_create_impact(world_position, color, strength)
 
 
 func spawn_links(world_points: Array[Vector3], color: Color, strength: float = 1.0) -> void:
@@ -176,13 +182,13 @@ func spawn_burst(world_position: Vector3, color: Color, strength: float = 1.0) -
 	particles.position = _camera.unproject_position(world_position)
 	particles.preprocess = 0.06
 	particles.explosiveness = 1.0
-	particles.amount = clampi(roundi(7.0 * strength * _intensity), 1 if _intensity <= 0.05 else 6, MAX_PARTICLES_PER_BURST)
+	particles.amount = clampi(roundi(16.0 * strength * _intensity), 1 if _intensity <= 0.05 else 6, MAX_PARTICLES_PER_BURST)
 	particles.lifetime = PARTICLE_LIFETIME
 	particles.direction = Vector2.UP
 	particles.spread = 180.0
 	particles.gravity = Vector2(0.0, 940.0)
 	particles.initial_velocity_min = 250.0
-	particles.initial_velocity_max = 610.0
+	particles.initial_velocity_max = 610.0 * sqrt(maxf(strength, .1))
 	particles.angular_velocity_min = -720.0
 	particles.angular_velocity_max = 720.0
 	particles.damping_min = 140.0
@@ -225,9 +231,11 @@ func spawn_sparkle(
 
 
 func spawn_ring(world_position: Vector3, color: Color, size_scale: float = 1.0, duration: float = 0.32) -> void:
-	if _camera == null:
-		return
-	spawn_impact(world_position, color, minf(size_scale, 1.8))
+	var impact := _create_impact(world_position, color, size_scale)
+	if impact == null: return
+	impact.ring_count = 1
+	impact.rings_only = true
+	impact.duration = maxf(duration, .08)
 
 
 func float_text_at_world(
@@ -334,7 +342,13 @@ func show_banner(
 	_banner.add_theme_constant_override("outline_size", 8)
 	_banner.reset_size()
 	var screen_size := get_viewport().get_visible_rect().size
-	_banner.position = Vector2(screen_size.x * .5, screen_size.y * .28) - _banner.size * .5
+	var area := HudLayout.board_rect(screen_size)
+	# Fit the complete animated banner, including its outline and pop overshoot.
+	var available := maxf(area.size.x - 32.0, 1.0)
+	var fit := minf(1.0, available / (_banner.size.x * 1.06))
+	_banner.add_theme_font_size_override("font_size", maxi(1, floori(mini(font_size, 56) * fit)))
+	_banner.reset_size()
+	_banner.position = Vector2(area.get_center().x - _banner.size.x * .5, area.position.y + 12.0)
 	_banner.pivot_offset = _banner.size * .5
 	_banner.scale = Vector2(.8, .8)
 	_banner.modulate = Color.WHITE
