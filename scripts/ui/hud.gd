@@ -1,6 +1,8 @@
 class_name Hud
 extends CanvasLayer
 
+signal modifier_guide_requested
+signal terminal_info_changed(title: String, text: String, detail: String)
 signal rotate_gravity_requested
 signal shard_activate_requested(shard_id: StringName)
 signal shard_stack_requested
@@ -97,6 +99,18 @@ var _relics_flow: HFlowContainer
 var _deck_scroll: ScrollContainer
 var _card_copies: Dictionary = {}
 
+var terminal_enabled := true
+var terminal_title := ""
+var terminal_text := ""
+var terminal_detail := ""
+var _terminal_status := ""
+var _terminal_status_color := COLOR_CYAN
+var _terminal_preview := ""
+var _terminal_remaining := 0
+var _terminal_turns := 0
+var _terminal_lever := ""
+var _guide_button: Button
+
 
 func _ready() -> void:
 	# Scene-owned unique nodes preserve the input and animation signal contracts.
@@ -174,6 +188,13 @@ func update_gravity(
 		_rotate_button.text = "РЫЧАГ ИСПОЛЬЗОВАН"
 	elif not can_pay:
 		_rotate_button.text = "НЕТ ЗАРЯДОВ"
+
+	_terminal_lever = "РЫЧАГ: ГОТОВ [Q]"
+	if has_free: _terminal_lever = "РЫЧАГ: БЕСПЛАТНО [Q]"
+	if not can_pay: _terminal_lever = "РЫЧАГ: НЕТ ЗАРЯДОВ"
+	if lever_uses_left <= 0: _terminal_lever = "РЫЧАГ: ИСПОЛЬЗОВАН"
+	if is_resolving: _terminal_lever = "РЫЧАГ: КАСКАД"
+	_refresh_terminal()
 
 
 func _rotate_tooltip(
@@ -257,6 +278,8 @@ func update_score(score: int, target_score: int) -> void:
 		return
 	_set_number(_score_label, score, 32)
 	_set_number(_target_label, target_score, 26)
+	_terminal_remaining = maxi(target_score - score, 0)
+	_refresh_terminal()
 	var remaining := maxi(target_score - score, 0)
 	_remaining_label.text = "ЦЕЛЬ ВЫПОЛНЕНА" if remaining == 0 else "До цели: %s" % UiStyle.format_number(remaining)
 	_remaining_label.add_theme_color_override("font_color", COLOR_GREEN if remaining == 0 else COLOR_MUTED)
@@ -285,6 +308,8 @@ func update_turns(turns_used: int, turn_limit: int) -> void:
 	if _turns_label == null:
 		return
 	var turns_left := maxi(turn_limit - turns_used, 0)
+	_terminal_turns = turns_left
+	_refresh_terminal()
 	_turns_label.text = "%d / %d" % [turns_left, turn_limit]
 	_turns_label.add_theme_color_override("font_color", COLOR_RED if turns_left <= 1 else COLOR_WHITE)
 	var turns_signature := "%d/%d" % [turns_left, turn_limit]
@@ -346,6 +371,8 @@ func show_score_preview(score: int) -> void:
 	_formula_label.text = "ПРЕДПРОСМОТР: МИНИМУМ +%d ОЧКОВ" % score
 	_formula_label.add_theme_color_override("font_color", COLOR_GREEN if score > 0 else COLOR_RED)
 	_preview_active = true
+	_terminal_preview = _formula_label.text
+	_refresh_terminal()
 	_info_active = false
 	_formula_label.modulate = Color(1.2, 1.15, 1.0, 1.0)
 	var tween := create_tween()
@@ -357,6 +384,8 @@ func hide_score_preview() -> void:
 		return
 	_preview_active = false
 	_info_active = false
+	_terminal_status = ""
+	_refresh_terminal()
 	if _formula_label != null:
 		_formula_label.text = _last_formula_text
 		_formula_label.add_theme_color_override("font_color", _last_formula_color)
@@ -367,20 +396,56 @@ func show_status_info(text: String, color: Color = COLOR_CYAN) -> void:
 	if _formula_label == null or _preview_active:
 		return
 	_info_active = true
-	_formula_label.text = text
-	_formula_label.add_theme_color_override("font_color", color)
-	_formula_label.modulate = Color.WHITE
+	_terminal_status = text
+	_terminal_status_color = color
+	_refresh_terminal()
+	if not terminal_enabled:
+		_formula_label.text = text
+		_formula_label.add_theme_color_override("font_color", color)
+		_formula_label.modulate = Color.WHITE
 
 
 func hide_status_info() -> void:
 	if not _info_active:
 		return
 	_info_active = false
+	_terminal_status = ""
+	_refresh_terminal()
 	if _preview_active or _formula_label == null:
 		return
 	_formula_label.text = _last_formula_text
 	_formula_label.add_theme_color_override("font_color", _last_formula_color)
 	_formula_label.modulate = Color.WHITE
+
+
+func set_terminal_enabled(enabled: bool) -> void:
+	terminal_enabled = enabled
+	if _info_active:
+		_formula_label.text = _last_formula_text if enabled else _terminal_status
+		_formula_label.add_theme_color_override("font_color", _last_formula_color if enabled else _terminal_status_color)
+		_formula_label.modulate = Color.WHITE
+	_refresh_terminal()
+
+
+func _refresh_terminal() -> void:
+	terminal_title = "КАСКАД / ОЖИДАНИЕ ХОДА"
+	var per_turn := ceili(float(_terminal_remaining) / maxi(_terminal_turns, 1))
+	terminal_text = "Нужно в среднем %s очков за ход. Наведи на фишку: её эффект." % UiStyle.format_number(per_turn)
+	if _terminal_remaining == 0:
+		terminal_text = "Цель по очкам выполнена. Проверь условия этажа справа."
+	elif _terminal_turns == 0:
+		terminal_text = "Ходы закончились. До цели ещё %s очков." % UiStyle.format_number(_terminal_remaining)
+	if _last_formula_text.begins_with("ЗА ХОД:"):
+		terminal_title = "КАСКАД / ПОСЛЕДНИЙ ХОД"
+		terminal_text = _last_formula_text
+	if _info_active and not _terminal_status.is_empty():
+		terminal_title = "КАСКАД / АНАЛИЗ КЛЕТКИ"
+		terminal_text = _terminal_status
+	if _preview_active:
+		terminal_title = "КАСКАД / ПРОГНОЗ ОБМЕНА"
+		terminal_text = _terminal_preview
+	terminal_detail = "ДО ЦЕЛИ: %s  /  ХОДОВ: %d  /  %s" % [UiStyle.format_number(_terminal_remaining), _terminal_turns, _terminal_lever]
+	terminal_info_changed.emit(terminal_title, terminal_text, terminal_detail)
 
 
 func update_floor_rules(
@@ -1105,6 +1170,13 @@ func _build_menu_button() -> void:
 	_menu_button.pressed.connect(_on_menu_pressed)
 	row.add_child(_menu_button)
 
+	_guide_button = _make_small_button()
+	_guide_button.name = "ModifierGuideButton"
+	_guide_button.text = "ЧТО ЕСТЬ ЧТО  [F1]"
+	_guide_button.tooltip_text = "Памятка: значки клеток и настоящие примеры фишек"
+	_guide_button.pressed.connect(func() -> void: modifier_guide_requested.emit())
+	_run_box.add_child(_guide_button)
+
 
 func _build_aim_panel() -> void:
 	_aim_panel = PanelContainer.new()
@@ -1282,6 +1354,14 @@ func set_score_numbers(chips: int, mult: float) -> void:
 
 func reset_score_numbers() -> void:
 	set_score_numbers(0, 1)
+	_last_formula_text = "СОБЕРИ ГРУППУ ИЗ 3+ ФИШЕК"
+	_last_formula_color = COLOR_CYAN
+	_info_active = false
+	_preview_active = false
+	_terminal_status = ""
+	_formula_label.text = _last_formula_text
+	_formula_label.add_theme_color_override("font_color", _last_formula_color)
+	_refresh_terminal()
 
 
 func _build_card_row(card: CardResource, count: int, progress: Dictionary = {}) -> CardView:
@@ -1441,6 +1521,9 @@ func show_turn_summary(points: int, waves: int, groups: int) -> void:
 	_formula_label.text = _last_formula_text
 	_formula_label.tooltip_text = "Сумма всех групп, взрывов и бонусов за этот ход; Сила и множитель выше — последняя группа"
 	_formula_label.add_theme_color_override("font_color", COLOR_YELLOW)
+	_info_active = false
+	_terminal_status = ""
+	_refresh_terminal()
 
 
 func set_effect_intensity(value: float) -> void:

@@ -17,6 +17,7 @@ const SETTING_ROWS: Array[Dictionary] = [
 var _currency_label: Label
 var _rows_box: VBoxContainer
 var _sound_button: Button
+var _terminal_button: Button
 var _fullscreen_button: Button
 var _sliders: Dictionary = {}
 var _value_labels: Dictionary = {}
@@ -59,6 +60,17 @@ func _ready() -> void:
 	box.add_child(_rows_box)
 	for setting_row in SETTING_ROWS:
 		_rows_box.add_child(_build_setting_row(setting_row))
+	_terminal_button = Button.new()
+	_terminal_button.text = "АВТОМАТ: ТЕРМИНАЛ"
+	_terminal_button.tooltip_text = "Переключает экранчик и классические кнопки автомата; старое оформление сохранено"
+	UiStyle.style_secondary_button(_terminal_button, 16)
+	_terminal_button.pressed.connect(func() -> void:
+		if _meta == null: return
+		var enabled: bool = _meta.get_setting("terminal_console") == 0
+		_terminal_button.text = "АВТОМАТ: ТЕРМИНАЛ" if enabled else "АВТОМАТ: КЛАССИКА"
+		setting_changed.emit("terminal_console", 100 if enabled else 0)
+	)
+	box.add_child(_terminal_button)
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 10)
 	box.add_child(bottom_row)
@@ -130,6 +142,7 @@ func show_settings(meta, muted: bool = false) -> void:
 		if _value_labels.has(key):
 			var value_label: Label = _value_labels[key]
 			value_label.text = "%d%%" % value
+	_terminal_button.text = "АВТОМАТ: ТЕРМИНАЛ" if meta.get_setting("terminal_console") > 0 else "АВТОМАТ: КЛАССИКА"
 	visible = true
 
 

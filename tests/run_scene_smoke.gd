@@ -211,10 +211,10 @@ func _run() -> void:
 	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no per-cell text labels")
 	board_input.hover_changed.emit(frozen_cell)
 	await process_frame
-	_check(hud._formula_label.text.contains("ИНЕЙ"), "hovering frosted cell explains frost in HUD")
+	_check(hud.terminal_text.contains("ИНЕЙ"), "hovering frosted cell explains frost on the cabinet terminal")
 	board_input.hover_changed.emit(Vector2i(-1, -1))
 	await process_frame
-	_check(not hud._formula_label.text.contains("ДЕЙСТВУЕТ ХОДОВ"), "frost hint clears after leaving cell")
+	_check(not hud.terminal_text.contains("ДЕЙСТВУЕТ ХОДОВ"), "frost hint clears after leaving cell")
 	grid.from_rows(grid.to_rows())
 	await process_frame
 	_check(board_visual.find_child("FrozenShell", true, false) == null, "frost has no frame shells after reset")

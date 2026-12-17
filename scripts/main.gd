@@ -102,12 +102,17 @@ var _fast_resolving := false
 var _gravity_lever
 
 
+var _modifier_guide: CanvasLayer
+var _machine_cabinet: Node3D
+
+
 func _setup_input_actions() -> void:
 	_register_action(&"game_confirm", [KEY_SPACE, KEY_ENTER], [JOY_BUTTON_A])
 	_register_action(&"game_cancel", [KEY_ESCAPE], [JOY_BUTTON_B])
 	_register_action(&"game_undo", [KEY_Z], [JOY_BUTTON_Y])
 	_register_action(&"game_lever", [KEY_Q], [JOY_BUTTON_X])
 	_register_action(&"game_tutorial", [KEY_H], [JOY_BUTTON_BACK])
+	_register_action(&"game_modifier_guide", [KEY_F1], [])
 	_register_action(&"game_workshop", [KEY_M], [])
 	_register_action(&"game_fullscreen", [KEY_F11], [])
 	_register_action(&"game_sound", [KEY_F2], [])
@@ -185,9 +190,15 @@ func _ready() -> void:
 	_transition_fx = TransitionFx.new()
 	_transition_fx.name = "TransitionFx"
 	add_child(_transition_fx)
-	var machine_cabinet: Node3D = MachineCabinetScript.new()
-	machine_cabinet.name = "ArcadeCabinet"
-	add_child(machine_cabinet)
+	_machine_cabinet = MachineCabinetScript.new()
+	_machine_cabinet.name = "ArcadeCabinet"
+	add_child(_machine_cabinet)
+	_hud.terminal_info_changed.connect(_machine_cabinet.show_terminal_info)
+	_modifier_guide = preload("res://scripts/ui/modifier_guide.gd").new()
+	_modifier_guide.name = "ModifierGuide"
+	add_child(_modifier_guide)
+	_modifier_guide.closed.connect(_on_modifier_guide_closed)
+	_hud.modifier_guide_requested.connect(_open_modifier_guide)
 	_gravity_lever = LeverVisualScript.new()
 	_gravity_lever.name = "GravityLever"
 	_gravity_lever.call("configure", _camera_rig.camera)
@@ -267,6 +278,10 @@ func _held_confirm_code() -> int:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _modifier_guide != null and _modifier_guide.visible:
+		if event.is_action_pressed(&"game_cancel") or event.is_action_pressed(&"game_modifier_guide"):
+			_modifier_guide.close()
+		return
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event
 		if mouse_event.pressed and mouse_event.button_index == MOUSE_BUTTON_RIGHT \
@@ -305,6 +320,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"game_menu"):
 		if _run_manager.get_phase() == RunManagerScript.RunPhase.FLOOR_ACTIVE and not _menu_open:
 			_open_main_menu()
+		return
+	if event.is_action_pressed(&"game_modifier_guide"):
+		if _modifier_guide.visible: _modifier_guide.close()
+		else: _open_modifier_guide()
 		return
 	if event.is_action_pressed(&"game_tutorial"):
 		if _tutorial_screen.is_open():
@@ -1412,6 +1431,9 @@ func _has_active_run() -> bool:
 
 
 func _handle_escape() -> void:
+	if _modifier_guide != null and _modifier_guide.visible:
+		_modifier_guide.close()
+		return
 	if _board_visual != null and _board_visual.is_dragging():
 		_on_drag_cancelled()
 		return
@@ -1876,6 +1898,10 @@ func _apply_settings() -> void:
 		)
 	if _camera_rig != null:
 		_camera_rig.set_shake_scale(float(_meta.get_setting("screen_shake")) / 100.0)
+	var use_terminal: bool = _meta.get_setting("terminal_console") > 0
+	if _machine_cabinet != null: _machine_cabinet.set_terminal_enabled(use_terminal)
+	if _hud != null: _hud.set_terminal_enabled(use_terminal)
+	if _camera_rig != null: _camera_rig.set_terminal_console(use_terminal)
 	var fx_scale := float(_meta.get_setting("fx_intensity")) / 100.0
 	if _screen_fx != null:
 		_screen_fx.set_intensity(fx_scale)
@@ -1985,18 +2011,27 @@ func _on_hover_changed(cell: Vector2i) -> void:
 		_board_visual.set_hover_cell(INVALID_CELL)
 		_hud.hide_status_info()
 		return
+	var hints: Array[String] = []
+	var hint_color := Color(0.55, .9, 1.0)
+	if _grid.is_immovable(cell):
+		var turns := _grid.get_blocked_turns(cell)
+		var hint := "ЗАМОК: НЕЛЬЗЯ ПЕРЕСТАВЛЯТЬ, ФИШКА НЕ ПАДАЕТ"
+		if turns < 100: hint += " / ХОДОВ: %d" % turns
+		hints.append(hint)
+	if _grid.has_special_cell(cell):
+		hints.append(_special_cell_hint(cell))
+		hint_color = PieceVisual.special_color_for(_grid.get_special_cell_kind(cell))
+	if _grid.is_frozen(cell):
+		hints.append(_frozen_hint_text(cell))
+	if _floor_banned_color >= 0 and _grid.get_piece(cell) == _floor_banned_color:
+		hints.append("ШТРАФ ЦВЕТА: ГРУППЫ ДАЮТ 50% ОЧКОВ")
+	if hints.is_empty():
+		_hud.hide_status_info()
+	else:
+		_hud.show_status_info("\n".join(hints), hint_color)
 	if _grid.is_immovable(cell):
 		_board_visual.set_hover_cell(INVALID_CELL)
-		_hud.hide_status_info()
 		return
-	if _grid.has_special_cell(cell):
-		var kind := _grid.get_special_cell_kind(cell)
-		var color := PieceVisual.special_color_for(kind)
-		_hud.show_status_info(_special_cell_hint(cell), color)
-	elif _grid.is_frozen(cell):
-		_hud.show_status_info(_frozen_hint_text(cell), Color(0.55, 0.9, 1.0, 1.0))
-	else:
-		_hud.hide_status_info()
 	if _board_visual.get_hover_cell() == cell:
 		return
 	_board_visual.set_hover_cell(cell)
@@ -2265,9 +2300,10 @@ func _frozen_hint_text(cell: Vector2i) -> String:
 	if _grid == null:
 		return ""
 	var turns := _grid.get_frozen_turns(cell)
+	var bonus := 20 + (_run_state.ice_break_bonus_extra if _run_state != null else 0)
 	if turns >= 100:
-		return "ИНЕЙ: +20 ОЧКОВ, КОГДА ГРУППА ОЧИЩАЕТ ЭТУ КЛЕТКУ"
-	return "ИНЕЙ: +20 ОЧКОВ ПРИ СБОРЕ / ДЕЙСТВУЕТ ХОДОВ: %d" % maxi(turns, 1)
+		return "ИНЕЙ: +%d ОЧКОВ ПРИ СБОРЕ" % bonus
+	return "ИНЕЙ: +%d ОЧКОВ ПРИ СБОРЕ / ДЕЙСТВУЕТ ХОДОВ: %d" % [bonus, maxi(turns, 1)]
 
 
 func _special_cell_hint(cell: Vector2i) -> String:
@@ -2281,7 +2317,8 @@ func _special_cell_hint(cell: Vector2i) -> String:
 				gold_value += RelicEffects.gold_cell_bonus(_run_state)
 			return "ЗОЛОТАЯ КЛЕТКА: +%d ЗОЛОТА ПРИ ОЧИСТКЕ" % gold_value
 		&"bomb":
-			return "БОМБА: ВЗРЫВ 3x3 ПРИ ОЧИСТКЕ / +40 ОЧКОВ"
+			var bonus := 40 + (RelicEffects.bomb_score_bonus(_run_state) if _run_state != null else 0)
+			return "БОМБА: ВЗРЫВ 3x3 ПРИ ОЧИСТКЕ / +%d ОЧКОВ" % bonus
 		&"rainbow":
 			var bonus := 1
 			if _run_state != null:
@@ -3401,6 +3438,23 @@ func _activate_shards(shards: Array[RuleShardResource]) -> void:
 	_set_resolving(false)
 
 
+func _open_modifier_guide() -> void:
+	if not _can_player_act():
+		return
+	if _board_visual.is_dragging(): _on_drag_cancelled()
+	if _pending_swap_active: _cancel_pending_swap()
+	_clear_selection()
+	_hud.hide_status_info()
+	_modal_open = true
+	_modifier_guide.show_guide(_run_state)
+	_update_input_state()
+
+
+func _on_modifier_guide_closed() -> void:
+	_modal_open = false
+	_update_input_state()
+
+
 func _open_tutorial() -> void:
 	if _is_resolving or _run_state == null:
 		return
@@ -4093,6 +4147,8 @@ func _close_all_modals_silent() -> void:
 		_puzzle_screen.hide_screen()
 	if _event_screen != null:
 		_event_screen.hide_screen()
+	if _modifier_guide != null:
+		_modifier_guide.visible = false
 	if _tutorial_screen != null:
 		_tutorial_screen.hide_screen()
 	if _main_menu != null:

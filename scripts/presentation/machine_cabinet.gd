@@ -3,6 +3,10 @@ extends Node3D
 ## A compact machined arcade table: enamel shell, rolled trim, inset tray,
 ## fasteners and real control hardware. Source geometry can be exported to GLB.
 var source_geometry_only := false
+var _terminal_console: Node3D
+var _terminal: Node3D
+var _classic_controls: Array[Node3D] = []
+var terminal_enabled := true
 
 var _shell: StandardMaterial3D
 var _enamel: StandardMaterial3D
@@ -25,6 +29,7 @@ func _ready() -> void:
 			logo.modulate=Color("243840")
 			logo.outline_size=0
 			plate.add_child(logo)
+		_build_terminal_console()
 		return
 	_shell = ModelGeometry.material(Color("172a35"), .38, .3)
 	_enamel = ModelGeometry.material(Color("253f4c"), .25, .24)
@@ -36,6 +41,8 @@ func _ready() -> void:
 	_build_rails()
 	_build_controls()
 	_build_details()
+	if not source_geometry_only:
+		_build_terminal_console()
 
 func _box(name: String, dimensions: Vector3, position: Vector3, radius: float, material: Material) -> MeshInstance3D:
 	return ModelGeometry.part(self,name,ModelGeometry.rounded_box(dimensions,radius),position,material)
@@ -105,3 +112,56 @@ func _build_details() -> void:
 		var led := SphereMesh.new()
 		led.radius=.032;led.height=.064;led.radial_segments=12;led.rings=6
 		ModelGeometry.part(self,"StatusLamp",led,Vector3(-.72+i*.18,.2,4.63),_light)
+
+
+func _build_terminal_console() -> void:
+	# Keep every original control in the scene so Classic can be restored instantly.
+	for node in find_children("*", "Node3D", true, false):
+		# GLB deduplicates repeated node names; locate both old keys by geometry too.
+		if node is MeshInstance3D and node.position.z < -4.7 and node.position.z > -5.3 and node.position.y > -.1 and node.position.x < -2.0:
+			_classic_controls.append(node)
+			continue
+		for prefix in ["MakerPlate", "EmbossedMakerName", "CoinEscutcheon", "CoinSlot", "ArcadeKeyBezel", "PorcelainArcadeKey", "ConsoleInset"]:
+			if String(node.name).begins_with(prefix):
+				_classic_controls.append(node)
+				break
+	_terminal_console = Node3D.new()
+	_terminal_console.name = "TerminalConsole"
+	add_child(_terminal_console)
+	var shell := ModelGeometry.material(Color("172a35"), .38, .3)
+	ModelGeometry.part(_terminal_console, "ExtendedControlDeck", ModelGeometry.rounded_box(Vector3(9.4, .30, 2.4), .11), Vector3(0, -.34, -5.55), shell)
+	var mount := Node3D.new()
+	mount.name = "TiltedDisplayMount"
+	mount.position = Vector3(.9, 0, -5.95)
+	mount.rotation.x = deg_to_rad(-20)
+	_terminal_console.add_child(mount)
+	var bezel := ModelGeometry.material(Color("172a35"), .35, .4)
+	ModelGeometry.part(mount, "ScreenBezel", ModelGeometry.rounded_box(Vector3(7.0, .10, 1.38), .08), Vector3(0, -.04, 0), bezel)
+	_terminal = preload("res://scripts/presentation/cabinet_terminal.gd").new()
+	mount.add_child(_terminal)
+	var metal := ModelGeometry.material(Color("c5a77b"), .72, .24)
+	ModelGeometry.part(mount, "RolledScreenTrim", ModelGeometry.rect_frame(Vector2(6.94, 1.33), .12, .035, .035), Vector3(0, .015, 0), metal)
+	ModelGeometry.part(_terminal_console, "RightMakerPlate", ModelGeometry.rounded_box(Vector3(1.7, .035, .44), .035), Vector3(-3.6, -.12, -5.95), metal)
+	var logo := Label3D.new()
+	logo.text = "К А С К А Д"
+	logo.font_size = 34
+	logo.pixel_size = .006
+	logo.modulate = Color("243840")
+	logo.outline_size = 0
+	logo.position = Vector3(-3.6, -.09, -5.95)
+	logo.rotation = Vector3(-PI * .5, PI, 0)
+	_terminal_console.add_child(logo)
+	set_terminal_enabled(terminal_enabled)
+
+
+func set_terminal_enabled(enabled: bool) -> void:
+	terminal_enabled = enabled
+	if _terminal_console != null:
+		_terminal_console.visible = enabled
+	for control in _classic_controls:
+		control.visible = not enabled
+
+
+func show_terminal_info(title: String, text: String, detail: String) -> void:
+	if _terminal != null:
+		_terminal.show_info(title, text, detail)

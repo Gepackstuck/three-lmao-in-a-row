@@ -23,6 +23,7 @@ var _shake_tween: Tween
 var _zoom_tween: Tween
 var _focus_tween: Tween
 var _aim_mode := false
+var _terminal_console := true
 var _pointer_offset := Vector2.ZERO
 var _tilt_roll := 0.0
 var _shake_offset := Vector3.ZERO
@@ -114,10 +115,16 @@ func set_aim_mode(active: bool) -> void:
 		.set_ease(Tween.EASE_IN_OUT)
 
 
+func set_terminal_console(enabled: bool) -> void:
+	if _terminal_console == enabled: return
+	_terminal_console = enabled
+	_layout_viewport = Vector2.ZERO
+
+
 func _base_orthographic_size() -> float:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var area := HudLayout.board_rect(viewport_size, _aim_mode)
-	var fit := maxf(11.25 * viewport_size.y / area.size.x, 9.2 * viewport_size.y / area.size.y)
+	var fit := maxf(11.25 * viewport_size.y / area.size.x, (10.1 if _terminal_console else 9.2) * viewport_size.y / area.size.y)
 	return maxf(AIM_ORTHOGRAPHIC_SIZE if _aim_mode else ORTHOGRAPHIC_SIZE, fit)
 
 
