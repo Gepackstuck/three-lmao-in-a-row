@@ -221,6 +221,49 @@ func _run() -> void:
 	_check(board_visual.find_child("FrozenTurnsLabel", true, false) == null, "frost has no labels after reset")
 	_check(not board_visual._piece_nodes[frozen_cell].is_frozen(), "frozen look clears when the grid resets")
 
+	# Modifier graphics must preserve the palette, travel with the piece, and reset.
+	var modifier_piece: PieceVisual = board_visual._piece_nodes[frozen_cell]
+	var modifier_mesh: MeshInstance3D = modifier_piece.get_node("MeshInstance3D")
+	var original_material: Material = modifier_mesh.material_override
+	for kind in GridManager.SPECIAL_KINDS:
+		grid.set_special_cell(frozen_cell, kind)
+		board_visual.refresh_status_markers()
+		_check(modifier_piece._special_badge.visible, "%s has an attached pictogram" % kind)
+		_check(modifier_piece._special_badge.get_parent() == modifier_piece, "%s badge follows the piece" % kind)
+		_check(modifier_mesh.material_override == original_material, "%s preserves the base color material" % kind)
+		_check(board_visual.find_child("SpecialCellLabel", true, false) == null, "modifier pictograms replace floating words")
+	var badge_offset := modifier_piece._special_badge.position
+	var piece_rest := modifier_piece.position
+	modifier_piece.position += Vector3(.5, .2, .5)
+	_check(modifier_piece._special_badge.global_position.distance_to(modifier_piece.to_global(badge_offset)) < .001, "modifier sign travels with the moving piece")
+	modifier_piece.position = piece_rest
+	var badge_count := modifier_piece.get_child_count()
+	board_visual.refresh_status_markers()
+	board_visual.refresh_status_markers()
+	_check(modifier_piece.get_child_count() == badge_count, "refresh reuses the modifier sign without duplicates")
+	grid.freeze_cell(frozen_cell, 2)
+	grid.block_cell(frozen_cell, 2)
+	board_visual.set_floor_visual_state(grid.get_piece(frozen_cell))
+	board_visual.refresh_status_markers()
+	_check(modifier_piece.is_frozen() and modifier_piece._special_badge.visible and modifier_piece._blocked_badge.visible and not board_visual._rule_markers.is_empty(), "frost, glass, lock and color penalty coexist")
+	var combined_markers := 0
+	for entry in board_visual._special_markers:
+		if entry["cell"] == frozen_cell:
+			var tile: MeshInstance3D = entry["mesh"]
+			_check(tile.mesh.size == Vector2(.94, .94), "special finish fills the whole cell")
+			_check(tile.get_instance_shader_parameter(&"frosted") == 1.0 and tile.get_instance_shader_parameter(&"locked") == 1.0, "special tile retains frost and lock graphics")
+			combined_markers += 1
+	_check(combined_markers == 1, "combined modifiers create one special tile")
+	grid.clear_special_cell(frozen_cell)
+	board_visual.refresh_status_markers()
+	_check(not modifier_piece._special_badge.visible and modifier_piece._blocked_badge.visible, "removing the special kind preserves the lock")
+	board_visual.set_floor_visual_state()
+	_check(board_visual._rule_markers.is_empty(), "removing color penalty clears its corner marks")
+	grid.from_rows(grid.to_rows())
+	board_visual.refresh_status_markers()
+	var reset_piece: PieceVisual = board_visual._piece_nodes[frozen_cell]
+	_check(not reset_piece.is_frozen() and reset_piece._blocked_badge == null and reset_piece._special_badge == null, "reset removes all modifier graphics")
+
 	var initial_rows := grid.to_rows()
 	var swap := _find_available_swap(grid)
 	_check(swap.size() == 2, "initial board has an available swap")

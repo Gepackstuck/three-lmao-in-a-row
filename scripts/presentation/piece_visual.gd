@@ -5,6 +5,7 @@ const CLEAR_DURATION := 0.28
 const PIECE_SHADER: Shader = preload("res://assets/shaders/ink_toon_piece.gdshader")
 const OUTLINE_SHADER: Shader = preload("res://assets/shaders/ink_outline.gdshader")
 const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd")
+const ModifierVisuals := preload("res://scripts/presentation/cell_modifier_visuals.gd")
 const PieceMeshes := preload("res://scripts/presentation/piece_meshes.gd")
 
 const COLORS := {
@@ -90,7 +91,8 @@ var _blink_timer := 2.0
 var _bob_phase := 0.0
 
 var _match_outline: MeshInstance3D
-var _special_ring: MeshInstance3D
+var _special_badge: MeshInstance3D
+var _blocked_badge: MeshInstance3D
 var _special_kind: StringName = &""
 var _frozen := false
 var _frost_seed := 0.0
@@ -123,36 +125,32 @@ static func special_color_for(kind: StringName) -> Color:
 
 func set_special_kind(kind: StringName) -> void:
 	_special_kind = kind
+	_special_badge = _update_modifier_badge(_special_badge, kind, "SpecialCellBadge", Vector2(-.29, -.29))
+
+
+func set_blocked(blocked: bool) -> void:
+	_blocked_badge = _update_modifier_badge(_blocked_badge, &"blocked" if blocked else &"", "BlockedBadge", Vector2(.29, -.29))
+
+
+func _update_modifier_badge(badge: MeshInstance3D, kind: StringName, node_name: String, corner: Vector2) -> MeshInstance3D:
 	if kind == &"":
-		if _special_ring != null:
-			_special_ring.visible = false
-		return
-	if _special_ring == null:
-		var ring_mesh := TorusMesh.new()
-		ring_mesh.inner_radius = 0.42
-		ring_mesh.outer_radius = 0.46
-		ring_mesh.rings = 28
-		ring_mesh.ring_segments = 8
-		_special_ring = MeshInstance3D.new()
-		_special_ring.name = "SpecialCellRing"
-		_special_ring.mesh = ring_mesh
-		_special_ring.position = Vector3(0.0, -0.43, 0.0)
-		add_child(_special_ring)
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = special_color_for(kind)
-	ring_material.emission_enabled = true
-	ring_material.emission = special_color_for(kind)
-	ring_material.emission_energy_multiplier = 0.55
-	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_special_ring.material_override = ring_material
-	_special_ring.visible = visible
+		if badge != null:
+			badge.visible = false
+		return badge
+	if badge == null:
+		badge = MeshInstance3D.new()
+		badge.name = node_name
+		badge.mesh = ModifierVisuals.badge_mesh()
+		badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(badge)
+	badge.material_override = ModifierVisuals.material_for(kind, true)
+	# Keep symbols seated at the front of the cell instead of floating above gems.
+	badge.position = Vector3(corner.x, -.34, corner.y)
+	badge.visible = visible
+	return badge
 
 
 func _process(delta: float) -> void:
-	if _special_ring != null and _special_ring.visible:
-		_special_ring.rotate_y(delta * 1.7)
-		var special_pulse := 1.0 + sin(_elapsed * 4.0 + _bob_phase) * 0.06
-		_special_ring.scale = Vector3(special_pulse, 1.0, special_pulse)
 	if _face == null or not visible:
 		return
 	_elapsed += delta

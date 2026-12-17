@@ -27,6 +27,7 @@ const SWEEP_OFF_DISTANCE := 5.4
 const SWEEP_OFF_DURATION := 0.34
 
 const PIECE_SCENE: PackedScene = preload("res://scenes/piece.tscn")
+const ModifierVisuals := preload("res://scripts/presentation/cell_modifier_visuals.gd")
 const SurfaceTextures := preload("res://scripts/presentation/surface_textures.gd")
 
 var _grid: GridManager
@@ -39,22 +40,15 @@ var _status_root: Node3D
 var _status_markers: Dictionary = {}
 var _frost_mesh: PlaneMesh
 var _frozen_material: ShaderMaterial
-var _blocked_material: StandardMaterial3D
-var _status_mesh: BoxMesh
-var _marker_anim_time := 0.0
 var _special_markers: Array[Dictionary] = []
-var _special_materials: Dictionary = {}
-var _special_overlay_mesh: BoxMesh
-var _rule_root: Node3D
-var _rule_markers: Array[Node] = []
+var _rule_markers: Array[MeshInstance3D] = []
+var _restricted_material: ShaderMaterial
 var _banned_color := -1
 var _board_skin_id: StringName = &"default"
 var _goal_color := -1
 var _goal_target := 0
 var _goal_progress := 0
 var _min_group_size := 3
-var _ban_ring_mesh: TorusMesh
-var _ban_ring_material: StandardMaterial3D
 var _selected_cell: Vector2i = INVALID_CELL
 var _selection_marker: MeshInstance3D
 var _selection_tween: Tween
@@ -92,9 +86,6 @@ func _ready() -> void:
 	_status_root = Node3D.new()
 	_status_root.name = "StatusMarkers"
 	add_child(_status_root)
-	_rule_root = Node3D.new()
-	_rule_root.name = "RuleMarkers"
-	add_child(_rule_root)
 
 
 func bind(grid: GridManager) -> void:
@@ -151,25 +142,6 @@ func _process(delta: float) -> void:
 		PieceVisual.set_match_outline_pulse(outline_pulse)
 	if _spin_active:
 		_update_piece_spin(delta)
-	if not _special_markers.is_empty():
-		for special_marker in _special_markers:
-			var special_mesh_value: Variant = special_marker.get("mesh", null)
-			if special_mesh_value is MeshInstance3D:
-				var special_mesh: MeshInstance3D = special_mesh_value
-				if is_instance_valid(special_mesh):
-					var phase := float(special_marker.get("phase", 0.0))
-					var pulse := 1.0 + sin(_marker_anim_time * 3.8 + phase) * 0.045
-					special_mesh.scale = Vector3(pulse, 1.0, pulse)
-			var special_label_value: Variant = special_marker.get("label", null)
-			if special_label_value is Label3D:
-				var special_label: Label3D = special_label_value
-				if is_instance_valid(special_label):
-					special_label.position.y = 1.32 \
-						+ sin(_marker_anim_time * 2.9 + float(special_marker.get("phase", 0.0))) * 0.045
-	if _special_markers.is_empty():
-		_marker_anim_time += delta
-		return
-	_marker_anim_time += delta
 
 
 func get_piece_count() -> int:
@@ -453,23 +425,27 @@ func refresh_status_markers() -> void:
 		return
 	_ensure_status_resources()
 	var status_cells: Array[Vector2i] = _grid.get_immovable_cells()
-	status_cells.append_array(_grid.get_frosted_cells())
+	for cell in _grid.get_frosted_cells():
+		if not status_cells.has(cell):
+			status_cells.append(cell)
 	for cell in status_cells:
 		var marker := MeshInstance3D.new()
-		marker.mesh = _status_mesh
+		marker.mesh = ModifierVisuals.tile_mesh()
 		var is_frozen := _grid.is_frozen(cell)
-		if is_frozen:
+		if is_frozen and not _grid.is_immovable(cell):
 			marker.mesh = _frost_mesh
 			marker.material_override = _frozen_material
 			marker.set_instance_shader_parameter(&"frost_seed", float(posmod(cell.x * 73 + cell.y * 151, 997)) + 1.0)
 		else:
-			marker.material_override = _blocked_material
+			marker.material_override = ModifierVisuals.material_for(&"blocked")
+			marker.set_instance_shader_parameter(&"frosted", 1.0 if is_frozen else 0.0)
 		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.05)
 		_status_root.add_child(marker)
 		_status_markers[cell] = marker
 	for cell in _piece_nodes.keys():
 		var piece: PieceVisual = _piece_nodes[cell]
 		piece.set_frozen(_grid.is_frozen(cell))
+		piece.set_blocked(_grid.is_immovable(cell))
 		piece.set_special_kind(_grid.get_special_cell_kind(cell))
 	var special_cells: Dictionary = _grid.get_special_cells()
 	for cell_key in special_cells.keys():
@@ -478,61 +454,16 @@ func refresh_status_markers() -> void:
 	_refresh_rule_markers()
 
 
-func _special_material_for(kind: StringName) -> StandardMaterial3D:
-	if _special_overlay_mesh == null:
-		_special_overlay_mesh = BoxMesh.new()
-		_special_overlay_mesh.size = Vector3(0.84, 0.035, 0.84)
-	if _special_materials.has(kind):
-		return _special_materials[kind]
-	var color := PieceVisual.special_color_for(kind)
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(color.r, color.g, color.b, 0.72)
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = 0.85
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_special_materials[kind] = material
-	return material
-
-
-func _special_label_text(kind: StringName) -> String:
-	match kind:
-		&"gold":
-			return "ЗОЛОТО"
-		&"bomb":
-			return "БОМБА"
-		&"rainbow":
-			return "РАДУГА"
-		&"glass":
-			return "СТЕКЛО"
-	return ""
-
-
 func _add_special_marker(cell: Vector2i, kind: StringName) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = "SpecialCellMarker"
-	mesh.mesh = _special_overlay_mesh
-	mesh.material_override = _special_material_for(kind)
-	mesh.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.045)
+	mesh.mesh = ModifierVisuals.tile_mesh()
+	mesh.material_override = ModifierVisuals.material_for(kind)
+	mesh.set_instance_shader_parameter(&"frosted", 1.0 if _grid.is_frozen(cell) else 0.0)
+	mesh.set_instance_shader_parameter(&"locked", 1.0 if _grid.is_immovable(cell) else 0.0)
+	mesh.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.065)
 	_status_root.add_child(mesh)
-	var label := Label3D.new()
-	label.name = "SpecialCellLabel"
-	label.text = _special_label_text(kind)
-	label.font_size = 30
-	label.pixel_size = 0.0045
-	label.modulate = PieceVisual.special_color_for(kind).lightened(0.18)
-	label.outline_modulate = Color(0.04, 0.02, 0.1, 1.0)
-	label.outline_size = 10
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.position = cell_to_world(cell, _grid_size, 1.32)
-	_status_root.add_child(label)
-	_special_markers.append({
-		"mesh": mesh,
-		"label": label,
-		"phase": float(cell.x * 1.7 + cell.y * 2.1),
-	})
+	_special_markers.append({"mesh": mesh, "cell": cell, "kind": kind})
 
 
 func _clear_special_markers() -> void:
@@ -544,55 +475,33 @@ func _clear_special_markers() -> void:
 				if mesh.get_parent() == _status_root:
 					_status_root.remove_child(mesh)
 				mesh.queue_free()
-		var label_value: Variant = special_marker.get("label", null)
-		if label_value is Label3D:
-			var label: Label3D = label_value
-			if is_instance_valid(label):
-				if label.get_parent() == _status_root:
-					_status_root.remove_child(label)
-				label.queue_free()
 	_special_markers.clear()
 
 
-func _refresh_rule_markers() -> void:
-	if _rule_root == null:
-		return
+func _clear_rule_markers() -> void:
 	for marker in _rule_markers:
-		if is_instance_valid(marker):
-			_rule_root.remove_child(marker)
-			marker.queue_free()
+		marker.get_parent().remove_child(marker)
+		marker.queue_free()
 	_rule_markers.clear()
+
+
+func _refresh_rule_markers() -> void:
+	_clear_rule_markers()
 	if _grid == null or _banned_color < 0:
 		return
-	_ensure_rule_resources()
-	for y in _grid.height:
-		for x in _grid.width:
-			var cell := Vector2i(x, y)
-			if _grid.get_piece(cell) != _banned_color:
-				continue
-			var ring := MeshInstance3D.new()
-			ring.name = "BanRing"
-			ring.mesh = _ban_ring_mesh
-			ring.material_override = _ban_ring_material
-			ring.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + 0.08)
-			_rule_root.add_child(ring)
-			_rule_markers.append(ring)
-
-
-func _ensure_rule_resources() -> void:
-	if _ban_ring_mesh != null:
-		return
-	_ban_ring_mesh = TorusMesh.new()
-	_ban_ring_mesh.inner_radius = 0.34
-	_ban_ring_mesh.outer_radius = 0.5
-	_ban_ring_mesh.rings = 24
-	_ban_ring_mesh.ring_segments = 6
-	_ban_ring_material = StandardMaterial3D.new()
-	_ban_ring_material.albedo_color = Color(1.0, 0.16, 0.28, 0.95)
-	_ban_ring_material.emission_enabled = true
-	_ban_ring_material.emission = Color(1.0, 0.12, 0.24)
-	_ban_ring_material.emission_energy_multiplier = 1.1
-	_ban_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if _restricted_material == null:
+		_restricted_material = ShaderMaterial.new()
+		_restricted_material.shader = preload("res://assets/shaders/restricted_cell.gdshader")
+	for cell in _piece_nodes:
+		if _grid.get_piece(cell) != _banned_color:
+			continue
+		var marker := MeshInstance3D.new()
+		marker.name = "RestrictedCellCorners"
+		marker.mesh = ModifierVisuals.tile_mesh()
+		marker.material_override = _restricted_material
+		marker.position = cell_to_world(cell, _grid_size, TILE_TOP_Y + .085)
+		_status_root.add_child(marker)
+		_rule_markers.append(marker)
 
 
 func get_table_yaw() -> float:
@@ -966,6 +875,7 @@ func _clear_pieces() -> void:
 			_pieces_root.remove_child(piece)
 		piece.queue_free()
 	_piece_nodes.clear()
+	_clear_rule_markers()
 	_clear_special_markers()
 	for marker in _status_markers.values():
 		var marker_node: MeshInstance3D = marker
@@ -1032,18 +942,12 @@ func _make_tile_material(color: Color) -> StandardMaterial3D:
 
 
 func _ensure_status_resources() -> void:
-	if _status_mesh != null:
+	if _frost_mesh != null:
 		return
-	_status_mesh = BoxMesh.new()
-	_status_mesh.size = Vector3(0.92, 0.05, 0.92)
 	_frost_mesh = PlaneMesh.new()
 	_frost_mesh.size = Vector2(.94, .94)
 	_frozen_material = ShaderMaterial.new()
 	_frozen_material.shader = preload("res://assets/shaders/frost_cell.gdshader")
-	_blocked_material = StandardMaterial3D.new()
-	_blocked_material.albedo_color = Color(1.0, 0.15, 0.3, 0.5)
-	_blocked_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_blocked_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
 func _build_frame(size: Vector2i) -> void:
