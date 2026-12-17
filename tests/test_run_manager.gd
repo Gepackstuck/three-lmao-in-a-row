@@ -851,7 +851,7 @@ func test_new_starter_deck_passives() -> void:
 	var collector_state: RunState = collector.get_run_state()
 	assert_equal(collector_state.target_bonus_percent, 5)
 	assert_equal(collector_state.deck.size(), 5)
-	assert_equal(collector.get_target_score(), 340)
+	assert_equal(collector.get_target_score(), 360)
 	var collector_again = _new_manager()
 	collector_again.start_run(305, {"deck_id": &"collector"})
 	assert_equal(collector_again.get_run_state().deck, collector_state.deck)
@@ -910,7 +910,7 @@ func test_daily_weekly_modifiers_and_puzzle_mode() -> void:
 	assert_true(weekly_state.is_weekly)
 	assert_equal(weekly_state.weekly_key, "W100")
 	assert_equal(weekly_state.gold, 55)
-	assert_equal(weekly_manager.get_target_score(), 380)
+	assert_equal(weekly_manager.get_target_score(), 410)
 	assert_equal(weekly_manager.get_turn_limit(), 4)
 	weekly_manager.free()
 	var puzzle_manager = _new_manager()
@@ -1011,3 +1011,17 @@ func test_full_deck_stale_rewards_become_claimable_gold() -> void:
 	assert_true(state.gold > gold)
 	assert_equal(state.deck.size(), RunState.MAX_DECK_SIZE)
 	manager.free()
+
+
+func test_route_boss_premium_matches_each_act() -> void:
+	for floor_number in [4, 8, 12]:
+		var state := RunState.new()
+		state.deck = [&"red_orb", &"red_laser", &"green_growth"]
+		var options := RouteOption.generate_options(42, floor_number, 12, 1.0, state)
+		assert_equal(options.size(), 1)
+		var boss := options[0]
+		var multiplier := FloorGenerator.boss_target_multiplier(floor_number)
+		assert_equal(boss.preview_target, roundi(FloorGenerator.base_target_for_floor(floor_number) * multiplier / 10.0) * 10)
+		assert_true(boss.description.contains("x%.2f" % multiplier))
+		var picked := BossCatalog.pick_for_floor(42, floor_number, state)
+		assert_equal(boss.boss_color, int(picked.get("color", -1)))

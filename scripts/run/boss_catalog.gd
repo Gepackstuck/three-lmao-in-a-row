@@ -17,7 +17,7 @@ static func all_bosses() -> Array[Dictionary]:
 			"id": &"color_buyer",
 			"name": "СКУПЩИК ЦВЕТА",
 			"mechanic": MECHANIC_BAN_COLOR,
-			"description": "Запрещает цвет: матчи этого цвета приносят 50% очков",
+			"description": "Ослабляет основной цвет колоды: матчи этого цвета приносят 50% очков",
 			"param": 0,
 		},
 		{
@@ -102,21 +102,15 @@ static func pick_for_floor(
 			if colors.is_empty():
 				for piece_type in GridManager.PIECE_TYPES:
 					colors.append(piece_type)
+			# A visible, partial penalty to the strongest color tests backup scoring.
+			# Ties stay seeded, and a mono-color deck is no longer exempt.
+			var strongest := 0
+			for color in colors:
+				strongest = maxi(strongest, int(color_counts.get(color, 0)))
 			var ban_candidates: Array[int] = []
-			if colors.size() > 1:
-				var dominant := colors[0]
-				for color in colors:
-					if int(color_counts.get(color, 0)) > int(color_counts.get(dominant, 0)):
-						dominant = color
-				for color in colors:
-					if color != dominant:
-						ban_candidates.append(color)
-			if ban_candidates.is_empty():
-				for piece_type in GridManager.PIECE_TYPES:
-					if not colors.has(piece_type):
-						ban_candidates.append(piece_type)
-			if ban_candidates.is_empty():
-				ban_candidates = colors
+			for color in colors:
+				if int(color_counts.get(color, 0)) == strongest:
+					ban_candidates.append(color)
 			boss["color"] = ban_candidates[boss_rng.randi_range(0, ban_candidates.size() - 1)]
 		MECHANIC_FREEZE_ROW:
 			boss["param"] = boss_rng.randi_range(1, maxi(half_board, 1))

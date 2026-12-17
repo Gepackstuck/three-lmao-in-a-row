@@ -176,7 +176,7 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 	var generator := FloorGenerator.new()
 	var first := generator.generate(12345, 1, _fresh_state())
 	assert_equal(first.floor_type, FloorData.FloorType.NORMAL)
-	assert_equal(first.target_score, 320)
+	assert_equal(first.target_score, 340)
 	assert_equal(first.turn_limit, FloorGenerator.turn_limit_for_floor(1))
 	assert_equal(first.turn_limit, 5)
 	var final_floor := generator.generate(12345, FloorGenerator.FINAL_FLOOR, _fresh_state())
@@ -198,10 +198,10 @@ func test_final_floor_is_boss_and_difficulty_curve_scales() -> void:
 func test_hard_difficulty_curve_values() -> void:
 	var generator := FloorGenerator.new()
 	var guaranteed_targets := {
-		1: 320,
-		4: 880,
-		8: 2350,
-		12: 4790,
+		1: 340,
+		4: 840,
+		8: 2450,
+		12: 5530,
 	}
 	for floor_number in guaranteed_targets.keys():
 		var data := generator.generate(12345, floor_number, _fresh_state())
@@ -220,10 +220,10 @@ func test_hard_difficulty_curve_values() -> void:
 					and data.boss_mechanic == BossCatalog.MECHANIC_TURN_TAX:
 				expected_turn_limit = maxi(expected_turn_limit - data.boss_param, 2)
 			assert_equal(data.turn_limit, expected_turn_limit)
-	assert_equal(FloorGenerator.base_target_for_floor(1), 320.0)
+	assert_equal(FloorGenerator.base_target_for_floor(1), 340.0)
 	assert_equal(FloorGenerator.base_target_for_floor(2), 430.0)
-	assert_equal(FloorGenerator.base_target_for_floor(3), 580.0)
-	assert_equal(FloorGenerator.base_target_for_floor(6), 1270.0)
+	assert_equal(FloorGenerator.base_target_for_floor(3), 560.0)
+	assert_equal(FloorGenerator.base_target_for_floor(6), 1190.0)
 	assert_equal(FloorGenerator.turn_limit_for_floor(1), 5)
 	assert_equal(FloorGenerator.turn_limit_for_floor(2), 5)
 	assert_equal(FloorGenerator.turn_limit_for_floor(3), 6)
@@ -243,7 +243,7 @@ func _expected_target(data: FloorData, floor_number: int) -> int:
 	if data.floor_type == FloorData.FloorType.ELITE:
 		multiplier = FloorGenerator.ELITE_TARGET_MULTIPLIER
 	elif data.floor_type == FloorData.FloorType.BOSS:
-		multiplier = FloorGenerator.BOSS_TARGET_MULTIPLIER
+		multiplier = FloorGenerator.boss_target_multiplier(floor_number)
 	var expected := int(round(
 		FloorGenerator.base_target_for_floor(floor_number) * multiplier / 10.0
 	)) * 10
@@ -306,7 +306,7 @@ func test_color_goal_is_reachable_and_bonus_grows_with_floor() -> void:
 				assert_true(modifier.description.contains("+%d" % expected_bonus))
 
 
-func test_banes_avoid_the_dominant_deck_color() -> void:
+func test_ordinary_banes_avoid_dominant_but_buyer_targets_it() -> void:
 	var generator := FloorGenerator.new()
 	var state := RunState.new()
 	state.deck = [&"red_orb", &"red_laser", &"green_growth"]
@@ -317,7 +317,7 @@ func test_banes_avoid_the_dominant_deck_color() -> void:
 				if modifier.effect_type == FloorModifier.EffectType.BANE_COLOR:
 					assert_true(modifier.color != GridManager.PieceType.RED)
 			if data.boss_mechanic == BossCatalog.MECHANIC_BAN_COLOR:
-				assert_true(data.boss_color != GridManager.PieceType.RED)
+				assert_equal(data.boss_color, GridManager.PieceType.RED)
 
 
 func test_early_floor_modifiers_stay_fair_and_color_goals_match_deck() -> void:
@@ -446,3 +446,36 @@ func test_floor_generates_and_serializes_special_cells() -> void:
 				assert_true(GridManager.SPECIAL_KINDS.has(kind))
 			var rebuilt := FloorData.from_dict(data.to_dict())
 			assert_equal(rebuilt.special_cells, data.special_cells)
+
+
+func test_boss_pressure_grows_without_stacking_shutdown_rules() -> void:
+	assert_equal(FloorGenerator.boss_target_multiplier(4), 1.35)
+	assert_true(is_equal_approx(FloorGenerator.boss_target_multiplier(8), 1.5))
+	assert_true(is_equal_approx(FloorGenerator.boss_target_multiplier(12), 1.65))
+	var generator := FloorGenerator.new()
+	var state := _fresh_state()
+	for seed_value in range(60):
+		for floor_number in [4, 8, 12]:
+			var boss := generator.generate(seed_value, floor_number, state)
+			for modifier in boss.modifiers:
+				assert_false(generator._is_rule_breaker(modifier))
+				assert_false(generator._conflicts_with_boss(modifier, boss.boss_mechanic))
+		for floor_number in [9, 10, 11]:
+			var normal := generator.generate(seed_value, floor_number, state, int(FloorData.FloorType.NORMAL))
+			for modifier in normal.modifiers:
+				assert_false(generator._is_rule_breaker(modifier))
+
+
+func test_color_buyer_penalizes_mono_color_and_empty_decks_deterministically() -> void:
+	var mono := RunState.new()
+	mono.deck = [&"red_orb", &"red_laser", &"red_frenzy"]
+	var found := false
+	for seed_value in range(60):
+		var boss := BossCatalog.pick_for_floor(seed_value, 12, mono)
+		if boss.get("mechanic") == BossCatalog.MECHANIC_BAN_COLOR:
+			found = true
+			assert_equal(int(boss["color"]), GridManager.PieceType.RED)
+			assert_equal(boss, BossCatalog.pick_for_floor(seed_value, 12, mono))
+			var empty := BossCatalog.pick_for_floor(seed_value, 12, RunState.new())
+			assert_true(GridManager.PIECE_TYPES.has(int(empty["color"])))
+	assert_true(found)

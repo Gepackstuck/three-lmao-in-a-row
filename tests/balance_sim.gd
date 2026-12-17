@@ -271,6 +271,7 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 	manager.start_run(seed_value, loadout)
 	var reward_table := RewardTable.new()
 	var last_data: FloorData = null
+	var floor_results: Array[Dictionary] = []
 	while manager.get_run_state() != null:
 		if manager.get_phase() == RunManagerScript.RunPhase.RUN_OVER:
 			break
@@ -294,6 +295,12 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 				str(state.relic_ids),
 			])
 		_play_floor(manager, reward_table, state, data)
+		floor_results.append({
+			"floor": data.floor_number, "type": int(data.floor_type),
+			"target": manager.get_target_score(), "score": manager.get_floor_score(),
+			"turns": manager.get_turns_used(), "turn_limit": manager.get_turn_limit(),
+			"boss": String(data.boss_id), "hp": state.hp,
+		})
 		if trace_this:
 			var trace_state_after: RunState = manager.get_run_state()
 			print("  played: score=%d turns=%d gold=%d" % [
@@ -419,7 +426,7 @@ func _simulate_run(deck: Dictionary, stake_level: int, seed_value: int) -> Dicti
 		_boss_deaths[boss_key] = int(_boss_deaths.get(boss_key, 0)) + 1
 	outcome.merge({
 		"seed": seed_value, "deck": String(deck_id), "stake": stake_level,
-		"policy": _policy, "agent": _agent,
+		"policy": _policy, "agent": _agent, "floor_results": floor_results,
 		"max_turn_score": _max_turn_score, "max_depth": _max_depth,
 		"cascade_cap_hits": _cascade_cap_hits, "best_turn": _best_turn,
 		"final_deck": result.final_state.get("deck", []) if result != null else [],

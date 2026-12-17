@@ -1,0 +1,20 @@
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+
+BALANCE SIM: 30 runs per deck/stake, policy=normal agent=greedy seed_offset=30000
+deck            stake | runs wins  win%   avg_floor best_floor avg_score
+BASE             A0    |   30    1   3.3%      6.23         12     12393
+BASE             A3    |   30    1   3.3%      5.53         12     12189
+
+DEATHS BY FLOOR: { 8: 7, 9: 6, 6: 5, 4: 6, 5: 7, 7: 5, 3: 2, 1: 2, 12: 5, 11: 3, 10: 4, 2: 6 }
+TOP SCORES: [35483, 31897, 31117, 28971, 27563, 26759, 25544, 24820]
+DILEMMAS: {  }
+BOSS DEATHS: { "iron_warden/block_lever": 2, "snow_queen/freeze_cells": 3, "ash_mage/charge_drain": 2, "ice_director/freeze_row": 2, "carnival_king/gravity_shift": 1, "clockmaker/turn_tax": 2, "color_buyer/ban_color": 3, "stone_judge/min_group_four": 3 }
+GOLD: avg_final=87.6 avg_spent=0.0 avg_shop_purchases=0.00 avg_dilemma_spent=0.0
+
+CARD WIN RATES (owned at end)
+  red_overload              60   3.3%
+  red_frenzy                60   3.3%
+  glass_cannon              60   3.3%
+  red_mirror                60   3.3%
+  red_laser                 60   3.3%
+  thermal_reactor           60   3.3%

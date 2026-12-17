@@ -55,10 +55,10 @@ static func generate_options(
 		boss.boss_param = int(picked.get("param", 0))
 		boss.boss_description = _boss_threat_text(picked)
 		boss.description = "Цель x%.2f; Пропустить босса нельзя; Угроза: %s" % [
-			FloorGenerator.BOSS_TARGET_MULTIPLIER,
+			FloorGenerator.boss_target_multiplier(next_floor),
 			boss.boss_description,
 		]
-		boss.preview_target = _target_for(next_floor, FloorGenerator.BOSS_TARGET_MULTIPLIER, target_multiplier)
+		boss.preview_target = _target_for(next_floor, FloorGenerator.boss_target_multiplier(next_floor), target_multiplier)
 		boss.target_growth_percent = _growth_percent(boss.preview_target, normal_target)
 		options.append(boss)
 		return options

@@ -337,11 +337,6 @@ static func _color_set_bonus(color: int, deck_cards: Array[CardResource]) -> Dic
 			mult += 1
 		else:
 			chips += 15
-	if count >= 5:
-		if is_mult_color:
-			mult += 1
-		else:
-			chips += 20
 	return {"chips": chips, "mult": mult, "count": count}
 
 

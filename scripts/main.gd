@@ -4568,4 +4568,13 @@ func _record_turn_score() -> void:
 	if file == null:
 		return
 	file.seek_end()
-	file.store_line(JSON.stringify({"version": "0.32", "seed": _run_state.run_seed, "floor": _run_state.floor_number, "turn": _run_manager.get_turns_used() + 1, "points": points, "waves": _turn_cascade_depth, "groups": _turn_score_groups, "deck": _run_state.deck, "relics": _run_state.relic_ids}))
+	file.store_line(JSON.stringify({
+		"version": ProjectSettings.get_setting("application/config/version", "unknown"),
+		"timestamp": int(Time.get_unix_time_from_system()),
+		"seed": _run_state.run_seed, "stake": _run_state.ascension_level,
+		"floor": _run_state.floor_number, "turn": _run_manager.get_turns_used() + 1,
+		"target": _run_manager.get_target_score(), "turn_limit": _run_manager.get_turn_limit(),
+		"floor_score": _run_manager.get_floor_score(), "hp": _run_state.hp,
+		"points": points, "waves": _turn_cascade_depth, "groups": _turn_score_groups,
+		"deck": _run_state.deck, "relics": _run_state.relic_ids,
+	}))

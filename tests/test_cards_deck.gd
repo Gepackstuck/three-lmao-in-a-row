@@ -516,7 +516,7 @@ func test_full_mono_color_deck_three_match_stays_bounded() -> void:
 	var scores: Array[int] = []
 	var manager := _manager(GridManager.new(Vector2i(4, 4)), state, scores)
 	var preview := manager.preview_match_group(_line_group(GridManager.PieceType.GREEN, MatchThreeLogic.Tier.BASE))
-	assert_equal(int(preview.get("score", 0)), 180)
+	assert_equal(int(preview.get("score", 0)), 140)
 	var duplicate_state := RunState.new()
 	duplicate_state.deck = [&"green_growth", &"green_growth", &"green_spore", &"green_spore", &"green_growth", &"green_spore"]
 	var duplicate_scores: Array[int] = []
@@ -641,3 +641,17 @@ func test_repeated_card_relic_feedback_requires_an_actual_repeat() -> void:
 	for entry in logs:
 		if entry.get("event") == "relic_triggered": ids.append(entry["relic_id"])
 	assert_equal(ids, [&"rainbow_prism"])
+
+
+func test_color_set_stops_growing_after_three_cards() -> void:
+	for color in GridManager.PIECE_TYPES:
+		var cards: Array[CardResource] = []
+		for count in range(1, 7):
+			var card := CardResource.new()
+			card.color = color
+			cards.append(card)
+			var bonus := DeckManager._color_set_bonus(color, cards)
+			var mult_color := color == GridManager.PieceType.RED or color == GridManager.PieceType.PURPLE
+			assert_equal(int(bonus["count"]), count)
+			assert_equal(int(bonus["chips"]), 15 if count >= 3 and not mult_color else 0)
+			assert_equal(int(bonus["mult"]), 1 if count >= 3 and mult_color else 0)
